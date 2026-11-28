@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit/media_kit.dart';
 
 import 'package:bili_tv/core/player/global_player_manager.dart';
 import 'package:bili_tv/core/player/playback_session.dart';
@@ -34,7 +33,6 @@ void main() {
         return null;
       },
     );
-    MediaKit.ensureInitialized();
   });
 
   group('GlobalPlayerManager Encapsulation & Multi-Tenant Tests', () {

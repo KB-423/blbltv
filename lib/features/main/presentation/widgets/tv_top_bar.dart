@@ -10,7 +10,7 @@ import '../../../../widgets/tv_image.dart';
 import '../../../user/presentation/providers/auth_provider.dart';
 import '../providers/nav_rail_focus_provider.dart';
 
-/// TV 顶部第一行导航栏（功能、账号与时间）
+/// TV 顶部第一行导航栏（Cinema Liquid Glass v2 无框通透导航）
 class TvTopHeader extends ConsumerStatefulWidget {
   final String currentPath;
 
@@ -65,19 +65,19 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
       padding: EdgeInsets.symmetric(
-        horizontal: 48,
-        vertical: isCompact ? 8 : 14,
+        horizontal: 56,
+        vertical: isCompact ? 10 : 16,
       ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.black.withValues(alpha: 0.85),
-            Colors.black.withValues(alpha: 0.40),
+            Colors.black.withValues(alpha: 0.72),
+            Colors.black.withValues(alpha: 0.25),
             Colors.transparent,
           ],
-          stops: const [0.0, 0.7, 1.0],
+          stops: const [0.0, 0.65, 1.0],
         ),
       ),
       child: TvFocusGroup(
@@ -85,7 +85,34 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
         verticalEdge: TvEdgeBehavior.leave,
         child: Row(
           children: [
-            // 1. 搜索
+            // 极简品牌呼吸点标识
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: TvTheme.biliPink,
+                boxShadow: [
+                  BoxShadow(
+                    color: TvTheme.biliPink.withValues(alpha: 0.65),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Text(
+              'BILI',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.8,
+              ),
+            ),
+            const SizedBox(width: 24),
+
+            // 1. 搜索（静息通透无框，获焦实心纯白反转）
             _TopBarIconButton(
               id: TvFocusId.topSearch,
               icon: Icons.search_rounded,
@@ -93,92 +120,106 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
               isSelected: widget.currentPath == RoutePaths.search,
               onSelect: () => context.go(RoutePaths.search),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 10),
 
             // 2. 历史 / 收藏
             _TopBarIconButton(
               id: TvFocusId.topHistory,
               icon: Icons.history_rounded,
               label: isCompact ? null : '历史/收藏',
-              isSelected: false,
+              isSelected: widget.currentPath == RoutePaths.user,
               onSelect: () => context.go(RoutePaths.user),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 10),
 
-            // 3. 头像 / 账号
+            // 3. 头像 / 账号（静息无厚边框，获焦实心纯白胶囊）
             TvFocusable(
               id: TvFocusId.topAvatar,
+              enableEffects: false,
               onSelect: () => context.go(RoutePaths.user),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                padding: EdgeInsets.symmetric(
-                  horizontal: isCompact ? 6 : 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    width: 1.0,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ClipOval(
-                      child: user != null && user.face.isNotEmpty
-                          ? TvImage(
-                              imageUrl: user.face,
-                              width: 24,
-                              height: 24,
-                            )
-                          : Container(
-                              width: 24,
-                              height: 24,
-                              color: Colors.white24,
-                              child: const Icon(
-                                Icons.person_rounded,
-                                size: 16,
-                                color: Colors.white70,
-                              ),
-                            ),
+              builder: (context, isFocused, child) {
+                return AnimatedScale(
+                  scale: isFocused ? 1.05 : 1.0,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isCompact ? 6 : 12,
+                      vertical: 5,
                     ),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOutCubic,
-                      child: !isCompact
-                          ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SizedBox(width: 8),
-                                Text(
-                                  authState.isLoggedIn && user != null
-                                      ? user.uname
-                                      : '未登录',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
+                    decoration: TvTheme.cinemaPillDecoration(
+                      isFocused: isFocused,
+                      transparentAtRest: true,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ClipOval(
+                          child: user != null && user.face.isNotEmpty
+                              ? TvImage(
+                                  imageUrl: user.face,
+                                  width: 24,
+                                  height: 24,
+                                )
+                              : Container(
+                                  width: 24,
+                                  height: 24,
+                                  color: isFocused
+                                      ? TvTheme.tvFocusOnLight
+                                          .withValues(alpha: 0.12)
+                                      : Colors.white.withValues(alpha: 0.16),
+                                  child: Icon(
+                                    Icons.person_rounded,
+                                    size: 15,
+                                    color: isFocused
+                                        ? TvTheme.tvFocusOnLight
+                                        : Colors.white70,
                                   ),
                                 ),
-                              ],
-                            )
-                          : const SizedBox.shrink(),
+                        ),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          child: !isCompact
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      authState.isLoggedIn && user != null
+                                          ? user.uname
+                                          : '未登录',
+                                      style: TextStyle(
+                                        color: isFocused
+                                            ? TvTheme.tvFocusOnLight
+                                            : Colors.white.withValues(alpha: 0.88),
+                                        fontSize: 13.5,
+                                        fontWeight: isFocused
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
+              child: const SizedBox.shrink(),
             ),
 
-            // 4. 会员状态标签胶囊
+            // 4. 会员状态标签（轻盈低调玻璃微标，不抢主视觉）
             AnimatedSize(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
               child: !isCompact
                   ? Padding(
-                      padding: const EdgeInsets.only(left: 14),
+                      padding: const EdgeInsets.only(left: 10),
                       child: _buildVipBadge(user, authState.isLoggedIn),
                     )
                   : const SizedBox.shrink(),
@@ -186,37 +227,15 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
 
             const Spacer(),
 
-            // 5. 最右侧当前时间
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 4,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.access_time_rounded,
-                    size: 14,
-                    color: Colors.white70,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _currentTime.isNotEmpty ? _currentTime : '--:--',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
+            // 5. 最右侧极简时钟（无多余盒子包裹，纯净大屏排版）
+            Text(
+              _currentTime.isNotEmpty ? _currentTime : '--:--',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.68),
+                fontSize: 14.5,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.8,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -228,8 +247,7 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
   Widget _buildVipBadge(dynamic user, bool isLoggedIn) {
     String label = '普通会员';
     Color bg = Colors.white.withValues(alpha: 0.08);
-    Color border = Colors.white24;
-    Color textCol = Colors.white70;
+    Color textCol = TvTheme.tvTextSecondary;
 
     if (!isLoggedIn || user == null) {
       label = '未登录';
@@ -240,14 +258,12 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
 
       if (vipStatus == 1 && vipType == 2) {
         label = labelText.isNotEmpty ? labelText : '超级大会员';
-        bg = const Color(0xFFFB7299).withValues(alpha: 0.18);
-        border = const Color(0xFFFB7299).withValues(alpha: 0.6);
-        textCol = const Color(0xFFFF85AD);
+        bg = Colors.white.withValues(alpha: 0.12);
+        textCol = TvTheme.vipGold;
       } else if (vipStatus == 1 && vipType == 1) {
         label = '大会员';
-        bg = const Color(0xFFFB7299).withValues(alpha: 0.14);
-        border = const Color(0xFFFB7299).withValues(alpha: 0.45);
-        textCol = const Color(0xFFFF85AD);
+        bg = Colors.white.withValues(alpha: 0.12);
+        textCol = TvTheme.vipGold;
       } else {
         label = '普通会员';
       }
@@ -256,11 +272,14 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: border, width: 0.8),
+        borderRadius: BorderRadius.circular(TvTheme.radiusPill),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: 0.8,
+        ),
       ),
       child: Text(
         label,
@@ -274,7 +293,7 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
   }
 }
 
-/// TV 顶部第二行分类栏（直播、推荐、热门、分区、番剧）
+/// TV 顶部第二行分类栏（无粉框无套娃，选中态液态玻璃芯片，获焦态象牙纯白反转）
 class TvCategoryBar extends ConsumerWidget {
   final String currentPath;
 
@@ -290,7 +309,7 @@ class TvCategoryBar extends ConsumerWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
-      padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 6),
       child: TvFocusGroup(
         horizontalEdge: TvEdgeBehavior.stop,
         verticalEdge: TvEdgeBehavior.leave,
@@ -305,7 +324,7 @@ class TvCategoryBar extends ConsumerWidget {
               isSelected: currentPath == RoutePaths.live,
               onSelect: () => context.go(RoutePaths.live),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             _CategoryTabItem(
               id: TvFocusId.navRecommend,
               title: '推荐',
@@ -316,7 +335,7 @@ class TvCategoryBar extends ConsumerWidget {
                   currentPath == RoutePaths.initial,
               onSelect: () => context.go(RoutePaths.home),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             _CategoryTabItem(
               id: TvFocusId.navPopular,
               title: '热门',
@@ -326,7 +345,7 @@ class TvCategoryBar extends ConsumerWidget {
               isSelected: currentPath == RoutePaths.popular,
               onSelect: () => context.go(RoutePaths.popular),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             _CategoryTabItem(
               id: TvFocusId.navChannel,
               title: '频道',
@@ -337,7 +356,7 @@ class TvCategoryBar extends ConsumerWidget {
                   currentPath == RoutePaths.partition,
               onSelect: () => context.go(RoutePaths.channel),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             _CategoryTabItem(
               id: TvFocusId.navBangumi,
               title: '番剧',
@@ -390,7 +409,7 @@ class TvTopBar extends ConsumerWidget {
   }
 }
 
-/// 顶部栏操作小按钮 (支持图标+可选文本)
+/// 顶部栏操作按钮（无多余边框，统一纯白焦点反转）
 class _TopBarIconButton extends StatelessWidget {
   final TvFocusId id;
   final IconData icon;
@@ -410,53 +429,63 @@ class _TopBarIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return TvFocusable(
       id: id,
+      enableEffects: false,
       onSelect: onSelect,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? Colors.white.withValues(alpha: 0.18)
-              : Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? Colors.white54 : Colors.white12,
-            width: 1.0,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: Colors.white),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              child: label != null
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const SizedBox(width: 6),
-                        Text(
-                          label!,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    )
-                  : const SizedBox.shrink(),
+      builder: (context, isFocused, child) {
+        final fgColor = isFocused
+            ? TvTheme.tvFocusOnLight
+            : (isSelected ? Colors.white : Colors.white.withValues(alpha: 0.72));
+
+        return AnimatedScale(
+          scale: isFocused ? 1.05 : 1.0,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: TvTheme.cinemaPillDecoration(
+              isFocused: isFocused,
+              isSelected: isSelected,
+              transparentAtRest: true,
             ),
-          ],
-        ),
-      ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: fgColor),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  child: label != null
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(width: 6),
+                            Text(
+                              label!,
+                              style: TextStyle(
+                                color: fgColor,
+                                fontSize: 13.5,
+                                fontWeight: (isFocused || isSelected)
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+      child: const SizedBox.shrink(),
     );
   }
 }
 
-/// 第二行分类 Tab 项
+/// 第二行分类 Tab 项（去粉框，统一 Cinema Liquid Glass 选态与纯白焦点）
 class _CategoryTabItem extends ConsumerWidget {
   final TvFocusId id;
   final String title;
@@ -498,6 +527,7 @@ class _CategoryTabItem extends ConsumerWidget {
     return TvFocusable(
       id: id,
       focusNode: focusNode,
+      enableEffects: false,
       onSelect: onSelect,
       onDirection: (direction) {
         if (direction == TraversalDirection.down) {
@@ -511,29 +541,41 @@ class _CategoryTabItem extends ConsumerWidget {
         }
         return false;
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? TvTheme.biliPink.withValues(alpha: 0.22)
-              : Colors.white.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isSelected ? TvTheme.biliPink : Colors.transparent,
-            width: 1.5,
+      builder: (context, isFocused, child) {
+        final Color textColor = isFocused
+            ? TvTheme.tvFocusOnLight
+            : (isSelected ? Colors.white : Colors.white.withValues(alpha: 0.58));
+
+        return AnimatedScale(
+          scale: isFocused ? 1.06 : 1.0,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            decoration: TvTheme.cinemaPillDecoration(
+              isFocused: isFocused,
+              isSelected: isSelected,
+              transparentAtRest: true,
+            ),
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              style: TextStyle(
+                color: textColor,
+                fontSize: 16,
+                fontWeight: (isFocused || isSelected)
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+                letterSpacing: 0.4,
+              ),
+              child: Text(title),
+            ),
           ),
-        ),
-        child: Text(
-          title,
-          style: TextStyle(
-            color: isSelected ? Colors.white : Colors.white70,
-            fontSize: 16,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            letterSpacing: 0.3,
-          ),
-        ),
-      ),
+        );
+      },
+      child: const SizedBox.shrink(),
     );
   }
 }

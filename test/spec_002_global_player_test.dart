@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bili_tv/core/player/global_player_manager.dart';
 import 'package:bili_tv/core/player/playback_session.dart';
@@ -25,7 +24,6 @@ void main() {
         return null;
       },
     );
-    MediaKit.ensureInitialized();
   });
 
   group('SPEC-002: 全局单实例播放器统一调度与切页防卡死契约测试', () {
@@ -51,12 +49,12 @@ void main() {
       );
 
       // 1. 初次激活
-      await manager.activateSession(session, autoPlay: false);
+      await manager.activateSession(ownerId: session.ownerId, session: session, autoPlay: false);
       final firstSession = container.read(globalPlayerManagerProvider).activeSession;
       expect(firstSession?.sessionId, 'recommend_BVIdempotent1');
 
       // 2. 再次针对相同流激活：验证安全返回，不改变错误状态
-      await manager.activateSession(session, autoPlay: false);
+      await manager.activateSession(ownerId: session.ownerId, session: session, autoPlay: false);
       expect(container.read(globalPlayerManagerProvider).error, isNull);
 
       container.dispose();
@@ -83,7 +81,7 @@ void main() {
         lastPosition: const Duration(seconds: 15),
       );
 
-      await manager.activateSession(session, autoPlay: false);
+      await manager.activateSession(ownerId: session.ownerId, session: session, autoPlay: false);
 
       // 切页保存会话
       final saved = await manager.pauseAndCaptureCurrentSession();

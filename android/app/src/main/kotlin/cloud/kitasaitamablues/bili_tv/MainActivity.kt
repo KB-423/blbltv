@@ -13,16 +13,18 @@ import android.view.inputmethod.InputMethodManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val IME_CHANNEL = "cloud.kitasaitamablues.bili_tv/ime"
     private val DISPLAY_CHANNEL = "cloud.kitasaitamablues.bili_tv/display"
     private val CODEC_CHANNEL = "cloud.kitasaitamablues.bili_tv/codec"
-    private val VIDEO_SURFACE_CHANNEL = "cloud.kitasaitamablues.bili_tv/video_surface"
+    private val MEDIA3_PLAYER_CHANNEL = "cloud.kitasaitamablues.bili_tv/media3_player"
+    private val MEDIA3_EVENT_CHANNEL = "cloud.kitasaitamablues.bili_tv/media3_events"
     private val LIFECYCLE_CHANNEL = "cloud.kitasaitamablues.bili_tv/lifecycle"
 
-    private var hdrVideoSurfaceManager: TvHdrVideoSurfaceManager? = null
+    private var media3PlayerManager: TvMedia3PlayerManager? = null
     private var lifecycleChannel: MethodChannel? = null
 
     override fun getTransparencyMode(): TransparencyMode {
@@ -167,7 +169,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
-        hdrVideoSurfaceManager?.attachToActivity()
+        media3PlayerManager?.attachToActivity()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -295,12 +297,13 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // 4. 原生 HDR SurfaceView 视频渲染通道（仅在 HDR 启用时激活）
-        val surfaceChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, VIDEO_SURFACE_CHANNEL)
-        hdrVideoSurfaceManager?.dispose()
-        hdrVideoSurfaceManager = TvHdrVideoSurfaceManager(this, surfaceChannel)
+        // 4. 原生 Media3 (ExoPlayer) 视频播放通道（透明 FlutterView 正下方 SurfaceView）
+        val media3MethodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MEDIA3_PLAYER_CHANNEL)
+        val media3EventChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, MEDIA3_EVENT_CHANNEL)
+        media3PlayerManager?.dispose()
+        media3PlayerManager = TvMedia3PlayerManager(this, media3MethodChannel, media3EventChannel)
         window.decorView.post {
-            hdrVideoSurfaceManager?.attachToActivity()
+            media3PlayerManager?.attachToActivity()
         }
 
         // 5. 应用退出生命周期兜底通知通道
@@ -323,8 +326,8 @@ class MainActivity : FlutterActivity() {
             } catch (_: Exception) {}
         }
         lifecycleChannel = null
-        hdrVideoSurfaceManager?.dispose()
-        hdrVideoSurfaceManager = null
+        media3PlayerManager?.dispose()
+        media3PlayerManager = null
         super.onDestroy()
     }
 }

@@ -111,7 +111,8 @@ class LiveRepository {
           final streamList =
               playurlInfo['playurl']['stream'] as List<dynamic>? ?? [];
 
-          String? hlsUrl;
+          String? hlsAvcUrl;
+          String? hlsOtherUrl;
           String? flvUrl;
 
           for (final stream in streamList) {
@@ -126,6 +127,8 @@ class LiveRepository {
 
               for (final codec in codecList) {
                 if (codec is! Map) continue;
+                final codecName =
+                    codec['codec_name']?.toString().toLowerCase() ?? '';
                 final baseUrl = codec['base_url']?.toString() ?? '';
                 final urlInfoList = codec['url_info'] as List<dynamic>? ?? [];
 
@@ -138,7 +141,11 @@ class LiveRepository {
                   if (protocol == 'http_hls' ||
                       formatName == 'fmp4' ||
                       formatName == 'ts') {
-                    hlsUrl ??= fullUrl;
+                    if (codecName == 'avc' || codecName == 'h264') {
+                      hlsAvcUrl ??= fullUrl;
+                    } else {
+                      hlsOtherUrl ??= fullUrl;
+                    }
                   } else {
                     flvUrl ??= fullUrl;
                   }
@@ -147,7 +154,7 @@ class LiveRepository {
             }
           }
 
-          final finalUrl = hlsUrl ?? flvUrl;
+          final finalUrl = hlsAvcUrl ?? hlsOtherUrl ?? flvUrl;
           if (finalUrl != null && finalUrl.isNotEmpty) {
             return finalUrl;
           }

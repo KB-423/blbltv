@@ -1,0 +1,590 @@
+package cloud.kitasaitamablues.bili_tv
+
+import android.app.Activity
+import android.graphics.Color
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Gravity
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Android 原生 Media3 (ExoPlayer) 单例播放内核管理器。
+ *
+ * 架构特性：
+ * - 挂载于透明 FlutterView 正下方的原生 SurfaceView，天然支持 10-bit HDR / Dolby Vision 零拷贝直通；
+ * - 使用 MergingMediaSource 原生合并 B 站分离 DASH 音视频流；
+ * - 单实例原地热切换 MediaSource，避免反复销毁/重建 Surface 与解码器导致的黑屏、冻帧与静音残留。
+ */
+@UnstableApi
+class TvMedia3PlayerManager(
+    private val activity: Activity,
+    private val methodChannel: MethodChannel,
+    private val eventChannel: EventChannel
+) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
+
+    companion object {
+        private const val TAG = "TvMedia3Player"
+        private const val TICK_INTERVAL_MS = 250L
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val containerLayout: FrameLayout = FrameLayout(activity).apply {
+        setBackgroundColor(Color.BLACK)
+        visibility = View.GONE
+        isFocusable = false
+        isFocusableInTouchMode = false
+    }
+
+    private val surfaceView: SurfaceView = SurfaceView(activity).apply {
+        isFocusable = false
+        isFocusableInTouchMode = false
+    }
+
+    private var player: ExoPlayer? = null
+    private var eventSink: EventChannel.EventSink? = null
+    private var isAttached = false
+    private var isSurfaceVisible = false
+
+    private var currentEpoch: Int = 0
+    private var firstFrameEmitted: Boolean = false
+    private var isLiveStream: Boolean = false
+    private var behindLiveWindowRetries: Int = 0
+    private var decoderRetries: Int = 0
+    private var lastMountArgs: (() -> Unit)? = null
+    private var videoWidth: Int = 0
+    private var videoHeight: Int = 0
+    private var fitMode: String = "contain"
+
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            emitStateTick()
+            val p = player
+            if (p != null && (p.isPlaying || p.playbackState == Player.STATE_BUFFERING)) {
+                mainHandler.postDelayed(this, TICK_INTERVAL_MS)
+            }
+        }
+    }
+
+    init {
+        val lp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            Gravity.CENTER
+        )
+        containerLayout.addView(surfaceView, lp)
+        containerLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (isSurfaceVisible && videoWidth > 0 && videoHeight > 0) {
+                updateSurfaceLayout()
+            }
+        }
+        methodChannel.setMethodCallHandler(this)
+        eventChannel.setStreamHandler(this)
+    }
+
+    fun attachToActivity() {
+        val contentView = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (containerLayout.parent == contentView) return
+        (containerLayout.parent as? ViewGroup)?.removeView(containerLayout)
+        val lp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        contentView.addView(containerLayout, 0, lp)
+        isAttached = true
+        Log.i(TAG, "attachToActivity: attached behind FlutterView (children=${contentView.childCount})")
+    }
+
+    private fun ensurePlayer(): ExoPlayer {
+        player?.let { return it }
+
+        val trackSelector = DefaultTrackSelector(activity).apply {
+            parameters = buildUponParameters()
+                .setAllowMultipleAdaptiveSelections(true)
+                .build()
+        }
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 50_000, 1_500, 3_000)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
+        val renderersFactory = DefaultRenderersFactory(activity)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            .setEnableDecoderFallback(true)
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .setUsage(C.USAGE_MEDIA)
+            .build()
+
+        val exo = ExoPlayer.Builder(activity)
+            .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
+            .setRenderersFactory(renderersFactory)
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .setSeekParameters(SeekParameters.DEFAULT)
+            .build()
+
+        exo.setVideoSurfaceView(surfaceView)
+        exo.addListener(object : Player.Listener {
+            override fun onVideoSizeChanged(size: VideoSize) {
+                if (size.width > 0 && size.height > 0) {
+                    videoWidth = size.width
+                    videoHeight = size.height
+                    updateSurfaceLayout()
+                    emitStateTick()
+                }
+            }
+
+            override fun onRenderedFirstFrame() {
+                firstFrameEmitted = true
+                emitEvent(
+                    mapOf(
+                        "type" to "firstFrame",
+                        "epoch" to currentEpoch,
+                        "videoWidth" to videoWidth,
+                        "videoHeight" to videoHeight
+                    )
+                )
+                emitStateTick()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                emitStateTick()
+                if (isPlaying) {
+                    scheduleTicker()
+                }
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) {
+                    behindLiveWindowRetries = 0
+                    decoderRetries = 0
+                }
+                emitStateTick()
+                if (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_READY) {
+                    scheduleTicker()
+                }
+                if (playbackState == Player.STATE_ENDED) {
+                    emitEvent(
+                        mapOf(
+                            "type" to "completed",
+                            "epoch" to currentEpoch
+                        )
+                    )
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW &&
+                    behindLiveWindowRetries < 5
+                ) {
+                    behindLiveWindowRetries++
+                    Log.w(
+                        TAG,
+                        "Behind live window (epoch=$currentEpoch), seeking to live edge (retry=$behindLiveWindowRetries)"
+                    )
+                    exo.seekToDefaultPosition()
+                    exo.prepare()
+                    exo.playWhenReady = true
+                    return
+                }
+                if ((error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                        error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) &&
+                    decoderRetries < 1 &&
+                    lastMountArgs != null
+                ) {
+                    decoderRetries++
+                    Log.w(TAG, "Decoder failed (epoch=$currentEpoch), recreating ExoPlayer and retrying")
+                    val retryAction = lastMountArgs
+                    player?.release()
+                    player = null
+                    retryAction?.invoke()
+                    return
+                }
+                Log.e(
+                    TAG,
+                    "ExoPlayer error (epoch=$currentEpoch): ${error.errorCodeName} - ${error.message}",
+                    error
+                )
+                emitEvent(
+                    mapOf(
+                        "type" to "error",
+                        "epoch" to currentEpoch,
+                        "code" to error.errorCodeName,
+                        "message" to (error.localizedMessage ?: error.message ?: "ExoPlayer error")
+                    )
+                )
+            }
+        })
+
+        player = exo
+        return exo
+    }
+
+    override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+        eventSink = events
+    }
+
+    override fun onCancel(arguments: Any?) {
+        eventSink = null
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "mountMedia" -> {
+                val epoch = call.argument<Int>("epoch") ?: 0
+                val videoUrl = call.argument<String>("videoUrl") ?: ""
+                val audioUrl = call.argument<String>("audioUrl")
+                @Suppress("UNCHECKED_CAST")
+                val headers = call.argument<Map<String, String>>("headers") ?: emptyMap()
+                val startPositionMs = (call.argument<Number>("startPositionMs")?.toLong()) ?: 0L
+                val autoPlay = call.argument<Boolean>("autoPlay") ?: true
+                val isLive = call.argument<Boolean>("isLive") ?: false
+                val volume = (call.argument<Number>("volume")?.toDouble()) ?: 100.0
+                val rate = (call.argument<Number>("rate")?.toDouble()) ?: 1.0
+                val fit = call.argument<String>("fitMode") ?: "contain"
+                val w = call.argument<Int>("videoWidth") ?: 0
+                val h = call.argument<Int>("videoHeight") ?: 0
+
+                if (videoUrl.isBlank()) {
+                    result.error("INVALID_ARGS", "videoUrl cannot be empty", null)
+                    return
+                }
+
+                mountMedia(
+                    epoch = epoch,
+                    videoUrl = videoUrl,
+                    audioUrl = audioUrl,
+                    headers = headers,
+                    startPositionMs = startPositionMs,
+                    autoPlay = autoPlay,
+                    isLive = isLive,
+                    volume = volume,
+                    rate = rate,
+                    fit = fit,
+                    hintWidth = w,
+                    hintHeight = h
+                )
+                result.success(true)
+            }
+            "play" -> {
+                mainHandler.post {
+                    player?.play()
+                    scheduleTicker()
+                    emitStateTick()
+                }
+                result.success(true)
+            }
+            "pause" -> {
+                mainHandler.post {
+                    player?.pause()
+                    emitStateTick()
+                }
+                result.success(true)
+            }
+            "stop" -> {
+                val hideSurface = call.argument<Boolean>("hideSurface") ?: true
+                mainHandler.post {
+                    stopPlayback(hideSurface)
+                }
+                result.success(true)
+            }
+            "seekTo" -> {
+                val posMs = (call.argument<Number>("positionMs")?.toLong()) ?: 0L
+                mainHandler.post {
+                    player?.seekTo(posMs.coerceAtLeast(0L))
+                    emitStateTick()
+                }
+                result.success(true)
+            }
+            "setVolume" -> {
+                val vol = (call.argument<Number>("volume")?.toDouble()) ?: 100.0
+                mainHandler.post {
+                    player?.volume = (vol / 100.0).toFloat().coerceIn(0f, 1f)
+                }
+                result.success(true)
+            }
+            "setRate" -> {
+                val rate = (call.argument<Number>("rate")?.toDouble()) ?: 1.0
+                mainHandler.post {
+                    player?.setPlaybackSpeed(rate.toFloat().coerceIn(0.25f, 4.0f))
+                }
+                result.success(true)
+            }
+            "setSurfaceFit" -> {
+                val fit = call.argument<String>("fitMode") ?: "contain"
+                mainHandler.post {
+                    fitMode = fit
+                    updateSurfaceLayout()
+                }
+                result.success(true)
+            }
+            "setSurfaceVisible" -> {
+                val visible = call.argument<Boolean>("visible") ?: false
+                setSurfaceVisible(visible)
+                result.success(true)
+            }
+            "getSnapshot" -> {
+                val p = player
+                result.success(
+                    mapOf(
+                        "epoch" to currentEpoch,
+                        "positionMs" to (p?.currentPosition ?: 0L).coerceAtLeast(0L),
+                        "durationMs" to ((p?.duration ?: C.TIME_UNSET).let { if (it == C.TIME_UNSET || it < 0) 0L else it }),
+                        "isPlaying" to (p?.isPlaying ?: false),
+                        "isBuffering" to (p?.playbackState == Player.STATE_BUFFERING),
+                        "firstFrameRendered" to firstFrameEmitted,
+                        "videoWidth" to videoWidth,
+                        "videoHeight" to videoHeight
+                    )
+                )
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun mountMedia(
+        epoch: Int,
+        videoUrl: String,
+        audioUrl: String?,
+        headers: Map<String, String>,
+        startPositionMs: Long,
+        autoPlay: Boolean,
+        isLive: Boolean,
+        volume: Double,
+        rate: Double,
+        fit: String,
+        hintWidth: Int,
+        hintHeight: Int
+    ) {
+        mainHandler.post {
+            if (!isAttached) attachToActivity()
+            Log.i(TAG, "mountMedia epoch=$epoch isLive=$isLive startMs=$startPositionMs video=$videoUrl audio=$audioUrl")
+            currentEpoch = epoch
+            firstFrameEmitted = false
+            isLiveStream = isLive
+            behindLiveWindowRetries = 0
+            decoderRetries = 0
+            lastMountArgs = {
+                if (currentEpoch == epoch) {
+                    mountMediaInternal(
+                        epoch = epoch,
+                        videoUrl = videoUrl,
+                        audioUrl = audioUrl,
+                        headers = headers,
+                        startPositionMs = startPositionMs,
+                        autoPlay = autoPlay,
+                        isLive = isLive,
+                        volume = volume,
+                        rate = rate,
+                        fit = fit,
+                        hintWidth = hintWidth,
+                        hintHeight = hintHeight
+                    )
+                }
+            }
+            lastMountArgs?.invoke()
+        }
+    }
+
+    private fun mountMediaInternal(
+        epoch: Int,
+        videoUrl: String,
+        audioUrl: String?,
+        headers: Map<String, String>,
+        startPositionMs: Long,
+        autoPlay: Boolean,
+        isLive: Boolean,
+        volume: Double,
+        rate: Double,
+        fit: String,
+        hintWidth: Int,
+        hintHeight: Int
+    ) {
+            fitMode = fit
+            if (hintWidth > 0 && hintHeight > 0) {
+                videoWidth = hintWidth
+                videoHeight = hintHeight
+            }
+            setSurfaceVisible(true)
+            updateSurfaceLayout()
+
+            val exo = ensurePlayer()
+
+            val mutableHeaders = headers.toMutableMap()
+            val uaKey = mutableHeaders.keys.find { it.equals("user-agent", ignoreCase = true) }
+            val userAgent = uaKey?.let { mutableHeaders.remove(it) } ?: "Mozilla/5.0"
+
+            val httpFactory = DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(15_000)
+                .setReadTimeoutMs(15_000)
+                .setUserAgent(userAgent)
+                .setDefaultRequestProperties(mutableHeaders)
+
+            val dataFactory = DefaultDataSource.Factory(activity, httpFactory)
+            val sourceFactory = DefaultMediaSourceFactory(dataFactory)
+
+            val videoSource = sourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(videoUrl)))
+            val finalSource = if (!audioUrl.isNullOrBlank()) {
+                val audioSource = sourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(audioUrl)))
+                MergingMediaSource(videoSource, audioSource)
+            } else {
+                videoSource
+            }
+
+            exo.stop()
+            exo.clearMediaItems()
+            exo.volume = (volume / 100.0).toFloat().coerceIn(0f, 1f)
+            exo.setPlaybackSpeed(rate.toFloat().coerceIn(0.25f, 4.0f))
+
+            val initialPos = if (!isLive && startPositionMs > 0L) startPositionMs else C.TIME_UNSET
+            exo.setMediaSource(finalSource, initialPos)
+            exo.playWhenReady = autoPlay
+            exo.prepare()
+
+            scheduleTicker()
+            emitStateTick()
+    }
+
+    private fun stopPlayback(hideSurface: Boolean) {
+        mainHandler.removeCallbacks(tickRunnable)
+        firstFrameEmitted = false
+        player?.let { exo ->
+            exo.playWhenReady = false
+            exo.stop()
+            exo.clearMediaItems()
+        }
+        if (hideSurface) {
+            setSurfaceVisible(false)
+        }
+        emitStateTick()
+    }
+
+    private fun setSurfaceVisible(visible: Boolean) {
+        mainHandler.post {
+            if (!isAttached) attachToActivity()
+            if (isSurfaceVisible == visible) return@post
+            isSurfaceVisible = visible
+            containerLayout.visibility = if (visible) View.VISIBLE else View.GONE
+            if (visible && videoWidth > 0 && videoHeight > 0) {
+                updateSurfaceLayout()
+            }
+        }
+    }
+
+    private fun updateSurfaceLayout() {
+        val cw = containerLayout.width
+        val ch = containerLayout.height
+        if (cw <= 0 || ch <= 0 || videoWidth <= 0 || videoHeight <= 0) {
+            val lp = surfaceView.layoutParams as? FrameLayout.LayoutParams ?: return
+            if (lp.width != ViewGroup.LayoutParams.MATCH_PARENT ||
+                lp.height != ViewGroup.LayoutParams.MATCH_PARENT
+            ) {
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.gravity = Gravity.CENTER
+                surfaceView.layoutParams = lp
+            }
+            return
+        }
+
+        val scaleX = cw.toDouble() / videoWidth.toDouble()
+        val scaleY = ch.toDouble() / videoHeight.toDouble()
+        val scale = if (fitMode == "cover") max(scaleX, scaleY) else min(scaleX, scaleY)
+
+        val targetW = (videoWidth * scale).roundToInt().coerceAtLeast(1)
+        val targetH = (videoHeight * scale).roundToInt().coerceAtLeast(1)
+
+        val lp = surfaceView.layoutParams as? FrameLayout.LayoutParams ?: return
+        if (lp.width != targetW || lp.height != targetH) {
+            lp.width = targetW
+            lp.height = targetH
+            lp.gravity = Gravity.CENTER
+            surfaceView.layoutParams = lp
+        }
+    }
+
+    private fun scheduleTicker() {
+        mainHandler.removeCallbacks(tickRunnable)
+        mainHandler.postDelayed(tickRunnable, TICK_INTERVAL_MS)
+    }
+
+    private fun emitStateTick() {
+        val p = player ?: return
+        val rawDur = p.duration
+        val durationMs = if (rawDur == C.TIME_UNSET || rawDur < 0L) 0L else rawDur
+        val posMs = p.currentPosition.coerceAtLeast(0L)
+        val bufMs = p.bufferedPosition.coerceAtLeast(0L)
+        val stateName = when (p.playbackState) {
+            Player.STATE_BUFFERING -> "buffering"
+            Player.STATE_READY -> "ready"
+            Player.STATE_ENDED -> "ended"
+            else -> "idle"
+        }
+
+        emitEvent(
+            mapOf(
+                "type" to "state",
+                "epoch" to currentEpoch,
+                "positionMs" to posMs,
+                "durationMs" to durationMs,
+                "bufferedMs" to bufMs,
+                "isPlaying" to p.isPlaying,
+                "isBuffering" to (p.playbackState == Player.STATE_BUFFERING),
+                "playbackState" to stateName,
+                "videoWidth" to videoWidth,
+                "videoHeight" to videoHeight,
+                "firstFrameRendered" to firstFrameEmitted
+            )
+        )
+    }
+
+    private fun emitEvent(payload: Map<String, Any?>) {
+        mainHandler.post {
+            eventSink?.success(payload)
+        }
+    }
+
+    fun dispose() {
+        mainHandler.removeCallbacks(tickRunnable)
+        methodChannel.setMethodCallHandler(null)
+        eventChannel.setStreamHandler(null)
+        eventSink = null
+        player?.release()
+        player = null
+        if (isAttached) {
+            (containerLayout.parent as? ViewGroup)?.removeView(containerLayout)
+            isAttached = false
+        }
+    }
+}

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bili_tv/core/player/playback_session.dart';
@@ -14,7 +13,6 @@ import 'package:bili_tv/features/main/presentation/screens/tv_main_shell.dart';
 import 'package:bili_tv/features/main/presentation/widgets/tv_top_bar.dart';
 
 void main() {
-  MediaKit.ensureInitialized();
 
   group('PlaybackSession Model Tests', () {
     test('creates PlaybackSession with snapshot bytes and position', () {

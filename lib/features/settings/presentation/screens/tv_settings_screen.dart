@@ -211,43 +211,32 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
       enableEffects: false,
       onSelect: onSelect,
       builder: (context, isFocused, child) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          decoration: BoxDecoration(
-            gradient: TvTheme.cardSurfaceGradient,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isFocused ? Colors.white : TvTheme.tvCardBorder,
-              width: isFocused ? 2.0 : 1.0,
-            ),
-            boxShadow: isFocused
-                ? [
-                    BoxShadow(
-                      color: TvTheme.biliBlue.withValues(alpha: 0.35),
-                      blurRadius: 18,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: isFocused
-                      ? TvTheme.biliBlue.withValues(alpha: 0.25)
-                      : Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
+        return AnimatedScale(
+          scale: isFocused ? 1.02 : 1.0,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+            decoration: TvTheme.cinemaGlassPanelDecoration(isFocused: isFocused),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: isFocused
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 22,
+                    color: isFocused ? TvTheme.tvFocusOnLight : Colors.white,
+                  ),
                 ),
-                child: Icon(icon, size: 24, color: isFocused ? Colors.white : TvTheme.biliBlue),
-              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -273,18 +262,20 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: badgeColor.withValues(alpha: 0.5)),
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(TvTheme.radiusPill),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
                 ),
                 child: Text(
                   badge,
                   style: TextStyle(
-                    color: badgeColor,
+                    color: badgeColor == Colors.white38
+                        ? TvTheme.tvTextSecondary
+                        : Colors.white.withValues(alpha: 0.90),
                     fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -296,6 +287,7 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
               ),
             ],
           ),
+        ),
         );
       },
       child: const SizedBox.shrink(),

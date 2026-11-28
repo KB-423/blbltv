@@ -11,7 +11,6 @@ import 'package:bili_tv/features/home/presentation/screens/tv_home_screen.dart';
 import 'package:bili_tv/features/home/presentation/widgets/tv_recommend_rail.dart';
 import 'package:bili_tv/models/video/video_item_model.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
-import 'package:media_kit/media_kit.dart';
 
 class _FakeRecommendPlayerNotifier extends RecommendPlayerNotifier {
   int playedIndex = -1;
@@ -95,7 +94,6 @@ class _TestHomeFeedNotifier extends HomeFeedNotifier {
 }
 
 void main() {
-  MediaKit.ensureInitialized();
   testWidgets('TvHomeScreen D-pad refresh and infinite scroll test',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1920, 1080);

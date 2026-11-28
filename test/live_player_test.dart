@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
-import 'package:media_kit/media_kit.dart' hide PlayerState;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bili_tv/core/storage/storage_service.dart';

@@ -179,21 +179,21 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
-        width: 330,
-        margin: const EdgeInsets.only(left: 36, top: 12, bottom: 28),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        width: 344,
+        margin: const EdgeInsets.only(left: 52, top: 10, bottom: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(24),
+          color: Colors.black.withValues(alpha: 0.48),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: Colors.white.withValues(alpha: 0.12),
-            width: 1.0,
+            width: 0.8,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.5),
-              blurRadius: 28,
-              offset: const Offset(0, 10),
+              color: Colors.black.withValues(alpha: 0.55),
+              blurRadius: 32,
+              offset: const Offset(0, 12),
             ),
           ],
         ),
@@ -205,18 +205,28 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 15,
-                    color: TvTheme.biliPink,
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: TvTheme.biliPink,
+                      boxShadow: [
+                        BoxShadow(
+                          color: TvTheme.biliPink.withValues(alpha: 0.6),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   const Text(
                     '推荐视频流',
                     style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.3,
                     ),
                   ),
                   const Spacer(),
@@ -226,15 +236,16 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
                       activeVideo: currentVideo,
                       currentIndex: currentIndex,
                     ),
-                    style: const TextStyle(
-                      color: Colors.white38,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.45),
                       fontSize: 12,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
               ),
             ),
-            const Divider(color: Colors.white10, height: 12),
+            const SizedBox(height: 6),
 
             // 视频卡片列表
             Expanded(
@@ -384,12 +395,12 @@ class _RecommendRailCard extends StatelessWidget {
       focusNode: focusNode,
       autofocus: autofocus,
       isEntry: index == 0,
+      enableEffects: false,
       onFocusChange: onFocusChanged,
       onSelect: onSelect,
       onDirection: onDirection,
       child: const SizedBox.shrink(),
       builder: (context, isFocused, child) {
-
         final Color borderColor;
         final double borderWidth;
         final Color bgColor;
@@ -398,34 +409,29 @@ class _RecommendRailCard extends StatelessWidget {
         if (isFocused) {
           borderColor = Colors.white;
           borderWidth = 2.0;
-          bgColor = Colors.white.withValues(alpha: 0.16);
+          bgColor = Colors.white.withValues(alpha: 0.15);
           boxShadow = [
             BoxShadow(
-              color: Colors.white.withValues(alpha: 0.35),
-              blurRadius: 16,
+              color: Colors.white.withValues(alpha: 0.28),
+              blurRadius: 20,
               spreadRadius: 1,
             ),
           ];
         } else if (isPlaying) {
-          borderColor = const Color(0xFFFF6699).withValues(alpha: 0.7);
-          borderWidth = 1.4;
-          bgColor = const Color(0xFFFF6699).withValues(alpha: 0.08);
-          boxShadow = [
-            BoxShadow(
-              color: const Color(0xFFFF6699).withValues(alpha: 0.25),
-              blurRadius: 10,
-            ),
-          ];
-        } else {
-          borderColor = Colors.white.withValues(alpha: 0.08);
+          borderColor = Colors.white.withValues(alpha: 0.24);
           borderWidth = 1.0;
-          bgColor = Colors.white.withValues(alpha: 0.04);
+          bgColor = Colors.white.withValues(alpha: 0.10);
+          boxShadow = const [];
+        } else {
+          borderColor = Colors.transparent;
+          borderWidth = 0.8;
+          bgColor = Colors.transparent;
           boxShadow = const [];
         }
 
         return AnimatedScale(
-          scale: isFocused ? 1.04 : 1.0,
-          duration: const Duration(milliseconds: 180),
+          scale: isFocused ? 1.035 : 1.0,
+          duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
@@ -434,7 +440,7 @@ class _RecommendRailCard extends StatelessWidget {
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: bgColor,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(TvTheme.radiusCard),
               border: Border.all(
                 color: borderColor,
                 width: borderWidth,
@@ -447,7 +453,7 @@ class _RecommendRailCard extends StatelessWidget {
                 Stack(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(9),
                       child: AspectRatio(
                         aspectRatio: 16 / 10,
                         child: TvImage(imageUrl: video.pic),
@@ -461,26 +467,26 @@ class _RecommendRailCard extends StatelessWidget {
                         duration: const Duration(milliseconds: 200),
                         curve: Curves.easeOutCubic,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 1),
+                            horizontal: 5, vertical: 1.5),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(4),
+                          color: Colors.black.withValues(alpha: 0.66),
+                          borderRadius: BorderRadius.circular(TvTheme.radiusPill),
                         ),
                         child: Text(
                           isPlaying
                               ? '播放中'
                               : Formatters.formatDuration(video.duration),
                           style: TextStyle(
-                            color: isPlaying ? TvTheme.biliPink : Colors.white,
+                            color: isPlaying ? TvTheme.biliPinkLight : Colors.white,
                             fontSize: 9,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 11),
 
                 // 标题与 UP 主
                 Expanded(
@@ -496,36 +502,26 @@ class _RecommendRailCard extends StatelessWidget {
                           color: isFocused
                               ? Colors.white
                               : (isPlaying
-                                  ? const Color(0xFFFF85AD)
-                                  : Colors.white.withValues(alpha: 0.88)),
-                          fontSize: 12,
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.84)),
+                          fontSize: 12.5,
                           fontWeight: isFocused || isPlaying
-                              ? FontWeight.w600
-                              : FontWeight.normal,
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                           height: 1.25,
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.account_circle_outlined,
-                            size: 11,
-                            color: Colors.white38,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              video.owner?.name ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white38,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        video.owner?.name ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isFocused
+                              ? Colors.white70
+                              : Colors.white.withValues(alpha: 0.48),
+                          fontSize: 10.5,
+                        ),
                       ),
                     ],
                   ),

@@ -92,6 +92,9 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
   /// 瞬间静音并暂停，专用于退出路由触发的第 0 毫秒切断音频与截取冻结快照
   void pauseAndStopAudio() {
     if (_isDisposed) return;
+    if (ref.mounted) {
+      state = state.copyWith(isPlaying: false, isLoading: false);
+    }
     try {
       if (ref.mounted) {
         ref

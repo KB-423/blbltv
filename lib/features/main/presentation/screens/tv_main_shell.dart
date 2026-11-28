@@ -244,9 +244,9 @@ class _DefaultDarkBackground extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF131524),
-            Color(0xFF0C0D14),
-            Color(0xFF090A0F),
+            Color(0xFF0D0F18),
+            Color(0xFF07080D),
+            Color(0xFF05060A),
           ],
           stops: [0.0, 0.45, 1.0],
         ),

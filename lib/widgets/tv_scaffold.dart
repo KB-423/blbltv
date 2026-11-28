@@ -23,13 +23,13 @@ class TvScaffold extends StatelessWidget {
     final size = MediaQuery.of(context).size;
     final bool isCompact = size.height <= 650;
 
-    final double horizontalPadding = isCompact ? 36.0 : 48.0;
+    final double horizontalPadding = isCompact ? 40.0 : 56.0;
     final responsivePadding = padding ??
         EdgeInsets.fromLTRB(
           horizontalPadding,
-          isCompact ? 12.0 : 16.0,
+          isCompact ? 10.0 : 14.0,
           horizontalPadding,
-          isCompact ? 16.0 : 24.0,
+          isCompact ? 18.0 : 28.0,
         );
 
     return Container(

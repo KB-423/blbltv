@@ -133,7 +133,7 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
           .select((s) => s.activeOwnerId == 'live:${widget.roomId}'),
     );
     final hasKernelVideo = isKernelBound &&
-        ref.read(globalPlayerManagerProvider.notifier).hasVideoController;
+        ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
 
     // 焦点自愈：控制栏隐藏时将焦点安全归还视频画面；呼出时聚焦控制按钮
     ref.listen(

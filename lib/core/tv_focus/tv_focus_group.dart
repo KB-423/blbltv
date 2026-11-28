@@ -265,8 +265,15 @@ class _TvGroupTraversalPolicy extends ReadingOrderTraversalPolicy {
       );
       if (best != null) {
         best.requestFocus();
+        _ensureNodeVisible(best);
         return true;
       }
+    }
+
+    // 若组内当前已构建节点在目标方向已无候选，检查最近的可滚动容器是否仍有未滚动到的区域
+    if (currentRect != null &&
+        _tryScrollAndFocusNext(currentNode, currentRect, direction)) {
+      return true;
     }
 
     // 组内该方向已达边缘
@@ -285,6 +292,7 @@ class _TvGroupTraversalPolicy extends ReadingOrderTraversalPolicy {
       );
       if (wrapped != null) {
         wrapped.requestFocus();
+        _ensureNodeVisible(wrapped);
         return true;
       }
       state.widget.onEdge?.call(direction);
@@ -309,6 +317,100 @@ class _TvGroupTraversalPolicy extends ReadingOrderTraversalPolicy {
       }
     }
     return false;
+  }
+
+  /// 确保获得焦点的节点平顺滚动进入其所属 Scrollable 的安全可视区。
+  void _ensureNodeVisible(FocusNode node) {
+    final ctx = node.context;
+    if (ctx == null || !ctx.mounted) return;
+    final scrollable = Scrollable.maybeOf(ctx);
+    if (scrollable == null) return;
+    final scrollableBox = scrollable.context.findRenderObject();
+    final nodeBox = ctx.findRenderObject();
+    if (scrollableBox is! RenderBox ||
+        nodeBox is! RenderBox ||
+        !scrollableBox.attached ||
+        !nodeBox.attached ||
+        !scrollableBox.hasSize ||
+        !nodeBox.hasSize) {
+      return;
+    }
+    final viewportRect = MatrixUtils.transformRect(
+      scrollableBox.getTransformTo(null),
+      Offset.zero & scrollableBox.size,
+    );
+    final nodeRect = MatrixUtils.transformRect(
+      nodeBox.getTransformTo(null),
+      Offset.zero & nodeBox.size,
+    );
+    final isVertical = scrollable.axisDirection == AxisDirection.down ||
+        scrollable.axisDirection == AxisDirection.up;
+    final needsScroll = isVertical
+        ? (nodeRect.top < viewportRect.top + 12.0 ||
+            nodeRect.bottom > viewportRect.bottom - 12.0)
+        : (nodeRect.left < viewportRect.left + 12.0 ||
+            nodeRect.right > viewportRect.right - 12.0);
+    if (!needsScroll) return;
+
+    Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.38,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// 当懒加载列表/网格（如 GridView.builder）下游节点尚未构建时，
+  /// 先推动对应的 Scrollable 步进滚动以触发构建，并在下一帧自动落焦。
+  bool _tryScrollAndFocusNext(
+    FocusNode currentNode,
+    Rect currentRect,
+    TraversalDirection direction,
+  ) {
+    final ctx = currentNode.context;
+    if (ctx == null || !ctx.mounted) return false;
+    final scrollable = Scrollable.maybeOf(ctx);
+    if (scrollable == null) return false;
+
+    final isVerticalScroll = scrollable.axisDirection == AxisDirection.down ||
+        scrollable.axisDirection == AxisDirection.up;
+    final isVerticalDir = direction == TraversalDirection.up ||
+        direction == TraversalDirection.down;
+    if (isVerticalScroll != isVerticalDir) return false;
+
+    final position = scrollable.position;
+    if (!position.hasPixels || !position.hasContentDimensions) return false;
+
+    final forward = (direction == TraversalDirection.down ||
+        direction == TraversalDirection.right);
+    final canScroll = forward
+        ? position.pixels < position.maxScrollExtent - 1.0
+        : position.pixels > position.minScrollExtent + 1.0;
+    if (!canScroll) return false;
+
+    final step = ((isVerticalDir ? currentRect.height : currentRect.width) * 0.9)
+        .clamp(120.0, position.viewportDimension * 0.65);
+    final targetPixels = (position.pixels + (forward ? step : -step))
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+
+    position.jumpTo(targetPixels);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!state.mounted) return;
+      final refreshed = state._collectUsableDescendants();
+      if (refreshed.isEmpty) return;
+      final refreshedRect = _rectOf(currentNode) ?? currentRect;
+      final next = _findBestInDirection(
+        currentNode: currentNode,
+        currentRect: refreshedRect,
+        candidates: refreshed,
+        direction: direction,
+      );
+      if (next != null) {
+        next.requestFocus();
+        _ensureNodeVisible(next);
+      }
+    });
+    return true;
   }
 }
 

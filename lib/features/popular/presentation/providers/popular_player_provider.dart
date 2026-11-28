@@ -85,6 +85,9 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
 
   void pauseAndStopAudio() {
     if (_isDisposed) return;
+    if (ref.mounted) {
+      state = state.copyWith(isPlaying: false, isLoading: false);
+    }
     try {
       if (ref.mounted) {
         ref

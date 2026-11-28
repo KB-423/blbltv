@@ -135,27 +135,28 @@ class TvPlayerControls extends StatelessWidget {
           ),
         ),
 
-        // 2. 底部控制栏区 (渐变遮罩 + 进度条 + 控制按钮行)
+        // 2. 底部通透影院控制区 (宽幅底缘渐隐 + 发光进度轨 + 浮岛操作胶囊)
         Positioned(
           left: 0,
           right: 0,
           bottom: 0,
           child: Container(
-            padding: const EdgeInsets.only(top: 40, bottom: 28),
+            padding: const EdgeInsets.only(top: 56, bottom: 32),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
                 colors: [
                   Colors.black.withValues(alpha: 0.92),
+                  Colors.black.withValues(alpha: 0.56),
                   Colors.transparent,
                 ],
+                stops: const [0.0, 0.58, 1.0],
               ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 仅点播/番剧显示进度条
                 if (!isLive) ...[
                   TvProgressBar(
                     position: position,
@@ -165,13 +166,12 @@ class TvPlayerControls extends StatelessWidget {
                   const SizedBox(height: 18),
                 ],
 
-                // 核心控制按钮行 (独立 TvFocusGroup，左右键受限不跨区，上键交接给视频画面)
                 TvFocusGroup(
                   id: TvFocusId.playerControls,
                   horizontalEdge: TvEdgeBehavior.stop,
                   verticalEdge: TvEdgeBehavior.leave,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 56),
                     child: Row(
                       children: [
                         // 播放 / 暂停按钮
@@ -231,54 +231,41 @@ class TvPlayerControls extends StatelessWidget {
                               effectiveOpenEpisodes();
                             },
                             builder: (context, isFocused, child) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isFocused
-                                      ? Colors.white
-                                      : Colors.white.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: isFocused
-                                        ? Colors.white
-                                        : Colors.white12,
-                                    width: 1.2,
+                              final fg = isFocused
+                                  ? TvTheme.tvFocusOnLight
+                                  : Colors.white;
+                              return AnimatedScale(
+                                scale: isFocused ? 1.05 : 1.0,
+                                duration: const Duration(milliseconds: 180),
+                                curve: Curves.easeOutCubic,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: Curves.easeOutCubic,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 10,
                                   ),
-                                  boxShadow: isFocused
-                                      ? [
-                                          BoxShadow(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.35),
-                                            blurRadius: 14,
-                                            spreadRadius: 1,
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.format_list_bulleted_rounded,
-                                      size: 16,
-                                      color: isFocused
-                                          ? Colors.black
-                                          : Colors.white,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      effectiveEpisodeLabel,
-                                      style: TextStyle(
-                                        color: isFocused
-                                            ? Colors.black
-                                            : Colors.white,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
+                                  decoration: TvTheme.cinemaPillDecoration(
+                                    isFocused: isFocused,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.format_list_bulleted_rounded,
+                                        size: 16,
+                                        color: fg,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        effectiveEpisodeLabel,
+                                        style: TextStyle(
+                                          color: fg,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               );
                             },
@@ -297,52 +284,41 @@ class TvPlayerControls extends StatelessWidget {
                             onOpenQuality();
                           },
                           builder: (context, isFocused, child) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isFocused
-                                    ? Colors.white
-                                    : Colors.white.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color:
-                                      isFocused ? Colors.white : Colors.white12,
-                                  width: 1.2,
+                            final fg = isFocused
+                                ? TvTheme.tvFocusOnLight
+                                : Colors.white;
+                            return AnimatedScale(
+                              scale: isFocused ? 1.05 : 1.0,
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                curve: Curves.easeOutCubic,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
                                 ),
-                                boxShadow: isFocused
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.35),
-                                          blurRadius: 14,
-                                          spreadRadius: 1,
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.high_quality_rounded,
-                                    size: 16,
-                                    color:
-                                        isFocused ? Colors.black : Colors.white,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _getCurrentQnDesc(),
-                                    style: TextStyle(
-                                      color: isFocused
-                                          ? Colors.black
-                                          : Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
+                                decoration: TvTheme.cinemaPillDecoration(
+                                  isFocused: isFocused,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.high_quality_rounded,
+                                      size: 16,
+                                      color: fg,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _getCurrentQnDesc(),
+                                      style: TextStyle(
+                                        color: fg,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             );
                           },
@@ -365,56 +341,44 @@ class TvPlayerControls extends StatelessWidget {
                                   }
                                 : null,
                             builder: (context, isFocused, child) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isFocused
-                                      ? Colors.white
-                                      : (isLiked
-                                          ? TvTheme.biliPink
-                                              .withValues(alpha: 0.3)
-                                          : Colors.white
-                                              .withValues(alpha: 0.12)),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: isFocused
-                                        ? Colors.white
-                                        : (isLiked
-                                            ? TvTheme.biliPink
-                                            : Colors.white12),
-                                    width: 1.2,
+                              final fg = isFocused
+                                  ? TvTheme.tvFocusOnLight
+                                  : (isLiked ? TvTheme.biliPinkLight : Colors.white);
+                              return AnimatedScale(
+                                scale: isFocused ? 1.05 : 1.0,
+                                duration: const Duration(milliseconds: 180),
+                                curve: Curves.easeOutCubic,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: Curves.easeOutCubic,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
                                   ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      isLiked
-                                          ? Icons.thumb_up_rounded
-                                          : Icons.thumb_up_outlined,
-                                      size: 16,
-                                      color: isFocused
-                                          ? Colors.black
-                                          : (isLiked
-                                              ? TvTheme.biliPinkLight
-                                              : Colors.white),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      isLiked ? '已点赞' : '点赞 (长按三连)',
-                                      style: TextStyle(
-                                        color: isFocused
-                                            ? Colors.black
-                                            : (isLiked
-                                                ? TvTheme.biliPinkLight
-                                                : Colors.white),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
+                                  decoration: TvTheme.cinemaPillDecoration(
+                                    isFocused: isFocused,
+                                    isSelected: isLiked,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        isLiked
+                                            ? Icons.thumb_up_rounded
+                                            : Icons.thumb_up_outlined,
+                                        size: 16,
+                                        color: fg,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        isLiked ? '已点赞' : '点赞 (长按三连)',
+                                        style: TextStyle(
+                                          color: fg,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               );
                             },
@@ -431,29 +395,27 @@ class TvPlayerControls extends StatelessWidget {
                             onToggleDebugOverlay();
                           },
                           builder: (context, isFocused, child) {
-                            return Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isFocused
-                                    ? Colors.white
-                                    : (showDebugOverlay
-                                        ? TvTheme.biliPink.withValues(alpha: 0.4)
-                                        : Colors.white.withValues(alpha: 0.12)),
-                                border: Border.all(
-                                  color:
-                                      isFocused ? Colors.white : Colors.white12,
-                                  width: 1.2,
+                            return AnimatedScale(
+                              scale: isFocused ? 1.06 : 1.0,
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                curve: Curves.easeOutCubic,
+                                padding: const EdgeInsets.all(10),
+                                decoration: TvTheme.cinemaPillDecoration(
+                                  isFocused: isFocused,
+                                  isSelected: showDebugOverlay,
                                 ),
-                              ),
-                              child: Icon(
-                                Icons.bug_report_rounded,
-                                size: 16,
-                                color: isFocused
-                                    ? Colors.black
-                                    : (showDebugOverlay
-                                        ? TvTheme.biliPinkLight
-                                        : Colors.white70),
+                                child: Icon(
+                                  Icons.bug_report_rounded,
+                                  size: 16,
+                                  color: isFocused
+                                      ? TvTheme.tvFocusOnLight
+                                      : (showDebugOverlay
+                                          ? Colors.white
+                                          : Colors.white70),
+                                ),
                               ),
                             );
                           },

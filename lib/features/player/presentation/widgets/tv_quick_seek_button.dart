@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 
-/// TV 播放器快进/快退按钮 (-10s 或 +10s)
+/// TV 播放器快进/快退按钮 (-10s 或 +10s，Cinema Liquid Glass v2)
 class TvQuickSeekButton extends StatelessWidget {
   final bool isForward;
   final int seconds;
@@ -37,35 +38,22 @@ class TvQuickSeekButton extends StatelessWidget {
       onSelect: onSeek,
       onLongSelect: onLongSeek,
       builder: (context, isFocused, child) {
-        return AnimatedContainer(
+        return AnimatedScale(
+          scale: isFocused ? 1.06 : 1.0,
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isFocused
-                ? Colors.white
-                : Colors.white.withValues(alpha: 0.08),
-            border: Border.all(
-              color: isFocused ? Colors.white : Colors.white12,
-              width: 1.2,
-            ),
-            boxShadow: isFocused
-                ? [
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.35),
-                      blurRadius: 14,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Center(
-            child: Icon(
-              icon,
-              size: size * 0.52,
-              color: isFocused ? Colors.black : Colors.white,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            width: size,
+            height: size,
+            decoration: TvTheme.cinemaPillDecoration(isFocused: isFocused),
+            child: Center(
+              child: Icon(
+                icon,
+                size: size * 0.52,
+                color: isFocused ? TvTheme.tvFocusOnLight : Colors.white,
+              ),
             ),
           ),
         );

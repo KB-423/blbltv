@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bili_tv/core/player/global_player_manager.dart';
 import 'package:bili_tv/core/storage/storage_service.dart';
@@ -37,7 +36,6 @@ void main() {
         return null;
       },
     );
-    MediaKit.ensureInitialized();
   });
 
   group('SPEC-006: 状态管理严密闭环与换台平滑衔接契约测试', () {

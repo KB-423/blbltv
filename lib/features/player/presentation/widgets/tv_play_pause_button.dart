@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 
-/// TV 播放器专用的播放/暂停控制按钮
-/// - 支持 D-Pad 遥控器落焦与白光拟态
-/// - 优雅的播放/暂停图标过渡
+/// TV 播放器专用的播放/暂停控制按钮（Cinema Liquid Glass v2）
 class TvPlayPauseButton extends StatelessWidget {
   final bool isPlaying;
   final VoidCallback onTogglePlay;
@@ -29,42 +28,29 @@ class TvPlayPauseButton extends StatelessWidget {
       enableEffects: false,
       onSelect: onTogglePlay,
       builder: (context, isFocused, child) {
-        return AnimatedContainer(
+        return AnimatedScale(
+          scale: isFocused ? 1.06 : 1.0,
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isFocused
-                ? Colors.white
-                : Colors.white.withValues(alpha: 0.12),
-            border: Border.all(
-              color: isFocused ? Colors.white : Colors.white12,
-              width: 1.5,
-            ),
-            boxShadow: isFocused
-                ? [
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.4),
-                      blurRadius: 18,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Center(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              transitionBuilder: (child, animation) =>
-                  ScaleTransition(scale: animation, child: child),
-              child: Icon(
-                isPlaying
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
-                key: ValueKey<bool>(isPlaying),
-                size: size * 0.58,
-                color: isFocused ? Colors.black : Colors.white,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            width: size,
+            height: size,
+            decoration: TvTheme.cinemaPillDecoration(isFocused: isFocused),
+            child: Center(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                transitionBuilder: (child, animation) =>
+                    ScaleTransition(scale: animation, child: child),
+                child: Icon(
+                  isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                  key: ValueKey<bool>(isPlaying),
+                  size: size * 0.56,
+                  color: isFocused ? TvTheme.tvFocusOnLight : Colors.white,
+                ),
               ),
             ),
           ),

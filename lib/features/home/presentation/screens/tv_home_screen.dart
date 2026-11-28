@@ -229,21 +229,24 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
 
     return Positioned(
       key: const ValueKey('home_channel_hud'),
-      left: 48,
+      left: 56,
       bottom: 48,
       child: AnimatedOpacity(
         opacity: _showChannelHUD ? 1.0 : 0.0,
         duration: const Duration(milliseconds: 250),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.85),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.15), width: 1.0),
+            color: Colors.black.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.16),
+              width: 0.8,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.6),
+                color: Colors.black.withValues(alpha: 0.55),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
               ),

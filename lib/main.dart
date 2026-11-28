@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit/media_kit.dart';
 
 import 'core/services/codec_capability_service.dart';
 import 'core/services/display_capability_service.dart';
@@ -16,7 +15,6 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await TvLogService.init();
   TvFocusTracker.init();
-  MediaKit.ensureInitialized();
 
   PaintingBinding.instance.imageCache.maximumSize = 120;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 80 * 1024 * 1024;

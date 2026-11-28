@@ -29,7 +29,6 @@ class GlobalTvVideoSurface extends ConsumerWidget {
     final activeOwnerId = ref.watch(globalPlayerManagerProvider.select((s) => s.activeOwnerId));
     final kernelSnapshotBytes = ref.watch(globalPlayerManagerProvider.select((s) => s.snapshotBytes));
     final pendingCoverUrl = ref.watch(globalPlayerManagerProvider.select((s) => s.pendingCoverUrl));
-    final controller = manager.videoController;
 
     // 是否应该显示实时视频画面：首帧已渲染 且 没有报错 (且若指定了 expectedOwnerId，需严格匹配 activeOwnerId)
     final bool isLiveVideoReady = isFirstFrameRendered &&
@@ -48,10 +47,9 @@ class GlobalTvVideoSurface extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // 1. 底层原生硬件加速视频渲染 Surface (SDR 默认 Texture，HDR 按需切入原生 SurfaceView)
-        if (controller != null)
-          TvVideoViewport(
-            controller: controller,
+        // 1. 底层原生 Media3 硬件加速视频渲染 SurfaceView
+        if (manager.hasVideoEngine)
+          const TvVideoViewport(
             fit: BoxFit.cover,
           )
         else

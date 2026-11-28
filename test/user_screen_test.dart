@@ -7,7 +7,6 @@ import 'package:bili_tv/models/user/user_info_model.dart';
 import 'package:bili_tv/features/user/presentation/providers/auth_provider.dart';
 import 'package:bili_tv/features/user/presentation/providers/auth_state.dart';
 import 'package:bili_tv/features/user/presentation/screens/tv_user_screen.dart';
-import 'package:media_kit/media_kit.dart';
 
 class _FakeAuthNotifier extends AuthNotifier {
   final AuthState initialState;
@@ -21,7 +20,6 @@ class _FakeAuthNotifier extends AuthNotifier {
 }
 
 void main() {
-  MediaKit.ensureInitialized();
 
   group('TvUserScreen Tests', () {
     testWidgets('Displays QR Login panel when not logged in',

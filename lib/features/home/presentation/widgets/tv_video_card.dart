@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_image.dart';
 
-/// TV 视频大屏毛玻璃宽卡片组件 (Apple TV 纯净排布 2 风格)
-/// 14px 大圆角、纯白微光边框、柔和白色漫反射光晕、彻底净化人工修饰词
+/// TV 无边框影院大剧照视频卡片 (Cinema Liquid Glass v2)
+/// 去盒化设计：纯净 16:9 悬浮圆角封面 + 唯一纯白漫反射焦点晕环 + 下方留白无框排版
 class TvVideoCard extends StatelessWidget {
   final VideoItemModel video;
   final VoidCallback? onPlay;
@@ -30,229 +31,164 @@ class TvVideoCard extends StatelessWidget {
     return TvFocusable(
       focusNode: focusNode,
       autofocus: autofocus,
+      enableEffects: false,
       onSelect: onPlay,
       onFocusChange: onFocusChange,
       onDirection: onDirection,
       builder: (context, isFocused, child) {
-        return AnimatedContainer(
+        return AnimatedScale(
+          scale: isFocused ? 1.045 : 1.0,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          transform: isFocused
-              ? Matrix4.diagonal3Values(1.05, 1.05, 1.0)
-              : Matrix4.identity(),
-          transformAlignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isFocused
-                ? Colors.white.withValues(alpha: 0.20)
-                : Colors.white.withValues(alpha: 0.08),
-            gradient: isFocused
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.26),
-                      Colors.white.withValues(alpha: 0.14),
-                    ],
-                  )
-                : LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.11),
-                      Colors.white.withValues(alpha: 0.05),
-                    ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. 纯净 16:9 无边框悬浮影院剧照
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  decoration: TvTheme.cinemaPosterDecoration(
+                    isFocused: isFocused,
                   ),
-            borderRadius: BorderRadius.circular(TvTheme.radiusCard),
-            border: Border.all(
-              color: isFocused ? Colors.white : Colors.white.withValues(alpha: 0.18),
-              width: isFocused ? 2.0 : 0.8,
-            ),
-            boxShadow: isFocused
-                ? [
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.35),
-                      blurRadius: 24,
-                      spreadRadius: 1,
-                    ),
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.45),
-                      blurRadius: 30,
-                      offset: const Offset(0, 12),
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.28),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        );
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 封面图 + 时长徽章 + 播放量浮层
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                TvNetworkImage(imageUrl: video.pic),
-
-                // 底部暗色渐变遮罩 (确保白色数据文字在任何背景封面下清晰可见)
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.2),
-                          Colors.black.withValues(alpha: 0.85),
-                        ],
-                        stops: const [0.4, 0.7, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-
-                // 封面底部数据浮层 (播放量、弹幕数与时长)
-                Positioned(
-                  left: 8,
-                  right: 8,
-                  bottom: 6,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      // 播放量与弹幕
-                      Row(
-                        children: [
-                          if (video.stat != null) ...[
-                            const Icon(
-                              Icons.play_arrow_rounded,
-                              size: 15,
-                              color: Colors.white,
+                      TvNetworkImage(imageUrl: video.pic),
+                      // 轻盈底缘渐隐遮罩
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.72),
+                              ],
+                              stops: const [0.55, 1.0],
                             ),
-                            const SizedBox(width: 2),
-                            Text(
-                              Formatters.formatCount(video.stat!.view),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (video.stat!.danmaku > 0) ...[
-                              const SizedBox(width: 8),
-                              const Icon(
-                                Icons.subtitles_rounded,
-                                size: 12,
-                                color: Colors.white70,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                Formatters.formatCount(video.stat!.danmaku),
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 11,
+                          ),
+                        ),
+                      ),
+                      // 底部极简信息浮标（播放量 + 时长）
+                      Positioned(
+                        left: 10,
+                        right: 10,
+                        bottom: 8,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            if (video.stat != null)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    Formatters.formatCount(video.stat!.view),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            if (video.duration > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.58),
+                                  borderRadius:
+                                      BorderRadius.circular(TvTheme.radiusPill),
+                                ),
+                                child: Text(
+                                  Formatters.formatDuration(video.duration),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ],
                           ],
-                        ],
-                      ),
-
-                      // 时长标签
-                      if (video.duration > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.75),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            Formatters.formatDuration(video.duration),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
                         ),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
+              ),
 
-          // 标题与 UP 主信息
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 标题 (最多 2 行)
-                  Expanded(
-                    child: Text(
-                      video.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: TvTheme.tvTextPrimary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  // UP 主信息
-                  Row(
+              const SizedBox(height: 10),
+
+              // 2. 下方无边框纯粹大屏排版（标题 + 作者）
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          color: Colors.white10,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                        child: const Icon(
-                          Icons.person_rounded,
-                          size: 12,
-                          color: TvTheme.tvTextSecondary,
+                      Flexible(
+                        child: AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          style: TextStyle(
+                            color: isFocused
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.86),
+                            fontSize: 14,
+                            fontWeight:
+                                isFocused ? FontWeight.w700 : FontWeight.w600,
+                            height: 1.32,
+                          ),
+                          child: Text(
+                            video.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 5),
-                      Expanded(
+                      const SizedBox(height: 4),
+                      AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        style: TextStyle(
+                          color: isFocused
+                              ? Colors.white.withValues(alpha: 0.78)
+                              : TvTheme.tvTextSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
                         child: Text(
-                          video.owner?.name ?? '未知UP主',
+                          video.owner?.name ?? 'Bilibili UP主',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: TvTheme.tvTextSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
+      child: const SizedBox.shrink(),
     );
   }
 }

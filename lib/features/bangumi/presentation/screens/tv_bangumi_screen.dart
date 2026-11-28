@@ -263,6 +263,7 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
             enter: TvEnterBehavior.restore,
             child: GridView.builder(
               controller: _scrollController,
+              cacheExtent: 720,
               padding: const EdgeInsets.only(bottom: 40),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: crossAxisCount,
@@ -368,129 +369,116 @@ class _TvBangumiCard extends ConsumerWidget {
       onFocusChange: onFocusChange,
       onSelect: () => _handlePlayBangumi(context, ref),
       builder: (context, isFocused, child) {
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+        return AnimatedScale(
+          scale: isFocused ? 1.04 : 1.0,
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          transform: isFocused
-              ? Matrix4.diagonal3Values(1.03, 1.03, 1.0)
-              : Matrix4.identity(),
-          transformAlignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isFocused ? const Color(0xFF1E2130) : const Color(0xFF141622),
-            borderRadius: BorderRadius.circular(TvTheme.radiusCard),
-            border: Border.all(
-              color: isFocused ? Colors.white : TvTheme.tvGlassBorder,
-              width: isFocused ? 2.0 : 0.8,
-            ),
-            boxShadow: isFocused
-                ? [
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      blurRadius: 18,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.32),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        );
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 竖版海报图 + 评分 + 更新状态
-          AspectRatio(
-            aspectRatio: 3 / 4,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                TvNetworkImage(imageUrl: season.cover),
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.2),
-                          Colors.black.withValues(alpha: 0.85),
-                        ],
-                        stops: const [0.5, 0.75, 1.0],
-                      ),
-                    ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 竖版纯净无边框影院海报图
+              AspectRatio(
+                aspectRatio: 3 / 4,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  decoration: TvTheme.cinemaPosterDecoration(
+                    isFocused: isFocused,
                   ),
-                ),
-                // 评分
-                if (season.score.isNotEmpty)
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: Colors.white24, width: 0.6),
-                      ),
-                      child: Text(
-                        '${season.score}分',
-                        style: const TextStyle(
-                          color: Color(0xFFFFB027),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      TvNetworkImage(imageUrl: season.cover),
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.78),
+                              ],
+                              stops: const [0.58, 1.0],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      if (season.score.isNotEmpty)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.62),
+                              borderRadius:
+                                  BorderRadius.circular(TvTheme.radiusPill),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                width: 0.6,
+                              ),
+                            ),
+                            child: Text(
+                              '${season.score}分',
+                              style: const TextStyle(
+                                color: TvTheme.vipGold,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        left: 10,
+                        right: 10,
+                        bottom: 8,
+                        child: Text(
+                          season.indexShow.isNotEmpty
+                              ? season.indexShow
+                              : season.order,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                // 更新集数
-                Positioned(
-                  left: 6,
-                  right: 6,
-                  bottom: 6,
-                  child: Text(
-                    season.indexShow.isNotEmpty
-                        ? season.indexShow
-                        : season.order,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // 标题
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-              child: Text(
-                season.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: TvTheme.tvTextPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  height: 1.3,
                 ),
               ),
-            ),
+              const SizedBox(height: 8),
+              // 下方无边框标题
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    season.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isFocused
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.88),
+                      fontSize: 13.5,
+                      fontWeight: isFocused ? FontWeight.w700 : FontWeight.w600,
+                      height: 1.28,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
+      child: const SizedBox.shrink(),
     );
   }
 }

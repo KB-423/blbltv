@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bili_tv/core/player/global_player_manager.dart';
@@ -12,20 +10,11 @@ import 'package:bili_tv/widgets/tv_hdr_switching_overlay.dart';
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-      const MethodChannel('com.alexmercerind/media_kit_video'),
-      (call) async {
-        if (call.method == 'VideoOutputManager.Create') {
-          return {
-            'id': 0,
-            'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0}
-          };
-        }
-        return null;
-      },
-    );
-    MediaKit.ensureInitialized();
+    GlobalPlayerManager.debugDisableNativeChannel = true;
+  });
+
+  tearDownAll(() {
+    GlobalPlayerManager.debugDisableNativeChannel = false;
   });
 
   group('HDR SurfaceView 与黑底扫光切换动效测试', () {
@@ -80,7 +69,7 @@ void main() {
       expect(animatedOpacity.opacity, 0.0);
     });
 
-    test('GlobalPlayerManager.setHdrOutputMode 按需开启与关闭 HDR Surface 状态机',
+    test('GlobalPlayerManager.mountMedia 支持按需激活 HDR 标记与复位状态机',
         () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -93,32 +82,30 @@ void main() {
 
       final manager = container.read(globalPlayerManagerProvider.notifier);
 
-      // 默认处于标准 SDR 渲染模式，不激活原生 SurfaceView
       expect(container.read(globalPlayerManagerProvider).isHdrSurfaceActive,
           isFalse);
       expect(container.read(globalPlayerManagerProvider).isHdrSwitching, isFalse);
 
-      // 触发开启杜比视界 HDR 模式
-      final switchFuture = manager.setHdrOutputMode(
-        enableHdr: true,
+      final epoch = await manager.bindOwner('player:BV1hdrTest');
+      await manager.mountMedia(
+        ownerId: 'player:BV1hdrTest',
+        epoch: epoch,
+        videoUrl: 'https://example.com/hdr.m4s',
+        useHdr: true,
         hdrLabel: '杜比视界 切换中',
       );
-      expect(container.read(globalPlayerManagerProvider).isHdrSwitching, isTrue);
-      expect(
-        container.read(globalPlayerManagerProvider).hdrSwitchingLabel,
-        '杜比视界 切换中',
-      );
-
-      await switchFuture;
       expect(container.read(globalPlayerManagerProvider).isHdrSurfaceActive,
           isTrue);
       expect(container.read(globalPlayerManagerProvider).isHdrSwitching, isFalse);
 
-      // 切回 SDR 模式，关闭原生 SurfaceView
-      await manager.setHdrOutputMode(enableHdr: false);
+      await manager.mountMedia(
+        ownerId: 'player:BV1hdrTest',
+        epoch: epoch,
+        videoUrl: 'https://example.com/sdr.m4s',
+        useHdr: false,
+      );
       expect(container.read(globalPlayerManagerProvider).isHdrSurfaceActive,
           isFalse);
-      expect(container.read(globalPlayerManagerProvider).isHdrSwitching, isFalse);
 
       container.dispose();
     });

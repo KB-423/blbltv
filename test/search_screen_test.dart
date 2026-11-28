@@ -86,11 +86,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // 验证触发了 search 并展示搜索结果
+    // 验证触发了 search 并展示搜索结果 (3 列宽松大剧照布局)
     expect(fakeNotifier.searchCallCount, 1);
     expect(fakeNotifier.lastQuery, '黑神话悟空');
     expect(find.textContaining('共找到约 24 个相关视频'), findsOneWidget);
     expect(find.text('黑神话悟空 结果视频 0'), findsOneWidget);
+    expect(find.text('黑神话悟空 结果视频 5'), findsOneWidget);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
+    await tester.pump();
     expect(find.text('黑神话悟空 结果视频 7'), findsOneWidget);
 
     // 测试输入框设置关键词与点击搜索按钮提交

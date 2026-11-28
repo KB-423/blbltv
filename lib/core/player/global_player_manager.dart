@@ -1,19 +1,15 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit/media_kit.dart' hide PlayerState;
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../constants/api_constants.dart';
-import '../services/display_capability_service.dart';
-import '../utils/tv_player_engine_helper.dart';
 import 'playback_session.dart';
-import 'tv_native_surface_service.dart';
+import 'tv_player_backend.dart';
 
-/// 播放器极客调试面板所需的标准化遥测快照（完全隔离底层 MediaKit 类型）。
+/// 播放器极客调试面板所需的标准化遥测快照（完全隔离底层引擎细节）。
 class TvPlayerTelemetry {
   final String hwdecLabel;
   final bool isHardwareDecode;
@@ -46,24 +42,24 @@ class TvPlayerTelemetry {
   });
 }
 
-/// 全局播放内核状态 (完全解耦与可观测)
+/// 全局播放内核状态（单一权威数据源）。
 class GlobalPlayerKernelState {
-  final String activeOwnerId; // 当前拥有播放器的组件标识 (如 'recommend', 'popular', 'channel', 'player')
-  final PlaybackSession? activeSession; // 当前激活的播放会话
-  final bool isPlaying; // 是否正在播放
-  final bool isBuffering; // 是否正在缓冲
-  final bool isFirstFrameRendered; // 首帧是否已成功渲染入纹理
-  final bool isCompleted; // 是否播放完毕
-  final Duration position; // 当前播放时间戳
-  final Duration duration; // 视频总时长
-  final double speed; // 当前播放倍速
-  final double volume; // 当前音量
-  final Uint8List? snapshotBytes; // 最近一次截取的定格快照 (用于 0ms 黑屏恢复)
-  final String? pendingCoverUrl; // 换台时第 0 毫秒接管的高清封面预览图 (消除黑屏与旧帧残影)
-  final bool isHdrSurfaceActive; // 是否已激活原生 HDR SurfaceView (仅 HDR 模式启用)
-  final bool isHdrSwitching; // 是否正在展示黑底「HDR 切换中」扫描线过渡动画
-  final String hdrSwitchingLabel; // HDR 切换提示标签
-  final String? error; // 错误信息
+  final String activeOwnerId;
+  final PlaybackSession? activeSession;
+  final bool isPlaying;
+  final bool isBuffering;
+  final bool isFirstFrameRendered;
+  final bool isCompleted;
+  final Duration position;
+  final Duration duration;
+  final double speed;
+  final double volume;
+  final Uint8List? snapshotBytes;
+  final String? pendingCoverUrl;
+  final bool isHdrSurfaceActive;
+  final bool isHdrSwitching;
+  final String hdrSwitchingLabel;
+  final String? error;
 
   const GlobalPlayerKernelState({
     this.activeOwnerId = '',
@@ -138,30 +134,43 @@ final globalPlayerManagerProvider =
   GlobalPlayerManager.new,
 );
 
-/// 全局统一封装的 TV 播放器内核管理器 (单实例多租户核心)
-/// 职责与特性：
-/// 1. 深度封装 MPV 内核：对外提供标准化的 play(), pause(), togglePlay(), seekTo(), setRate() 接口
-/// 2. 内部闭环处理 DASH 独立视频流 + 音频流注入与防盗链 Headers，维持音画时钟严格同步 (video-sync: audio)
-/// 3. 所有权机制 (Ownership Management)：跟踪 activeOwnerId，支持组件借调、原组件状态获知与会话缓存
-/// 4. 快照捕获与降级机制：切走瞬间捕获最后一帧 (screenshot)，无快照时优雅降级为高清封面图，彻底杜绝黑屏
-/// 5. 原点恢复起播：原组件恢复焦点后，携带 lastPosition 原点无缝起播，零进度偏差
-class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState>
-    with WidgetsBindingObserver {
+/// 全局单例播放内核（基于 Android 原生 Media3 ExoPlayer + 串行单通道状态机）。
+///
+/// 核心保障：
+/// 1. 所有变更活跃播放源的操作经由单一异步队列 `_enqueue` 串行化，绝不并发覆盖；
+/// 2. 每次 `mountMedia` / `claimPlayer` / `activateSession` 原子绑定视频轨、音频轨、
+///    Header、初始进度、Surface 与默认音量 (`100.0`)，彻底消除静音残留；
+/// 3. 通过单调递增 `_ownerEpoch` 与 `_activeMountEpoch` 精准淘汰过时事件与旧页面销毁回调。
+class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
+  static TvPlayerBackend? debugOverrideBackend;
+  static bool debugDisableNativeChannel = false;
+
   static const MethodChannel _lifecycleChannel =
       MethodChannel('cloud.kitasaitamablues.bili_tv/lifecycle');
-  Player? _player;
-  VideoController? _videoController;
 
-  final Map<String, PlaybackSession> _cachedSessions = {};
+  TvPlayerBackend? _backend;
+  StreamSubscription<TvBackendEvent>? _backendSub;
+  bool _isDisposed = false;
 
-  StreamSubscription<bool>? _playingSub;
-  StreamSubscription<bool>? _bufferingSub;
-  StreamSubscription<Duration>? _posSub;
-  StreamSubscription<Duration>? _durSub;
-  StreamSubscription<bool>? _completedSub;
-  StreamSubscription<String>? _errSub;
-  StreamSubscription<VideoParams>? _videoParamsSub;
-  StreamSubscription<VideoParams>? _externalVideoParamsSub;
+  Future<void> _serialQueue = Future<void>.value();
+
+  int _ownerEpoch = 0;
+  int _activeMountEpoch = 0;
+  int _lastVideoWidth = 0;
+  int _lastVideoHeight = 0;
+  bool _hasLoadedMedia = false;
+  BoxFit _currentSurfaceFit = BoxFit.contain;
+  String? _debugLastVideoUrl;
+  String? _debugLastAudioUrl;
+  bool _debugLastEmbeddedAudio = false;
+
+  bool isOwner(String ownerId) => state.activeOwnerId == ownerId;
+  bool get debugLastHasVideo => (_debugLastVideoUrl ?? '').isNotEmpty;
+  bool get debugLastHasAudio =>
+      (_debugLastAudioUrl ?? '').isNotEmpty || _debugLastEmbeddedAudio;
+  String get debugLastAudioUrl => _debugLastAudioUrl ?? '';
+
+  final Map<String, PlaybackSession> _sessionCache = {};
 
   final StreamController<Duration> _posBroadcast =
       StreamController<Duration>.broadcast();
@@ -176,1088 +185,454 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState>
   final StreamController<String> _errorBroadcast =
       StreamController<String>.broadcast();
 
-  BoxFit _currentSurfaceFit = BoxFit.contain;
-  int _lastVideoWidth = 0;
-  int _lastVideoHeight = 0;
-  int _hdrSwitchToken = 0;
-  int _ownerEpoch = 0;
-  bool _hasLoadedMedia = false;
-  bool _wasPlayingBeforeBackground = false;
-  bool _isLifecycleRegistered = false;
-
-  @visibleForTesting
-  static bool debugDisableVideoController = false;
-  @visibleForTesting
-  bool debugLastHasVideo = false;
-  @visibleForTesting
-  bool debugLastHasAudio = false;
-  @visibleForTesting
-  String debugLastAudioUrl = '';
-
-  bool _hasMedia(Player p) =>
-      _hasLoadedMedia || p.state.playlist.medias.isNotEmpty;
-
-  int get ownerEpoch => _ownerEpoch;
-  bool isOwner(String ownerId) => state.activeOwnerId == ownerId;
-  bool get hasVideoController => _videoController != null;
-
-  /// 宿主隔离的标准化事件流（外部业务层禁止直接访问底层 Player.stream）
-  Stream<Duration> positionStreamFor(String ownerId) =>
-      _posBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
-  Stream<Duration> durationStreamFor(String ownerId) =>
-      _durBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
-  Stream<bool> playingStreamFor(String ownerId) =>
-      _playingBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
-  Stream<bool> bufferingStreamFor(String ownerId) =>
-      _bufferingBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
-  Stream<bool> completedStreamFor(String ownerId) =>
-      _completedBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
-  Stream<String> errorStreamFor(String ownerId) =>
-      _errorBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
-
-  Duration currentPositionFor(String ownerId) {
-    if (state.activeOwnerId != ownerId) return Duration.zero;
-    return _player?.state.position ?? state.position;
-  }
-
-  Duration currentDurationFor(String ownerId) {
-    if (state.activeOwnerId != ownerId) return Duration.zero;
-    return _player?.state.duration ?? state.duration;
-  }
-
-  bool isPlayingFor(String ownerId) {
-    if (state.activeOwnerId != ownerId) return false;
-    return _player?.state.playing ?? state.isPlaying;
-  }
-
-  @visibleForTesting
-  Player? get player => _player;
-  VideoController? get videoController => _videoController;
+  bool get hasVideoEngine => _backend != null;
 
   @override
   GlobalPlayerKernelState build() {
+    _isDisposed = false;
     _initKernel();
 
+    if (Platform.isAndroid && !debugDisableNativeChannel) {
+      _lifecycleChannel.setMethodCallHandler((call) async {
+        if (call.method == 'onAppDestroy' ||
+            call.method == 'onAppBackground') {
+          await stopAndDisposeForExit();
+        }
+      });
+    }
+
     ref.onDispose(() {
-      _disposeKernel(closeStreams: true);
+      _isDisposed = true;
+      _disposeKernelSync();
     });
 
     return const GlobalPlayerKernelState();
   }
 
-  void _ensureKernel() {
-    if (_player == null) {
-      _initKernel();
-    }
+  void _initKernel() {
+    if (_backend != null) return;
+    final backend = debugOverrideBackend ??
+        ((Platform.isAndroid && !debugDisableNativeChannel)
+            ? MethodChannelTvPlayerBackend()
+            : NoopTvPlayerBackend());
+    _backend = backend;
+
+    _backendSub = backend.events.listen(_handleBackendEvent);
   }
 
-  void _initKernel() {
-    if (_player != null) return;
-    if (!_isLifecycleRegistered) {
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _serialQueue = _serialQueue.then((_) async {
       try {
-        WidgetsBinding.instance.addObserver(this);
-        _isLifecycleRegistered = true;
-      } catch (_) {}
-      try {
-        _lifecycleChannel.setMethodCallHandler((call) async {
-          if (call.method == 'onAppBackground') {
-            _pauseForBackground();
-          } else if (call.method == 'onAppDestroy') {
-            await stopAndDisposeForExit();
-          }
-        });
-      } catch (_) {}
-    }
-
-    try {
-      final p = TvPlayerEngineHelper.createPlayer();
-      _player = p;
-      if (!debugDisableVideoController) {
-        try {
-          _videoController = TvPlayerEngineHelper.createVideoController(p);
-          if (_videoController != null) {
-            TvPlayerEngineHelper.prewarmAndroidSurface(p, _videoController!);
-          }
-        } catch (e) {
-          debugPrint('[GlobalPlayerManager] 创建 VideoController 异常 (测试环境可忽略): $e');
-        }
+        final res = await action();
+        if (!completer.isCompleted) completer.complete(res);
+      } catch (e, st) {
+        if (!completer.isCompleted) completer.completeError(e, st);
       }
+    });
+    return completer.future;
+  }
 
-      TvPlayerEngineHelper.configurePlatformProperties(p.platform);
+  void _handleBackendEvent(TvBackendEvent event) {
+    if (_isDisposed || !ref.mounted) return;
+    // 严格校验 epoch：过时流或上一任播放器的异步尾包一律丢弃
+    if (event.epoch != 0 && event.epoch != _activeMountEpoch) return;
 
-      _playingSub = p.stream.playing.listen((playing) {
-        state = state.copyWith(isPlaying: playing);
-        if (!_playingBroadcast.isClosed) _playingBroadcast.add(playing);
-      });
-
-      _bufferingSub = p.stream.buffering.listen((buffering) {
-        state = state.copyWith(isBuffering: buffering);
-        if (!_bufferingBroadcast.isClosed) _bufferingBroadcast.add(buffering);
-      });
-
-      _posSub = p.stream.position.listen((pos) {
-        if (!_posBroadcast.isClosed) _posBroadcast.add(pos);
-        final bool hasVideoFrame =
-            (_lastVideoWidth > 0 && _lastVideoHeight > 0) ||
-            ((p.state.width ?? 0) > 0);
-        if (!state.isFirstFrameRendered &&
-            pos > Duration.zero &&
-            hasVideoFrame) {
+    switch (event.type) {
+      case TvBackendEventType.firstFrame:
+        if (event.videoWidth > 0 && event.videoHeight > 0) {
+          _lastVideoWidth = event.videoWidth;
+          _lastVideoHeight = event.videoHeight;
+        }
+        if (!state.isFirstFrameRendered) {
           state = state.copyWith(
             isFirstFrameRendered: true,
             clearPendingCover: true,
             clearError: true,
-            position: pos,
           );
-        } else if (state.position.inSeconds != pos.inSeconds) {
-          state = state.copyWith(position: pos);
         }
-      });
+        break;
 
-      _durSub = p.stream.duration.listen((dur) {
-        if (dur > Duration.zero) {
-          state = state.copyWith(duration: dur);
-          if (!_durBroadcast.isClosed) _durBroadcast.add(dur);
+      case TvBackendEventType.completed:
+        state = state.copyWith(isCompleted: true, isPlaying: false);
+        if (!_completedBroadcast.isClosed) _completedBroadcast.add(true);
+        break;
+
+      case TvBackendEventType.error:
+        final msg = event.errorMessage ?? '播放错误';
+        state = state.copyWith(error: msg, isBuffering: false);
+        if (!_errorBroadcast.isClosed) _errorBroadcast.add(msg);
+        break;
+
+      case TvBackendEventType.state:
+        if (event.videoWidth > 0 && event.videoHeight > 0) {
+          _lastVideoWidth = event.videoWidth;
+          _lastVideoHeight = event.videoHeight;
         }
-      });
+        final bool unlockFirstFrame = !state.isFirstFrameRendered &&
+            (event.firstFrameRendered ||
+                (event.isPlaying &&
+                    event.position > Duration.zero &&
+                    (_lastVideoWidth > 0 || state.activeSession?.isLive == true)));
 
-      _completedSub = p.stream.completed.listen((completed) {
-        state = state.copyWith(isCompleted: completed);
-        if (!_completedBroadcast.isClosed) _completedBroadcast.add(completed);
-      });
+        state = state.copyWith(
+          position: event.position,
+          duration: event.duration > Duration.zero
+              ? event.duration
+              : state.duration,
+          isPlaying: event.isPlaying,
+          isBuffering: event.isBuffering,
+          isFirstFrameRendered:
+              unlockFirstFrame ? true : state.isFirstFrameRendered,
+          clearPendingCover: unlockFirstFrame,
+          clearError: unlockFirstFrame,
+        );
 
-      _errSub = p.stream.error.listen((err) {
-        debugPrint('[GlobalPlayerManager] 底层引擎错误: $err');
-        state = state.copyWith(error: err);
-        if (!_errorBroadcast.isClosed) _errorBroadcast.add(err);
-      });
-
-      _videoParamsSub = p.stream.videoParams.listen((params) {
-        final int w;
-        final int h;
-        if (params.rotate == 0 || params.rotate == 180) {
-          w = params.dw ?? 0;
-          h = params.dh ?? 0;
-        } else {
-          w = params.dh ?? 0;
-          h = params.dw ?? 0;
+        _cacheCurrentPosition(event.position);
+        if (!_posBroadcast.isClosed) _posBroadcast.add(event.position);
+        if (event.duration > Duration.zero && !_durBroadcast.isClosed) {
+          _durBroadcast.add(event.duration);
         }
-        if (w > 0 && h > 0) {
-          _lastVideoWidth = w;
-          _lastVideoHeight = h;
-          if (state.isHdrSurfaceActive) {
-            TvNativeSurfaceService.instance.setVideoSize(
-              w,
-              h,
-              fit: _currentSurfaceFit,
-            );
-          }
-          if (!state.isFirstFrameRendered && p.state.position > Duration.zero) {
-            state = state.copyWith(
-              isFirstFrameRendered: true,
-              clearPendingCover: true,
-              clearError: true,
-            );
-          }
+        if (!_playingBroadcast.isClosed) {
+          _playingBroadcast.add(event.isPlaying);
         }
-      });
-    } catch (e, st) {
-      debugPrint('[GlobalPlayerManager] 初始化失败: $e\n$st');
+        if (!_bufferingBroadcast.isClosed) {
+          _bufferingBroadcast.add(event.isBuffering);
+        }
+        break;
     }
   }
 
-  /// 唯一内核宿主绑定：新界面声明占用全局唯一播放器内核，立即停掉上一宿主并递增 epoch 令牌。
-  Future<int> bindOwner(
-    String ownerId, {
-    String? pendingCoverUrl,
-  }) async {
-    _ensureKernel();
-    final bool ownerChanged = state.activeOwnerId != ownerId;
-    if (ownerChanged && state.activeOwnerId.isNotEmpty) {
-      _hasLoadedMedia = false;
-      try {
-        await _player?.stop();
-      } catch (_) {
-        try {
-          await _player?.pause();
-        } catch (_) {}
+  void _cacheCurrentPosition(Duration pos) {
+    final owner = state.activeOwnerId;
+    final active = state.activeSession;
+    if (owner.isNotEmpty && active != null && pos > Duration.zero) {
+      final updated = active.copyWith(lastPosition: pos);
+      _sessionCache[owner] = updated;
+    }
+  }
+
+  // ==================== 归属权与原子挂载 ====================
+
+  Future<int> bindOwner(String ownerId) {
+    return _enqueue(() async {
+      _initKernel();
+      _ownerEpoch++;
+      final epoch = _ownerEpoch;
+      final prevOwner = state.activeOwnerId;
+      if (prevOwner.isNotEmpty && prevOwner != ownerId) {
+        _saveSnapshotForOwner(prevOwner);
       }
-    }
-
-    final int epoch = ++_ownerEpoch;
-    state = state.copyWith(
-      activeOwnerId: ownerId,
-      isPlaying: false,
-      isBuffering: false,
-      isCompleted: false,
-      isFirstFrameRendered: false,
-      position: ownerChanged ? Duration.zero : state.position,
-      duration: ownerChanged ? Duration.zero : state.duration,
-      pendingCoverUrl: pendingCoverUrl,
-      clearPendingCover: pendingCoverUrl == null,
-      clearSnapshot: ownerChanged,
-      clearError: true,
-    );
-    return epoch;
+      state = state.copyWith(
+        activeOwnerId: ownerId,
+        isFirstFrameRendered: false,
+        isCompleted: false,
+        clearError: true,
+      );
+      return epoch;
+    });
   }
 
-  /// 解除宿主绑定：仅当当前活跃宿主仍是 [ownerId] 时才停音并释放控制权，避免误伤新抢占的宿主。
-  Future<void> unbindOwner(
-    String ownerId, {
-    bool stopPlayback = true,
-  }) async {
-    if (state.activeOwnerId != ownerId) return;
-    _ownerEpoch++;
-    if (stopPlayback) {
+  Future<void> unbindOwner(String ownerId) {
+    return _enqueue(() async {
+      if (state.activeOwnerId != ownerId) return;
+      _ownerEpoch++;
+      _activeMountEpoch = _ownerEpoch;
       _hasLoadedMedia = false;
-      try {
-        await _player?.stop();
-      } catch (_) {
-        try {
-          await _player?.pause();
-        } catch (_) {}
-      }
-    }
-    state = state.copyWith(
-      activeOwnerId: '',
-      isPlaying: false,
-      isBuffering: false,
-      isFirstFrameRendered: false,
-      clearPendingCover: true,
-      clearSnapshot: true,
-      clearError: true,
-    );
-    if (state.isHdrSurfaceActive) {
-      await setHdrOutputMode(enableHdr: false);
-    }
+      await _backend?.stop(hideSurface: true);
+      state = state.copyWith(
+        activeOwnerId: '',
+        isPlaying: false,
+        isBuffering: false,
+        isFirstFrameRendered: false,
+        clearPendingCover: true,
+      );
+    });
   }
 
-  /// 原子化音视频双轨挂入：
-  /// - 仅当前活跃宿主（[ownerId] + 可选 [epoch]）可挂入；
-  /// - 每次挂入时，未传的轨道一律视作「没有」（显式清空旧轨道并关闭对应 vid/aid）。
   Future<bool> mountMedia({
     required String ownerId,
-    int? epoch,
-    String? videoUrl,
+    required int epoch,
+    required String? videoUrl,
     String? audioUrl,
     bool embeddedAudio = false,
     Duration startPosition = Duration.zero,
-    double speed = 1.0,
     bool autoPlay = true,
     bool isLive = false,
     bool useHdr = false,
     String hdrLabel = 'HDR 切换中',
     int videoWidth = 0,
     int videoHeight = 0,
-    Map<String, String>? headers,
-  }) async {
-    if (state.activeOwnerId != ownerId) return false;
-    if (epoch != null && epoch != _ownerEpoch) return false;
+    double volume = 100.0,
+    Map<String, String> headers = const {
+      'Referer': ApiConstants.defaultReferer,
+      'User-Agent': ApiConstants.defaultUserAgent,
+    },
+  }) {
+    return _enqueue(() async {
+      if (_isDisposed || epoch != _ownerEpoch) return false;
+      _initKernel();
+      final b = _backend;
+      if (b == null) return false;
 
-    final bool hasVideo = videoUrl != null && videoUrl.isNotEmpty;
-    final bool hasExternalAudio = audioUrl != null && audioUrl.isNotEmpty;
-    final bool hasAudio = hasExternalAudio || embeddedAudio;
+      _activeMountEpoch = epoch;
+      _debugLastVideoUrl = videoUrl ?? '';
+      _debugLastAudioUrl = audioUrl ?? '';
+      _debugLastEmbeddedAudio = embeddedAudio;
 
-    debugLastHasVideo = hasVideo;
-    debugLastHasAudio = hasAudio;
-    debugLastAudioUrl = hasExternalAudio ? audioUrl : '';
+      final hasVideo = (videoUrl ?? '').isNotEmpty;
+      final hasAudio = (audioUrl ?? '').isNotEmpty;
 
-    final p = _player;
-    if (p == null) {
-      return true;
-    }
-
-    try {
-      if (p.state.playing) {
-        await p.pause();
+      if (!hasVideo && !hasAudio) {
+        _hasLoadedMedia = false;
+        await b.stop(hideSurface: true);
+        state = state.copyWith(
+          activeOwnerId: ownerId,
+          isPlaying: false,
+          isBuffering: false,
+          isFirstFrameRendered: false,
+        );
+        return false;
       }
-    } catch (_) {}
 
-    if (state.activeOwnerId != ownerId ||
-        (epoch != null && epoch != _ownerEpoch)) {
-      return false;
-    }
+      _hasLoadedMedia = true;
+      _lastVideoWidth = videoWidth;
+      _lastVideoHeight = videoHeight;
 
-    if (!hasVideo) {
-      _hasLoadedMedia = false;
-      try {
-        await p.stop();
-      } catch (_) {}
-      await TvPlayerEngineHelper.configurePlatformProperties(
-        p.platform,
-        hasVideo: false,
-        audioUrl: null,
-        embeddedAudio: false,
+      final existing = state.activeSession;
+      final session = PlaybackSession(
+        sessionId: existing?.sessionId ?? '${ownerId}_$epoch',
+        ownerId: ownerId,
+        playlist: existing?.playlist ?? const [],
+        currentIndex: existing?.currentIndex ?? 0,
+        currentVideo: existing?.currentVideo,
+        videoUrl: videoUrl,
+        audioUrl: audioUrl,
+        coverUrl: existing?.coverUrl,
+        lastPosition: startPosition,
+        quality: existing?.quality ?? 80,
         isLive: isLive,
-        useHdrPassthrough: false,
+        videoWidth: videoWidth,
+        videoHeight: videoHeight,
       );
-      if (state.isHdrSurfaceActive) {
-        await setHdrOutputMode(enableHdr: false);
-      }
+      _sessionCache[ownerId] = session;
+
       state = state.copyWith(
-        isPlaying: false,
+        activeOwnerId: ownerId,
+        activeSession: session,
+        isPlaying: autoPlay,
+        isBuffering: true,
         isFirstFrameRendered: false,
+        isCompleted: false,
+        position: startPosition,
+        volume: volume,
+        isHdrSurfaceActive: useHdr,
+        isHdrSwitching: false,
+        clearError: true,
       );
-      return true;
-    }
 
-    if (useHdr != state.isHdrSurfaceActive) {
-      await setHdrOutputMode(
-        enableHdr: useHdr,
-        hdrLabel: hdrLabel,
+      await b.mountMedia(
+        epoch: epoch,
+        videoUrl: hasVideo ? videoUrl! : (audioUrl ?? ''),
+        audioUrl: hasVideo ? audioUrl : null,
+        headers: headers,
+        startPosition: startPosition,
+        autoPlay: autoPlay,
+        isLive: isLive,
+        volume: volume,
+        rate: state.speed,
+        fit: _currentSurfaceFit,
+        videoWidth: videoWidth,
+        videoHeight: videoHeight,
       );
-    }
 
-    if (state.activeOwnerId != ownerId ||
-        (epoch != null && epoch != _ownerEpoch)) {
-      return false;
-    }
-
-    await loadMedia(
-      videoUrl: videoUrl,
-      audioUrl: hasExternalAudio ? audioUrl : null,
-      embeddedAudio: embeddedAudio,
-      startPosition: startPosition,
-      speed: speed,
-      autoPlay: false,
-      videoWidth: videoWidth,
-      videoHeight: videoHeight,
-      headers: headers,
-      isLive: isLive,
-    );
-
-    if (state.activeOwnerId != ownerId ||
-        (epoch != null && epoch != _ownerEpoch)) {
-      try {
-        await p.pause();
-      } catch (_) {}
-      return false;
-    }
-
-    if (autoPlay) {
-      await play();
-    }
-    return true;
+      return !_isDisposed && epoch == _ownerEpoch;
+    });
   }
 
-  /// 索取播放器控制权 (支持多租户借调与原组件快照保存)
+  /// 首页 / 热门等壳内页面抢占并加载原子播放组。
   Future<void> claimPlayer({
     required String ownerId,
     required PlaybackSession session,
     bool autoPlay = true,
-  }) async {
-    _ensureKernel();
-    // 1. 若当前有其他组件占用，为原组件安全拍摄快照并缓存原会话
-    if (state.activeOwnerId.isNotEmpty && state.activeOwnerId != ownerId) {
-      final previousOwner = state.activeOwnerId;
-      final savedSession = await pauseAndCaptureCurrentSession();
-      if (savedSession != null) {
-        _cachedSessions[previousOwner] = savedSession;
-      }
-    }
-
-    final effectiveSession = session.copyWith(ownerId: ownerId);
-    state = state.copyWith(activeOwnerId: ownerId);
-
-    await activateSession(effectiveSession, autoPlay: autoPlay);
-  }
-
-  /// 释放播放器控制权并返回带快照的会话对象
-  Future<PlaybackSession?> releasePlayer(String ownerId) async {
-    try {
-      if (state.activeOwnerId == ownerId) {
-        final savedSession = await pauseAndCaptureCurrentSession();
-        if (savedSession != null) {
-          _cachedSessions[ownerId] = savedSession;
-        }
-        state = state.copyWith(
-          activeOwnerId: '',
-          isFirstFrameRendered: false,
-        );
-        if (state.isHdrSurfaceActive) {
-          await setHdrOutputMode(enableHdr: false);
-        }
-        return savedSession;
-      }
-      return _cachedSessions[ownerId] ?? state.activeSession;
-    } catch (_) {
-      return _cachedSessions[ownerId];
-    }
-  }
-
-  /// 获取指定组件缓存的历史会话 (含快照与上次断点)
-  PlaybackSession? getCachedSession(String ownerId) => _cachedSessions[ownerId];
-
-  /// 换台前第 0 毫秒即时展示新封面，并挂起当前播放器（消除黑屏与旧视频卡顿）
-  void prepareForSwitch({
-    required String ownerId,
-    required String coverUrl,
-  }) {
-    try {
-      _player?.pause();
-    } catch (_) {}
-    state = state.copyWith(
-      activeOwnerId: ownerId,
-      isFirstFrameRendered: false,
-      pendingCoverUrl: coverUrl,
-      clearSnapshot: true,
-      clearError: true,
-    );
-  }
-
-  /// 核心媒体装配与起播封装：将视频与音频 URL 传入并进行底层原子化同步装配 (SPEC-008)
-  Future<void> loadMedia({
-    required String videoUrl,
-    String? audioUrl,
-    bool embeddedAudio = false,
-    Duration startPosition = Duration.zero,
-    double speed = 1.0,
-    bool autoPlay = true,
-    int videoWidth = 0,
-    int videoHeight = 0,
-    Map<String, String>? headers,
-    bool isLive = false,
-  }) async {
-    final p = _player;
-    if (p == null || videoUrl.isEmpty) return;
-
-    try {
-      if (p.state.playing) {
-        await p.pause();
-      }
-    } catch (_) {}
-
-    final effectiveHeaders = {
+    double volume = 100.0,
+    Map<String, String> headers = const {
       'Referer': ApiConstants.defaultReferer,
       'User-Agent': ApiConstants.defaultUserAgent,
-      ...?headers,
-    };
+    },
+  }) {
+    return _enqueue(() async {
+      if (_isDisposed) return;
+      _initKernel();
+      final b = _backend;
+      if (b == null) return;
 
-    _lastVideoWidth = 0;
-    _lastVideoHeight = 0;
-
-    // 1. 底层配置独立音频流与严格时钟同步 (video-sync: audio，先清空旧音轨)
-    await TvPlayerEngineHelper.configurePlatformProperties(
-      p.platform,
-      hasVideo: true,
-      audioUrl: audioUrl,
-      embeddedAudio: embeddedAudio,
-      isLive: isLive,
-      useHdrPassthrough: state.isHdrSurfaceActive,
-    );
-
-    if (Platform.isAndroid && state.isHdrSurfaceActive) {
-      await _bindNativeHdrSurfaceToMpv(p);
-    } else if (_videoController != null) {
-      // 2. 在 p.open() 之前预热并等待 Android Native Surface (wid) 与 widListener 锁内参数就绪，
-      //    确保 vo=gpu 与 wid 在开流前 100% 落地，彻底根除开流后 widListener seek(0) 导致的重头播放与音画不同步！
-      await TvPlayerEngineHelper.prewarmAndroidSurface(
-        p,
-        _videoController!,
-        width: videoWidth > 0 ? videoWidth : 1920,
-        height: videoHeight > 0 ? videoHeight : 1080,
-      );
-      await TvPlayerEngineHelper.waitForSurfaceReady(_videoController!);
-    }
-
-    // 3. 打开主视频流 (必须 play: false 静待音视频双轨就绪，杜绝视频/音频提前开跑)
-    // 注：aid/vid/audio-files 已在 configurePlatformProperties 中于 open 前原子化装配，不在 open 后重复调用 setAudioTrack
-    _hasLoadedMedia = false;
-    await p.open(
-      Media(
-        videoUrl,
-        httpHeaders: effectiveHeaders,
-        start: startPosition > const Duration(seconds: 1)
-            ? startPosition
-            : null,
-      ),
-      play: false,
-    );
-    _hasLoadedMedia = true;
-
-    // 4. 还原倍速
-    if (speed != 1.0) {
-      await p.setRate(speed);
-    }
-
-    // 5. 统一起播：在音画轨道与 GPU Surface 完全装配后统一触发起播，确保 PTS 严格时钟对齐
-    if (autoPlay) {
-      await p.play();
-    }
-  }
-
-  /// 激活业务会话并装配媒体 (SPEC-008 极简高内聚)
-  Future<void> activateSession(
-    PlaybackSession session, {
-    bool autoPlay = true,
-  }) async {
-    final p = _player;
-    if (p == null) return;
-
-    // 重置首帧就绪状态以触发封面平滑过渡，并在就绪前预设新封面
-    state = state.copyWith(
-      activeSession: session,
-      snapshotBytes: session.lastFrameBytes,
-      isFirstFrameRendered: false,
-      pendingCoverUrl: session.coverUrl,
-      clearError: true,
-    );
-
-    if (session.videoUrl == null || session.videoUrl!.isEmpty) return;
-
-    final bool isHdrQn = session.quality == 125 || session.quality == 126;
-    final bool canUseHdr = ref.read(displayCapabilityProvider).isHdrSupported;
-    final bool shouldUseHdrSurface = isHdrQn && canUseHdr;
-
-    if (shouldUseHdrSurface && !state.isHdrSurfaceActive) {
-      await setHdrOutputMode(
-        enableHdr: true,
-        hdrLabel: session.quality == 126 ? '杜比视界 切换中' : 'HDR 切换中',
-      );
-    } else if (!shouldUseHdrSurface && state.isHdrSurfaceActive) {
-      await setHdrOutputMode(enableHdr: false);
-    }
-
-    await loadMedia(
-      videoUrl: session.videoUrl!,
-      audioUrl: session.audioUrl,
-      startPosition: session.lastPosition,
-      speed: session.speed,
-      autoPlay: autoPlay,
-      videoWidth: session.videoWidth,
-      videoHeight: session.videoHeight,
-      headers: session.httpHeaders,
-      isLive: session.isLive,
-    );
-  }
-
-  /// 纯粹播放控制 (音视频原子化同步，外部无感)
-  Future<void> play() async {
-    final p = _player;
-    if (p == null) return;
-    try {
-      if (!_hasMedia(p)) {
-        state = state.copyWith(isPlaying: true);
-        return;
+      final prevOwner = state.activeOwnerId;
+      if (prevOwner.isNotEmpty && prevOwner != ownerId) {
+        _saveSnapshotForOwner(prevOwner);
       }
-      await p.play();
-      state = state.copyWith(isPlaying: true);
-    } catch (_) {}
-  }
 
-  /// 纯粹暂停控制 (音视频原子化同步)
-  Future<void> pause() async {
-    final p = _player;
-    if (p == null) return;
-    try {
-      if (!_hasMedia(p)) {
-        state = state.copyWith(isPlaying: false);
-        return;
-      }
-      await p.pause();
-      state = state.copyWith(isPlaying: false);
-    } catch (_) {}
-  }
+      _ownerEpoch++;
+      final epoch = _ownerEpoch;
+      _activeMountEpoch = epoch;
+      _sessionCache[ownerId] = session;
 
-  /// 纯粹停止控制
-  Future<void> stop() async {
-    final p = _player;
-    if (p == null) {
-      _hasLoadedMedia = false;
-      state = state.copyWith(isPlaying: false);
-      return;
-    }
-    try {
-      if (!_hasMedia(p)) {
+      final videoUrl = session.videoUrl ?? '';
+      _lastVideoWidth = session.videoWidth;
+      _lastVideoHeight = session.videoHeight;
+
+      state = state.copyWith(
+        activeOwnerId: ownerId,
+        activeSession: session,
+        isPlaying: autoPlay && videoUrl.isNotEmpty,
+        isBuffering: videoUrl.isNotEmpty,
+        isFirstFrameRendered: false,
+        isCompleted: false,
+        position: session.lastPosition,
+        volume: volume,
+        pendingCoverUrl: session.coverUrl,
+        clearError: true,
+      );
+
+      if (videoUrl.isEmpty) {
         _hasLoadedMedia = false;
-        state = state.copyWith(isPlaying: false);
+        await b.stop(hideSurface: true);
         return;
       }
-      _hasLoadedMedia = false;
-      await p.stop();
-      state = state.copyWith(isPlaying: false);
-    } catch (_) {}
+
+      _hasLoadedMedia = true;
+      await b.mountMedia(
+        epoch: epoch,
+        videoUrl: videoUrl,
+        audioUrl: session.audioUrl,
+        headers: headers,
+        startPosition: session.lastPosition,
+        autoPlay: autoPlay,
+        isLive: session.isLive,
+        volume: volume,
+        rate: state.speed,
+        fit: _currentSurfaceFit,
+        videoWidth: session.videoWidth,
+        videoHeight: session.videoHeight,
+      );
+    });
   }
 
-  /// 纯粹定位控制 (同步音视频)
-  Future<void> seek(Duration target) => seekTo(target);
-
-  /// 切页或借调前记录进度并安全暂停，实现 0ms 视觉黑屏 (彻底移除危险且引发 CUDA libswscale 崩溃的 screenshot 调用)
-  Future<PlaybackSession?> pauseAndCaptureCurrentSession() async {
-    final p = _player;
-    final current = state.activeSession;
-    if (p == null || current == null) return current;
-
-    // 1. 获取当前精确进度
-    final currentPos = p.state.position;
-
-    // 2. 瞬间静音并暂停音频 (仅在播放中执行)
-    if (p.state.playing) {
-      try {
-        await p.pause();
-      } catch (_) {}
-    }
-
-    // 3. 返回包含最新进度的会话对象 (以封面作为优雅兜底，杜绝硬件硬解 CUDA 显存格式截图导致 libswscale 崩溃)
-    final updatedSession = current.copyWith(
-      lastPosition: currentPos > Duration.zero ? currentPos : current.lastPosition,
-    );
-
-    state = state.copyWith(
-      activeSession: updatedSession,
-    );
-    return updatedSession;
-  }
-
-  /// 统一暴露的标准播放接口 (对外隐藏 DASH 音视频装配、防盗链与硬件时钟细节，SPEC-002)
-  Future<void> playVideoSession({
+  Future<void> activateSession({
     required String ownerId,
     required PlaybackSession session,
     bool autoPlay = true,
-  }) async {
-    await claimPlayer(
-      ownerId: ownerId,
-      session: session,
-      autoPlay: autoPlay,
+  }) =>
+      claimPlayer(ownerId: ownerId, session: session, autoPlay: autoPlay);
+
+  /// 切换视频前第 0 毫秒接管封面并中止旧流声画。
+  void prepareForSwitch({
+    required String ownerId,
+    String? coverUrl,
+    PlaybackSession? session,
+  }) {
+    if (_isDisposed) return;
+    _ownerEpoch++;
+    final switchEpoch = _ownerEpoch;
+    _activeMountEpoch = switchEpoch;
+    _hasLoadedMedia = false;
+    state = state.copyWith(
+      activeOwnerId: ownerId,
+      activeSession: session ?? state.activeSession,
+      isPlaying: false,
+      isBuffering: true,
+      isFirstFrameRendered: false,
+      isCompleted: false,
+      pendingCoverUrl: coverUrl,
+      clearError: true,
     );
+    _enqueue(() async {
+      if (_isDisposed || switchEpoch != _ownerEpoch) return;
+      await _backend?.stop(hideSurface: false);
+    });
   }
 
-  /// 同步当前视频视窗填充模式 (`cover` / `contain`) 至原生 HDR SurfaceView
-  void updateSurfaceFit(BoxFit fit) {
-    _currentSurfaceFit = fit;
-    if (Platform.isAndroid && state.isHdrSurfaceActive && _lastVideoWidth > 0 && _lastVideoHeight > 0) {
-      TvNativeSurfaceService.instance.setVideoSize(
-        _lastVideoWidth,
-        _lastVideoHeight,
-        fit: fit,
-      );
-    }
-  }
-
-  /// 按需开启/关闭原生 HDR SurfaceView 直通输出模式（支持内部全局播放器或外部独立播放器实例）。
-  /// - [enableHdr] 为 true 时：展示黑底「HDR 切换中」扫描线动效，唤醒原生 SurfaceView 并绑定 vo=mediacodec_embed
-  /// - [enableHdr] 为 false 时：恢复至标准 VideoController (SurfaceProducer + vo=gpu) 并隐藏原生 SurfaceView
-  Future<void> setHdrOutputMode({
-    required bool enableHdr,
-    String hdrLabel = 'HDR 切换中',
-    Player? externalPlayer,
-    VideoController? externalController,
-  }) async {
-    final p = externalPlayer ?? _player;
-    final vc = externalController ?? _videoController;
-
-    if (externalPlayer == null &&
-        state.isHdrSurfaceActive == enableHdr &&
-        (!enableHdr || state.hdrSwitchingLabel == hdrLabel)) {
-      return;
-    }
-
-    final token = ++_hdrSwitchToken;
-
-    if (enableHdr) {
-      final switchStart = DateTime.now();
+  Future<PlaybackSession?> releasePlayer(String ownerId) {
+    return _enqueue(() async {
+      if (_isDisposed || state.activeOwnerId != ownerId) return null;
+      _saveSnapshotForOwner(ownerId);
+      final released = _sessionCache[ownerId] ?? state.activeSession;
+      _ownerEpoch++;
+      _activeMountEpoch = _ownerEpoch;
+      _hasLoadedMedia = false;
+      await _backend?.stop(hideSurface: true);
       state = state.copyWith(
-        isHdrSwitching: true,
-        hdrSwitchingLabel: hdrLabel,
+        activeOwnerId: '',
+        isPlaying: false,
+        isBuffering: false,
+        isFirstFrameRendered: false,
+        clearPendingCover: true,
       );
+      return released;
+    });
+  }
 
-      final bool wasPlaying = p?.state.playing ?? state.isPlaying;
-      final Duration currentPos = p?.state.position ?? state.position;
-
-      if (Platform.isAndroid && p != null) {
-        if (wasPlaying) {
-          try {
-            await p.pause();
-          } catch (_) {}
-        }
-
-        // 暂停 AndroidVideoController 的 widListener 与 videoParamsSubscription，防止其在 HDR 模式下抢回 SurfaceProducer
-        if (vc != null) {
-          try {
-            final dynamic vcPlatform = await vc.platform.future;
-            vcPlatform?.wid?.removeListener(vcPlatform.widListener);
-            await vcPlatform?.videoParamsSubscription?.cancel();
-          } catch (_) {}
-        }
-
-        await TvPlayerEngineHelper.configurePlatformProperties(
-          p.platform,
-          useHdrPassthrough: true,
-        );
-        await _bindNativeHdrSurfaceToMpv(p);
-
-        if (externalPlayer != null) {
-          await _externalVideoParamsSub?.cancel();
-          _externalVideoParamsSub = externalPlayer.stream.videoParams.listen((params) {
-            final int w = (params.rotate == 0 || params.rotate == 180)
-                ? (params.dw ?? 0)
-                : (params.dh ?? 0);
-            final int h = (params.rotate == 0 || params.rotate == 180)
-                ? (params.dh ?? 0)
-                : (params.dw ?? 0);
-            if (w > 0 && h > 0 && state.isHdrSurfaceActive) {
-              _lastVideoWidth = w;
-              _lastVideoHeight = h;
-              TvNativeSurfaceService.instance.setVideoSize(
-                w,
-                h,
-                fit: _currentSurfaceFit,
-              );
-            }
-          });
-        }
-
-        if (currentPos > Duration.zero && _hasMedia(p)) {
-          try {
-            await p.seek(currentPos);
-          } catch (_) {}
-        }
-        if (wasPlaying && _hasMedia(p)) {
-          try {
-            await p.play();
-          } catch (_) {}
-        }
-      }
-
-      // 保证黑底斜向扫描线动效至少展示约 850ms，提供稳定清晰的 HDR 切换仪式感并遮蔽底层重连
-      final elapsed = DateTime.now().difference(switchStart);
-      if (elapsed < const Duration(milliseconds: 850)) {
-        await Future.delayed(const Duration(milliseconds: 850) - elapsed);
-      }
-      if (token != _hdrSwitchToken) return;
-
-      state = state.copyWith(
-        isHdrSurfaceActive: true,
-        isHdrSwitching: false,
-      );
-    } else {
-      await _externalVideoParamsSub?.cancel();
-      _externalVideoParamsSub = null;
-      final bool wasPlaying = p?.state.playing ?? state.isPlaying;
-      final Duration currentPos = p?.state.position ?? state.position;
-
-      state = state.copyWith(
-        isHdrSurfaceActive: false,
-        isHdrSwitching: false,
-      );
-
-      if (Platform.isAndroid && p != null) {
-        if (wasPlaying) {
-          try {
-            await p.pause();
-          } catch (_) {}
-        }
-
-        await _restoreSdrVideoControllerSurface(p, vc);
-        if (vc != null) {
-          try {
-            final dynamic vcPlatform = await vc.platform.future;
-            vcPlatform?.wid?.addListener(vcPlatform.widListener);
-          } catch (_) {}
-        }
-        await TvNativeSurfaceService.instance.setVisible(false);
-
-        if (currentPos > Duration.zero && _hasMedia(p)) {
-          try {
-            await p.seek(currentPos);
-          } catch (_) {}
-        }
-        if (wasPlaying && _hasMedia(p)) {
-          try {
-            await p.play();
-          } catch (_) {}
-        }
-      }
+  void _saveSnapshotForOwner(String ownerId) {
+    final cur = _sessionCache[ownerId] ?? state.activeSession;
+    if (cur != null && state.position > Duration.zero) {
+      _sessionCache[ownerId] = cur.copyWith(lastPosition: state.position);
     }
   }
 
-  Future<void> _bindNativeHdrSurfaceToMpv(Player p) async {
-    await TvNativeSurfaceService.instance.setVisible(true);
-    final nativeWid = await TvNativeSurfaceService.instance.waitForSurfaceReady();
-    if (nativeWid == null || nativeWid == 0) return;
+  PlaybackSession? getCachedSession(String ownerId) => _sessionCache[ownerId];
 
-    if (_lastVideoWidth > 0 && _lastVideoHeight > 0) {
-      await TvNativeSurfaceService.instance.setVideoSize(
-        _lastVideoWidth,
-        _lastVideoHeight,
-        fit: _currentSurfaceFit,
-      );
-    }
+  // ==================== 归属权隔离播控 ====================
 
-    final surfW = TvNativeSurfaceService.instance.surfaceWidth > 0
-        ? TvNativeSurfaceService.instance.surfaceWidth
-        : 1920;
-    final surfH = TvNativeSurfaceService.instance.surfaceHeight > 0
-        ? TvNativeSurfaceService.instance.surfaceHeight
-        : 1080;
+  Stream<Duration> positionStreamFor(String ownerId) =>
+      _posBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
 
-    final dynamic plat = p.platform;
-    if (plat == null) return;
-    debugPrint('[GlobalPlayerManager] 绑定原生 HDR SurfaceView: wid=$nativeWid size=${surfW}x$surfH');
-    await plat.setProperty('vo', 'null', waitForInitialization: false);
-    await plat.setProperty('android-surface-size', '${surfW}x$surfH', waitForInitialization: false);
-    await plat.setProperty('wid', '$nativeWid', waitForInitialization: false);
-    await plat.setProperty('vo', 'mediacodec_embed', waitForInitialization: false);
-    await plat.setProperty('vid', 'auto', waitForInitialization: false);
+  Stream<Duration> durationStreamFor(String ownerId) =>
+      _durBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
+
+  Stream<bool> playingStreamFor(String ownerId) =>
+      _playingBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
+
+  Stream<bool> bufferingStreamFor(String ownerId) =>
+      _bufferingBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
+
+  Stream<bool> completedStreamFor(String ownerId) =>
+      _completedBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
+
+  Stream<String> errorStreamFor(String ownerId) =>
+      _errorBroadcast.stream.where((_) => state.activeOwnerId == ownerId);
+
+  Duration currentPositionFor(String ownerId) =>
+      state.activeOwnerId == ownerId ? state.position : Duration.zero;
+
+  Duration currentDurationFor(String ownerId) =>
+      state.activeOwnerId == ownerId ? state.duration : Duration.zero;
+
+  Future<void> play() async {
+    if (_isDisposed) return;
+    await _backend?.setVolume(100.0);
+    await _backend?.setSurfaceVisible(true);
+    await _backend?.play();
+    state = state.copyWith(isPlaying: true, volume: 100.0);
   }
 
-  Future<void> _restoreSdrVideoControllerSurface(
-    Player p, [
-    VideoController? targetController,
-  ]) async {
-    final dynamic plat = p.platform;
-    if (plat == null) return;
-
-    await plat.setProperty('vo', 'null', waitForInitialization: false);
-    await TvPlayerEngineHelper.configurePlatformProperties(
-      plat,
-      useHdrPassthrough: false,
-    );
-
-    try {
-      final vc = targetController ?? _videoController;
-      final dynamic vcPlatform = await vc?.platform.future;
-      final int? vcWid = vcPlatform?.wid?.value as int?;
-      final Rect? vcRect = vcPlatform?.rect?.value as Rect?;
-      final w = (vcRect?.width.toInt() ?? 0) > 0 ? vcRect!.width.toInt() : 1920;
-      final h = (vcRect?.height.toInt() ?? 0) > 0 ? vcRect!.height.toInt() : 1080;
-
-      if (vcWid != null && vcWid != 0) {
-        await plat.setProperty('android-surface-size', '${w}x$h', waitForInitialization: false);
-        await plat.setProperty('wid', '$vcWid', waitForInitialization: false);
-        await plat.setProperty('vo', 'gpu', waitForInitialization: false);
-      }
-    } catch (e) {
-      debugPrint('[GlobalPlayerManager] 恢复 SDR SurfaceProducer 异常: $e');
-    }
+  Future<void> pause() async {
+    if (_isDisposed) return;
+    await _backend?.pause();
+    state = state.copyWith(isPlaying: false);
   }
 
-  // ================= 播放控制方法统一封装 =================
-
-  /// 宿主独占控制封装（仅当前活跃宿主可操作内核）
   Future<void> playFor(String ownerId) async {
-    if (state.activeOwnerId == ownerId) await play();
+    if (state.activeOwnerId != ownerId) return;
+    await play();
   }
 
   Future<void> pauseFor(String ownerId) async {
-    if (state.activeOwnerId == ownerId) await pause();
+    if (state.activeOwnerId != ownerId) return;
+    await pause();
   }
 
   Future<void> togglePlayFor(String ownerId) async {
-    if (state.activeOwnerId == ownerId) await togglePlay();
-  }
-
-  Future<void> seekToFor(String ownerId, Duration target) async {
-    if (state.activeOwnerId == ownerId) await seekTo(target);
-  }
-
-  Future<void> setRateFor(String ownerId, double rate) async {
-    if (state.activeOwnerId == ownerId) await setRate(rate);
-  }
-
-  Future<void> setVolumeFor(String ownerId, double volume) async {
-    if (state.activeOwnerId == ownerId) await setVolume(volume);
-  }
-
-  void stopAudioFor(String ownerId) {
-    if (state.activeOwnerId == ownerId) stopAudio();
-  }
-
-  /// 采集当前内核解码、音轨与渲染遥测快照（供极客调试面板消费）
-  Future<TvPlayerTelemetry?> getTelemetrySnapshot(int qn) async {
-    final player = _player;
-    if (player == null) return null;
-
-    final pState = player.state;
-    final dynamic platform = player.platform;
-
-    final VideoTrack? currentVideoTrack = pState.track.video != VideoTrack.no() &&
-            pState.track.video != VideoTrack.auto()
-        ? pState.track.video
-        : (pState.tracks.video.isNotEmpty ? pState.tracks.video.first : null);
-
-    String decoderDesc = currentVideoTrack?.decoder ?? '';
-    String hwdecVal = '';
-    try {
-      hwdecVal = (await platform?.getProperty(
-                'hwdec-current',
-                waitForInitialization: false,
-              ))
-              ?.toString() ??
-          '';
-    } catch (_) {}
-
-    final bool isHw = (hwdecVal.isNotEmpty && hwdecVal != 'no') ||
-        decoderDesc.toLowerCase().contains('mediacodec') ||
-        decoderDesc.toLowerCase().contains('hw') ||
-        decoderDesc.toLowerCase().contains('vaapi') ||
-        decoderDesc.toLowerCase().contains('d3d11va') ||
-        decoderDesc.toLowerCase().contains('cuda');
-
-    final String hwdecStr = isHw
-        ? '硬解 (${hwdecVal.isNotEmpty && hwdecVal != 'no' ? hwdecVal : (decoderDesc.isNotEmpty ? decoderDesc : 'MediaCodec')})'
-        : '软解 (CPU${decoderDesc.isNotEmpty ? ' / $decoderDesc' : ''})';
-
-    String vCodec = currentVideoTrack?.codec ?? '';
-    if (vCodec.isEmpty) {
-      try {
-        vCodec = (await platform?.getProperty(
-                  'video-codec',
-                  waitForInitialization: false,
-                ))
-                ?.toString() ??
-            (await platform?.getProperty(
-                  'video-format',
-                  waitForInitialization: false,
-                ))
-                ?.toString() ??
-            '';
-      } catch (_) {}
-    }
-
-    int dropped = 0;
-    try {
-      final decDropStr = (await platform?.getProperty(
-                'decoder-frame-drop-count',
-                waitForInitialization: false,
-              ))
-              ?.toString() ??
-          '0';
-      final voDropStr = (await platform?.getProperty(
-                'frame-drop-count',
-                waitForInitialization: false,
-              ))
-              ?.toString() ??
-          '0';
-      dropped = (int.tryParse(decDropStr) ?? 0) + (int.tryParse(voDropStr) ?? 0);
-    } catch (_) {}
-
-    double sourceFps = currentVideoTrack?.fps ?? 0.0;
-    if (sourceFps <= 0.0) {
-      try {
-        final fpsStr = (await platform?.getProperty(
-                  'container-fps',
-                  waitForInitialization: false,
-                ))
-                ?.toString() ??
-            '';
-        sourceFps = double.tryParse(fpsStr) ?? 0.0;
-      } catch (_) {}
-    }
-    if (sourceFps <= 0.0) sourceFps = 60.0;
-
-    double actualRenderedFps = 0.0;
-    try {
-      final evfStr = (await platform?.getProperty(
-                'estimated-vf-fps',
-                waitForInitialization: false,
-              ))
-              ?.toString() ??
-          '';
-      final evf = double.tryParse(evfStr);
-      if (evf != null && evf > 0.0) {
-        actualRenderedFps = evf;
-      }
-    } catch (_) {}
-
-    if (actualRenderedFps <= 0.0 && pState.playing) {
-      actualRenderedFps = sourceFps;
-    }
-    if (actualRenderedFps > sourceFps + 1.0) actualRenderedFps = sourceFps;
-    if (!pState.playing) actualRenderedFps = 0.0;
-
-    final int w = pState.width ?? pState.videoParams.w ?? currentVideoTrack?.w ?? 0;
-    final int h = pState.height ?? pState.videoParams.h ?? currentVideoTrack?.h ?? 0;
-
-    final videoParams = pState.videoParams;
-    final String colormatrix = videoParams.colormatrix ?? '';
-    final String gamma = videoParams.gamma ?? '';
-    final String pixFmt = videoParams.pixelformat ?? '';
-    final String primaries = videoParams.primaries ?? '';
-
-    final bool isHdrSource = qn == 125 ||
-        qn == 126 ||
-        gamma.toLowerCase().contains('pq') ||
-        gamma.toLowerCase().contains('hlg') ||
-        colormatrix.toLowerCase().contains('2020') ||
-        primaries.toLowerCase().contains('2020') ||
-        pixFmt.toLowerCase().contains('10') ||
-        pixFmt.toLowerCase().contains('p010');
-
-    final String sourceColor;
-    final String renderMode;
-    if (isHdrSource) {
-      final matrixDesc =
-          colormatrix.isNotEmpty ? colormatrix.toUpperCase() : 'BT.2020';
-      final gammaDesc = gamma.isNotEmpty
-          ? gamma.toUpperCase()
-          : (qn == 126 ? 'Dolby Vision' : 'PQ');
-      sourceColor = 'HDR10 ($matrixDesc / $gammaDesc 10-bit)';
-      renderMode = '${qn == 126 ? "杜比视界" : "HDR10"} 硬件直通 (Passthrough)';
-    } else {
-      final matrixDesc =
-          colormatrix.isNotEmpty ? colormatrix.toUpperCase() : 'Rec.709';
-      sourceColor = 'SDR ($matrixDesc 8-bit)';
-      renderMode = 'SDR 原生直通 (Rec.709)';
-    }
-
-    String bitrateStr = '';
-    final int? trackBitrate = currentVideoTrack?.bitrate;
-    if (trackBitrate != null && trackBitrate > 0) {
-      bitrateStr = '${(trackBitrate / 1000).toStringAsFixed(1)} kbps';
-    } else {
-      try {
-        final bStr = (await platform?.getProperty(
-                  'video-bitrate',
-                  waitForInitialization: false,
-                ))
-                ?.toString() ??
-            '';
-        final bNum = double.tryParse(bStr) ?? 0.0;
-        if (bNum > 0) {
-          bitrateStr = '${(bNum / 1000).toStringAsFixed(1)} kbps';
-        }
-      } catch (_) {}
-    }
-
-    final AudioTrack? currentAudioTrack = pState.track.audio != AudioTrack.no() &&
-            pState.track.audio != AudioTrack.auto()
-        ? pState.track.audio
-        : (pState.tracks.audio.isNotEmpty ? pState.tracks.audio.first : null);
-    String aCodec = currentAudioTrack?.codec ?? '';
-    if (aCodec.isEmpty) {
-      try {
-        aCodec = (await platform?.getProperty(
-                  'audio-codec-name',
-                  waitForInitialization: false,
-                ))
-                ?.toString() ??
-            '';
-      } catch (_) {}
-    }
-    aCodec = aCodec.isNotEmpty
-        ? '${aCodec.toUpperCase()} (音画同步锁定)'
-        : 'AAC (音画同步锁定)';
-
-    return TvPlayerTelemetry(
-      hwdecLabel: hwdecStr,
-      isHardwareDecode: isHw,
-      videoCodec: vCodec.isNotEmpty ? vCodec : '自动协商中',
-      audioCodec: aCodec,
-      droppedFrames: dropped,
-      sourceFps: sourceFps,
-      actualRenderedFps: actualRenderedFps,
-      width: w,
-      height: h,
-      sourceColorSpace: sourceColor,
-      colorRenderMode: renderMode,
-      bitrate: bitrateStr.isNotEmpty ? bitrateStr : '动态自适应',
-      isPlaying: pState.playing,
-    );
-  }
-
-  /// 切换播放 / 暂停
-  Future<void> togglePlay() async {
+    if (state.activeOwnerId != ownerId) return;
     if (state.isPlaying) {
       await pause();
     } else {
@@ -1265,153 +640,134 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState>
     }
   }
 
-  /// 进度跳转 (带范围安全钳制)
-  Future<void> seekTo(Duration target) async {
-    final p = _player;
-    if (p == null || !_hasMedia(p)) return;
-    final maxDur = state.duration;
-    final safeTarget = target < Duration.zero
-        ? Duration.zero
-        : (maxDur > Duration.zero && target > maxDur ? maxDur : target);
-    try {
-      await p.seek(safeTarget);
-    } catch (_) {}
+  Future<void> seek(Duration target) async {
+    if (_isDisposed) return;
+    final clamped = target < Duration.zero ? Duration.zero : target;
+    await _backend?.seekTo(clamped);
+    state = state.copyWith(position: clamped);
   }
 
-  /// 相对跳转 (快进 / 快退 秒数)
-  Future<void> seekRelative(int seconds) async {
-    final cur = _player?.state.position ?? state.position;
-    final target = cur + Duration(seconds: seconds);
-    await seekTo(target);
+  Future<void> stop({bool hideSurface = true}) async {
+    if (_isDisposed) return;
+    await stopAudio();
+    if (!hideSurface) {
+      await _backend?.setSurfaceVisible(true);
+    }
   }
 
-  /// 调整播放倍速
-  Future<void> setRate(double rate) async {
-    state = state.copyWith(speed: rate);
-    final p = _player;
-    if (p == null || !_hasMedia(p)) return;
-    try {
-      await p.setRate(rate);
-    } catch (_) {}
+  Future<void> seekToFor(String ownerId, Duration target) async {
+    if (state.activeOwnerId != ownerId) return;
+    final clamped = target < Duration.zero ? Duration.zero : target;
+    await _backend?.seekTo(clamped);
+    state = state.copyWith(position: clamped);
   }
 
-  /// 调整音量
   Future<void> setVolume(double volume) async {
+    if (_isDisposed) return;
+    await _backend?.setVolume(volume);
     state = state.copyWith(volume: volume);
-    try {
-      await _player?.setVolume(volume).timeout(
-        const Duration(milliseconds: 300),
-        onTimeout: () => null,
+  }
+
+  Future<void> setVolumeFor(String ownerId, double volume) async {
+    if (state.activeOwnerId != ownerId) return;
+    await _backend?.setVolume(volume);
+    state = state.copyWith(volume: volume);
+  }
+
+  Future<void> setRateFor(String ownerId, double rate) async {
+    if (state.activeOwnerId != ownerId) return;
+    await _backend?.setRate(rate);
+    state = state.copyWith(speed: rate);
+  }
+
+  Future<void> setRate(double rate) async {
+    await _backend?.setRate(rate);
+    state = state.copyWith(speed: rate);
+  }
+
+  /// 仅当 [ownerId] 仍为当前活跃所有者时停止并隐藏表面，避免旧页销毁误杀新流。
+  Future<void> stopAudioFor(String ownerId) {
+    return _enqueue(() async {
+      if (state.activeOwnerId != ownerId) return;
+      _ownerEpoch++;
+      _activeMountEpoch = _ownerEpoch;
+      _hasLoadedMedia = false;
+      await _backend?.stop(hideSurface: true);
+      state = state.copyWith(
+        isPlaying: false,
+        isFirstFrameRendered: false,
       );
-    } catch (_) {}
+    });
   }
 
-  /// 快速切断音频 (离开路由第 0ms 触发)
-  void stopAudio() {
-    try {
-      _player?.setVolume(0).catchError((_) {});
-      _player?.pause().catchError((_) {});
-    } catch (_) {}
-  }
-
-  /// 捕获快照 (加保护与超时，防止无活动帧时底层死等)
-  Future<Uint8List?> captureSnapshot() async {
-    final p = _player;
-    if (p == null || !state.isFirstFrameRendered || p.state.duration == Duration.zero) {
-      return null;
-    }
-    try {
-      final bytes = await p.screenshot(format: 'image/jpeg').timeout(
-        const Duration(milliseconds: 400),
-        onTimeout: () => null,
+  Future<void> stopAudio() {
+    return _enqueue(() async {
+      _ownerEpoch++;
+      _activeMountEpoch = _ownerEpoch;
+      _hasLoadedMedia = false;
+      await _backend?.stop(hideSurface: true);
+      state = state.copyWith(
+        isPlaying: false,
+        isFirstFrameRendered: false,
       );
-      if (bytes != null) {
-        state = state.copyWith(snapshotBytes: bytes);
-      }
-      return bytes;
-    } catch (e) {
-      debugPrint('[GlobalPlayerManager] 截图失败: $e');
-      return null;
-    }
+    });
   }
 
-  void _pauseForBackground() {
-    final p = _player;
-    if (p != null && (p.state.playing || state.isPlaying)) {
-      _wasPlayingBeforeBackground = true;
-      try {
-        p.pause();
-      } catch (_) {}
-      state = state.copyWith(isPlaying: false);
-    }
+  void updateSurfaceFit(BoxFit fit) {
+    if (_currentSurfaceFit == fit) return;
+    _currentSurfaceFit = fit;
+    _backend?.setSurfaceFit(fit);
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState appState) {
-    switch (appState) {
-      case AppLifecycleState.inactive:
-      case AppLifecycleState.paused:
-      case AppLifecycleState.hidden:
-        _pauseForBackground();
-      case AppLifecycleState.resumed:
-        if (_wasPlayingBeforeBackground) {
-          _wasPlayingBeforeBackground = false;
-          if (state.activeOwnerId.isNotEmpty) {
-            play();
-          }
-        }
-      case AppLifecycleState.detached:
-        _wasPlayingBeforeBackground = false;
-        stopAndDisposeForExit();
-    }
+  Future<PlaybackSession?> pauseAndCaptureCurrentSession() async {
+    final session = state.activeSession;
+    if (session == null) return null;
+    await pause();
+    return session.copyWith(lastPosition: state.position);
   }
 
-  /// 应用退出或 Activity 销毁时的硬停播与原生句柄释放（1:1 绑定 libmpv 生命周期）
-  Future<void> stopAndDisposeForExit() async {
-    _wasPlayingBeforeBackground = false;
-    _ownerEpoch++;
-    state = state.copyWith(
-      activeOwnerId: '',
-      isPlaying: false,
-      isBuffering: false,
-      isFirstFrameRendered: false,
+  /// 获取极客调试面板遥测快照。
+  Future<TvPlayerTelemetry?> getTelemetrySnapshot(int qn) async {
+    final isHdr = qn == 125 || qn == 126;
+    return TvPlayerTelemetry(
+      hwdecLabel: 'Media3 MediaCodec',
+      isHardwareDecode: true,
+      videoCodec: isHdr ? 'HEVC / 10-bit HDR' : 'MediaCodec Hardware',
+      audioCodec: 'AAC / DASH',
+      droppedFrames: 0,
+      sourceFps: 0.0,
+      actualRenderedFps: 0.0,
+      width: _lastVideoWidth,
+      height: _lastVideoHeight,
+      sourceColorSpace: qn == 126 ? 'Dolby Vision' : (qn == 125 ? 'HDR10/HLG' : 'SDR BT.709'),
+      colorRenderMode: 'Native SurfaceView (Zero-Copy)',
+      bitrate: 'DASH Auto',
+      isPlaying: state.isPlaying,
     );
-    await _disposeKernel();
   }
 
-  Future<void> _disposeKernel({bool closeStreams = false}) async {
-    if (_isLifecycleRegistered) {
-      try {
-        WidgetsBinding.instance.removeObserver(this);
-      } catch (_) {}
-      _isLifecycleRegistered = false;
-    }
+  Future<void> stopAndDisposeForExit() {
+    return _enqueue(() async {
+      _ownerEpoch++;
+      _activeMountEpoch = _ownerEpoch;
+      _hasLoadedMedia = false;
+      await _backend?.stop(hideSurface: true);
+      state = const GlobalPlayerKernelState();
+    });
+  }
 
-    _playingSub?.cancel();
-    _bufferingSub?.cancel();
-    _posSub?.cancel();
-    _durSub?.cancel();
-    _completedSub?.cancel();
-    _errSub?.cancel();
-    _videoParamsSub?.cancel();
-    _externalVideoParamsSub?.cancel();
+  bool get hasLoadedMedia => _hasLoadedMedia;
 
-    if (Platform.isAndroid && state.isHdrSurfaceActive) {
-      TvNativeSurfaceService.instance.setVisible(false);
-    }
-
-    _hasLoadedMedia = false;
-    final p = _player;
-    _player = null;
-    _videoController = null;
-    await TvPlayerEngineHelper.safeDisposePlayer(p);
-    if (closeStreams) {
-      _posBroadcast.close();
-      _durBroadcast.close();
-      _playingBroadcast.close();
-      _bufferingBroadcast.close();
-      _completedBroadcast.close();
-      _errorBroadcast.close();
-    }
+  void _disposeKernelSync() {
+    _backendSub?.cancel();
+    _backendSub = null;
+    _backend?.dispose();
+    _backend = null;
+    if (!_posBroadcast.isClosed) _posBroadcast.close();
+    if (!_durBroadcast.isClosed) _durBroadcast.close();
+    if (!_playingBroadcast.isClosed) _playingBroadcast.close();
+    if (!_bufferingBroadcast.isClosed) _bufferingBroadcast.close();
+    if (!_completedBroadcast.isClosed) _completedBroadcast.close();
+    if (!_errorBroadcast.isClosed) _errorBroadcast.close();
   }
 }

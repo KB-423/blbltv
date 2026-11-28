@@ -106,51 +106,38 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                   onSelect: _openKeyboard,
                   builder: (context, isFocused, child) {
                     return AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
+                      duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
-                      decoration: BoxDecoration(
-                        color: isFocused
-                            ? TvTheme.tvSurfaceElevated
-                            : TvTheme.tvSurface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isFocused ? Colors.white : Colors.white12,
-                          width: isFocused ? 1.5 : 1.0,
-                        ),
-                        boxShadow: isFocused
-                            ? [
-                                BoxShadow(
-                                  color: TvTheme.biliBlue
-                                      .withValues(alpha: 0.35),
-                                  blurRadius: 14,
-                                  spreadRadius: 1,
-                                ),
-                              ]
-                            : null,
+                      decoration: TvTheme.cinemaGlassPanelDecoration(
+                        isFocused: isFocused,
+                        radius: TvTheme.radiusPill,
                       ),
                       child: TextField(
                         focusNode: _textFieldFocusNode,
                         controller: _searchController,
                         style: const TextStyle(
                           color: TvTheme.tvTextPrimary,
-                          fontSize: 15,
+                          fontSize: 15.5,
                         ),
                         decoration: const InputDecoration(
                           hintText: '输入关键词搜索全站视频',
                           hintStyle: TextStyle(
                             color: TvTheme.tvTextDisabled,
-                            fontSize: 13.5,
+                            fontSize: 14,
                           ),
-                          prefixIcon: Icon(
-                            Icons.search_rounded,
-                            color: TvTheme.tvTextSecondary,
-                            size: 20,
+                          prefixIcon: Padding(
+                            padding: EdgeInsets.only(left: 16, right: 8),
+                            child: Icon(
+                              Icons.search_rounded,
+                              color: TvTheme.tvTextSecondary,
+                              size: 20,
+                            ),
                           ),
                           border: InputBorder.none,
                           isDense: true,
                           contentPadding: EdgeInsets.symmetric(
-                            vertical: 13,
-                            horizontal: 14,
+                            vertical: 14,
+                            horizontal: 18,
                           ),
                         ),
                         textInputAction: TextInputAction.search,
@@ -166,32 +153,36 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                 ),
               ),
               if (_searchController.text.isNotEmpty) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 TvFocusable(
+                  key: const ValueKey('search_clear_btn'),
                   enableEffects: false,
                   onSelect: () {
                     _searchController.clear();
                     notifier.clear();
                   },
                   builder: (context, isFocused, child) {
-                    return Container(
-                      height: 48,
-                      width: 48,
-                      decoration: BoxDecoration(
-                        color: isFocused
-                            ? TvTheme.tvSurfaceElevated
-                            : TvTheme.tvSurface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isFocused ? Colors.white : Colors.white12,
-                          width: isFocused ? 2.0 : 1.0,
+                    return AnimatedScale(
+                      scale: isFocused ? 1.06 : 1.0,
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
+                          decoration: TvTheme.cinemaPillDecoration(
+                            isFocused: isFocused,
+                          ),
+                          child: Icon(
+                            Icons.close_rounded,
+                            color: isFocused
+                                ? TvTheme.tvFocusOnLight
+                                : TvTheme.tvTextSecondary,
+                            size: 20,
+                          ),
                         ),
-                      ),
-                      child: Icon(
-                        Icons.close_rounded,
-                        color:
-                            isFocused ? Colors.white : TvTheme.tvTextSecondary,
-                        size: 20,
                       ),
                     );
                   },
@@ -200,52 +191,47 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
               ],
               const SizedBox(width: 12),
 
-              // 搜索按钮
+              // 搜索按钮（统一液态玻璃与纯白焦点反转）
               TvFocusable(
+                key: const ValueKey('search_submit_btn'),
                 enableEffects: false,
                 onSelect: () => _submitSearch(_searchController.text),
                 builder: (context, isFocused, child) {
-                  return Container(
-                    height: 48,
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    decoration: BoxDecoration(
-                      gradient: isFocused ? null : TvTheme.biliBlueGradient,
-                      color: isFocused ? Colors.white : null,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: isFocused
-                          ? [
-                              BoxShadow(
-                                color: Colors.white.withValues(alpha: 0.4),
-                                blurRadius: 14,
-                                spreadRadius: 1,
-                              ),
-                            ]
-                          : [
-                              BoxShadow(
-                                color: TvTheme.biliBlue.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                    ),
-                    alignment: Alignment.center,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.search_rounded,
-                          color: isFocused ? Colors.black : Colors.white,
-                          size: 18,
+                  final fg = isFocused ? TvTheme.tvFocusOnLight : Colors.white;
+                  return AnimatedScale(
+                    scale: isFocused ? 1.05 : 1.0,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    child: SizedBox(
+                      height: 48,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(horizontal: 26),
+                        decoration: TvTheme.cinemaPillDecoration(
+                          isFocused: isFocused,
+                          isSelected: true,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '搜索',
-                          style: TextStyle(
-                            color: isFocused ? Colors.black : Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        alignment: Alignment.center,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.search_rounded,
+                              color: fg,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '搜索',
+                              style: TextStyle(
+                                color: fg,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   );
                 },
@@ -269,27 +255,15 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                 separatorBuilder: (context, index) => const SizedBox(width: 10),
                 itemBuilder: (context, index) {
                   if (index == 0) {
-                    return Row(
+                    return const Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: Colors.deepOrange.withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.local_fire_department_rounded,
-                            color: Colors.deepOrangeAccent,
-                            size: 16,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Text(
-                          '热搜榜:',
+                        Text(
+                          '大家在搜',
                           style: TextStyle(
-                            color: TvTheme.tvTextSecondary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                            color: TvTheme.tvTextTertiary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.5,
                           ),
                         ),
                       ],
@@ -299,17 +273,6 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                   final int rank = index;
                   final word = searchState.hotWords[index - 1];
 
-                  Color rankColor;
-                  if (rank == 1) {
-                    rankColor = const Color(0xFFFF4D4F);
-                  } else if (rank == 2) {
-                    rankColor = const Color(0xFFFF7A45);
-                  } else if (rank == 3) {
-                    rankColor = const Color(0xFFFFA940);
-                  } else {
-                    rankColor = TvTheme.tvTextDisabled;
-                  }
-
                   return TvFocusable(
                     enableEffects: false,
                     onSelect: () {
@@ -317,55 +280,43 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                       _submitSearch(word);
                     },
                     builder: (context, isFocused, child) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isFocused
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(19),
-                          border: Border.all(
-                            color: isFocused ? Colors.white : Colors.white12,
-                            width: 1,
-                          ),
-                          boxShadow: isFocused
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.white.withValues(alpha: 0.3),
-                                    blurRadius: 10,
-                                  ),
-                                ]
-                              : null,
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
+                        decoration: TvTheme.cinemaPillDecoration(
+                          isFocused: isFocused,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 17,
-                              height: 17,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
+                            Text(
+                              '$rank',
+                              style: TextStyle(
                                 color: isFocused
-                                    ? rankColor
-                                    : rankColor.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                '$rank',
-                                style: TextStyle(
-                                  color: isFocused ? Colors.white : rankColor,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                    ? TvTheme.tvFocusOnLight
+                                        .withValues(alpha: 0.55)
+                                    : (rank <= 3
+                                        ? TvTheme.vipGold
+                                        : TvTheme.tvTextTertiary),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(width: 7),
+                            const SizedBox(width: 8),
                             Text(
                               word,
                               style: TextStyle(
-                                color: isFocused ? Colors.black : TvTheme.tvTextPrimary,
+                                color: isFocused
+                                    ? TvTheme.tvFocusOnLight
+                                    : Colors.white.withValues(alpha: 0.84),
                                 fontSize: 13,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: isFocused
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                               ),
                             ),
                           ],
@@ -459,6 +410,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       enter: TvEnterBehavior.restore,
       child: CustomScrollView(
         controller: _scrollController,
+        cacheExtent: 720,
         slivers: [
           // 搜索结果统计摘要
           SliverToBoxAdapter(
@@ -471,30 +423,33 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
             ),
           ),
 
-          // 视频卡片网格
-          SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              childAspectRatio: 1.15,
-              crossAxisSpacing: 18,
-              mainAxisSpacing: 18,
+          // 3 列宽松无边框影院大剧照搜索结果网格
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                childAspectRatio: 1.24,
+                crossAxisSpacing: 26,
+                mainAxisSpacing: 22,
+              ),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final video = videos[index];
+                return TvVideoCard(
+                  video: video,
+                  autofocus: index == 0,
+                  onFocusChange: (focused) {
+                    // 遥控器触底加载更多
+                    if (focused && index >= videos.length - 4) {
+                      notifier.loadMore();
+                    }
+                  },
+                  onPlay: () {
+                    context.push(RoutePaths.playerWithBvid(video.bvid));
+                  },
+                );
+              }, childCount: videos.length),
             ),
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final video = videos[index];
-              return TvVideoCard(
-                video: video,
-                autofocus: index == 0,
-                onFocusChange: (focused) {
-                  // 遥控器触底加载更多
-                  if (focused && index >= videos.length - 4) {
-                    notifier.loadMore();
-                  }
-                },
-                onPlay: () {
-                  context.push(RoutePaths.playerWithBvid(video.bvid));
-                },
-              );
-            }, childCount: videos.length),
           ),
 
           // 底部追加加载指示器
@@ -509,8 +464,9 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(TvTheme.biliBlue),
+                            strokeWidth: 2.2,
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white70),
                           ),
                         ),
                         SizedBox(width: 12),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bili_tv/core/player/global_player_manager.dart';
 import 'package:bili_tv/core/player/playback_session.dart';
@@ -30,7 +29,6 @@ void main() {
         return null;
       },
     );
-    MediaKit.ensureInitialized();
   });
 
   group('SPEC-003: 冷启动首焦落卡片0、切页底图多租户隔离与断点自愈续播契约测试', () {

@@ -224,7 +224,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
           .select((s) => s.activeOwnerId == 'player:${widget.bvid}'),
     );
     final hasKernelVideo = isKernelBound &&
-        ref.read(globalPlayerManagerProvider.notifier).hasVideoController;
+        ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
 
     // 焦点自愈 1：控制栏收起归还给视频主体；通过菜单/快捷键呼出控制栏时自动落焦至核心控制按钮
     ref.listen(playerProvider(widget.bvid).select((s) => s.showControls),

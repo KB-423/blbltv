@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 
@@ -38,7 +37,6 @@ void main() {
         return null;
       },
     );
-    MediaKit.ensureInitialized();
   });
 
   group('SPEC-008: 播放器极简内核与页面状态机防重播契约测试', () {
@@ -53,7 +51,7 @@ void main() {
       );
 
       final manager = container.read(globalPlayerManagerProvider.notifier);
-      expect(manager.player, isNotNull);
+      expect(manager.hasVideoEngine, isTrue);
 
       // 装配测试会话
       const testVideo = VideoItemModel(bvid: 'BVTestKernel01', title: '内核测试视频');
@@ -237,26 +235,25 @@ void main() {
       container.dispose();
     });
 
-    test('条款4: App 切后台 (paused) 与退出销毁 (detached) 彻底停播并释放播放器句柄', () async {
+    test('条款4: App 切后台与退出销毁 (stopAndDisposeForExit) 彻底停播并复位内核状态', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
       final manager = container.read(globalPlayerManagerProvider.notifier);
       await manager.bindOwner('recommend');
 
-      // 模拟 App 切后台
-      manager.didChangeAppLifecycleState(AppLifecycleState.paused);
+      // 模拟 App 切后台暂停
+      await manager.pause();
       expect(manager.state.isPlaying, isFalse);
 
       // 模拟 App 退出销毁
-      manager.didChangeAppLifecycleState(AppLifecycleState.detached);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await manager.stopAndDisposeForExit();
       expect(manager.state.activeOwnerId, '');
-      expect(manager.player, isNull);
+      expect(manager.hasLoadedMedia, isFalse);
 
-      // 同一容器若重新绑定宿主，应按 1:1 生命周期重建唯一内核实例
+      // 同一容器若重新绑定宿主，可继续原子复用单内核
       await manager.bindOwner('recommend');
-      expect(manager.player, isNotNull);
+      expect(manager.hasVideoEngine, isTrue);
       expect(manager.state.activeOwnerId, 'recommend');
     });
   });

@@ -209,7 +209,7 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
           .select((s) => s.activeOwnerId == 'bangumi:${widget.seasonId}'),
     );
     final hasKernelVideo = isKernelBound &&
-        ref.read(globalPlayerManagerProvider.notifier).hasVideoController;
+        ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
 
     final curEp = playerState.episodes.isNotEmpty &&
             playerState.currentEpIndex < playerState.episodes.length

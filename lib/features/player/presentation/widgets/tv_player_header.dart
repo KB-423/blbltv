@@ -65,73 +65,65 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 28),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.black.withValues(alpha: 0.90),
+            Colors.black.withValues(alpha: 0.84),
+            Colors.black.withValues(alpha: 0.35),
             Colors.transparent,
           ],
+          stops: const [0.0, 0.55, 1.0],
         ),
       ),
       child: Row(
         children: [
-          // 遥控器可聚焦返回按钮
+          // 遥控器可聚焦返回胶囊按钮
           TvFocusable(
             focusNode: widget.backButtonFocusNode,
             enableEffects: false,
             onSelect: widget.onBack,
             builder: (context, isFocused, child) {
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: isFocused
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isFocused ? Colors.white : Colors.white12,
-                    width: 1.2,
+              final fg = isFocused ? TvTheme.tvFocusOnLight : Colors.white;
+              return AnimatedScale(
+                scale: isFocused ? 1.05 : 1.0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
                   ),
-                  boxShadow: isFocused
-                      ? [
-                          BoxShadow(
-                            color: Colors.white.withValues(alpha: 0.35),
-                            blurRadius: 14,
-                            spreadRadius: 1,
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.arrow_back_rounded,
-                      size: 16,
-                      color: isFocused ? Colors.black : Colors.white,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '返回',
-                      style: TextStyle(
-                        color: isFocused ? Colors.black : Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
+                  decoration: TvTheme.cinemaPillDecoration(isFocused: isFocused),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.arrow_back_rounded,
+                        size: 16,
+                        color: fg,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        '返回',
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
             child: const SizedBox.shrink(),
           ),
-          const SizedBox(width: 18),
+          const SizedBox(width: 20),
 
           // 标题与标签
           Expanded(

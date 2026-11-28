@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player/rail_video_binding.dart';
+import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/tv_center_locked_scroll.dart';
@@ -162,18 +163,21 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
       child: AnimatedContainer(
           duration: const Duration(milliseconds: 280),
           curve: Curves.easeOutCubic,
-          width: 330,
-          margin: const EdgeInsets.only(left: 36, top: 12, bottom: 28),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          width: 344,
+          margin: const EdgeInsets.only(left: 52, top: 10, bottom: 28),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1.0),
+            color: Colors.black.withValues(alpha: 0.48),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.12),
+              width: 0.8,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.5),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
+                color: Colors.black.withValues(alpha: 0.55),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
               ),
             ],
           ),
@@ -185,15 +189,28 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Row(
                   children: [
-                    const Icon(Icons.whatshot_rounded, size: 16, color: Color(0xFFFF6699)),
-                    const SizedBox(width: 6),
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: TvTheme.vipGold,
+                        boxShadow: [
+                          BoxShadow(
+                            color: TvTheme.vipGold.withValues(alpha: 0.6),
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     const Text(
                       '全站热门榜',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 14,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
+                        letterSpacing: 0.3,
                       ),
                     ),
                     const Spacer(),
@@ -203,10 +220,11 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                         activeVideo: currentVideo,
                         currentIndex: currentIndex,
                       ),
-                      style: const TextStyle(
-                        color: Colors.white38,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.45),
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -341,6 +359,7 @@ class _PopularRailCard extends ConsumerWidget {
       focusNode: focusNode,
       autofocus: autofocus,
       isEntry: rank == 1,
+      enableEffects: false,
       onFocusChange: onFocusChange,
       onDirection:
           onDirection ??
@@ -353,7 +372,6 @@ class _PopularRailCard extends ConsumerWidget {
       onSelect: onSelect,
       child: const SizedBox.shrink(),
       builder: (context, isFocused, child) {
-
         final Color borderColor;
         final double borderWidth;
         final List<BoxShadow>? boxShadow;
@@ -362,96 +380,101 @@ class _PopularRailCard extends ConsumerWidget {
         if (isFocused) {
           borderColor = Colors.white;
           borderWidth = 2.0;
-          bgColor = Colors.white.withValues(alpha: 0.16);
+          bgColor = Colors.white.withValues(alpha: 0.15);
           boxShadow = [
-            BoxShadow(color: Colors.white.withValues(alpha: 0.35), blurRadius: 16, spreadRadius: 1),
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.28),
+              blurRadius: 20,
+              spreadRadius: 1,
+            ),
           ];
         } else if (isPlaying) {
-          borderColor = const Color(0xFFFF6699).withValues(alpha: 0.7);
-          borderWidth = 1.4;
-          bgColor = const Color(0xFFFF6699).withValues(alpha: 0.08);
-          boxShadow = [
-            BoxShadow(color: const Color(0xFFFF6699).withValues(alpha: 0.25), blurRadius: 10),
-          ];
-        } else {
-          borderColor = Colors.white.withValues(alpha: 0.08);
+          borderColor = Colors.white.withValues(alpha: 0.24);
           borderWidth = 1.0;
-          bgColor = Colors.white.withValues(alpha: 0.04);
+          bgColor = Colors.white.withValues(alpha: 0.10);
+          boxShadow = null;
+        } else {
+          borderColor = Colors.transparent;
+          borderWidth = 0.8;
+          bgColor = Colors.transparent;
           boxShadow = null;
         }
 
-        return AnimatedContainer(
+        return AnimatedScale(
+          scale: isFocused ? 1.035 : 1.0,
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor, width: borderWidth),
-            boxShadow: boxShadow,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 缩略图与时长 + 排名徽章
-              Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(
-                      width: 104,
-                      height: 64,
-                      child: video.pic.isNotEmpty
-                          ? TvImage(imageUrl: video.pic, fit: BoxFit.cover)
-                          : Container(color: Colors.white10),
-                    ),
-                  ),
-
-                  // 排名标识
-                  Positioned(
-                    left: 4,
-                    top: 4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: _getRankColor().withValues(alpha: 0.8), width: 1),
-                      ),
-                      child: Text(
-                        'TOP $rank',
-                        style: TextStyle(
-                          color: _getRankColor(),
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                        ),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(TvTheme.radiusCard),
+              border: Border.all(color: borderColor, width: borderWidth),
+              boxShadow: boxShadow,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 缩略图与时长 + 排名徽章
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: SizedBox(
+                        width: 104,
+                        height: 64,
+                        child: video.pic.isNotEmpty
+                            ? TvImage(imageUrl: video.pic, fit: BoxFit.cover)
+                            : Container(color: Colors.white10),
                       ),
                     ),
-                  ),
-
-                  // 时长标签
-                  if (video.duration > 0)
                     Positioned(
-                      right: 4,
-                      bottom: 4,
+                      left: 5,
+                      top: 5,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(4),
+                          color: Colors.black.withValues(alpha: 0.72),
+                          borderRadius:
+                              BorderRadius.circular(TvTheme.radiusPill),
                         ),
                         child: Text(
-                          Formatters.formatDuration(video.duration),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
+                          'TOP $rank',
+                          style: TextStyle(
+                            color: _getRankColor(),
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
                     ),
-                ],
-              ),
+                    if (video.duration > 0)
+                      Positioned(
+                        right: 4,
+                        bottom: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.66),
+                            borderRadius:
+                                BorderRadius.circular(TvTheme.radiusPill),
+                          ),
+                          child: Text(
+                            Formatters.formatDuration(video.duration),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               const SizedBox(width: 10),
 
               // 视频信息
@@ -504,6 +527,7 @@ class _PopularRailCard extends ConsumerWidget {
                 ),
               ),
             ],
+          ),
           ),
         );
       },

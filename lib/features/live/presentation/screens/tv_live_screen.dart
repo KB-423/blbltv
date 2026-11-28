@@ -259,6 +259,7 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
             enter: TvEnterBehavior.restore,
             child: GridView.builder(
               controller: _scrollController,
+              cacheExtent: 720,
               padding: const EdgeInsets.only(bottom: 40),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: crossAxisCount,
