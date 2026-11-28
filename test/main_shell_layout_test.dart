@@ -38,7 +38,7 @@ void main() {
     test('transitions between player, image, and defaultDark correctly', () {
       final container = ProviderContainer();
       expect(container.read(shellBackgroundProvider).type,
-          ShellBackgroundType.player);
+          ShellBackgroundType.defaultDark);
 
       container.read(shellBackgroundProvider.notifier).showImage('https://img.com/pic.jpg');
       expect(container.read(shellBackgroundProvider).type,

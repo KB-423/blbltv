@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
+import '../../../main/presentation/providers/shell_background_provider.dart';
 import '../../data/models/bangumi_season_model.dart';
 import '../providers/bangumi_provider.dart';
 
@@ -37,6 +38,9 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
   void _tryInitialFocus() {
     if (!_hasInitialFocused && mounted) {
       final seasons = ref.read(bangumiFeedProvider).seasons;
+      if (seasons.isNotEmpty) {
+        ref.read(shellBackgroundProvider.notifier).showImage(seasons[0].cover);
+      }
       if (seasons.isNotEmpty && _firstCardFocusNode.canRequestFocus) {
         _hasInitialFocused = true;
         _firstCardFocusNode.requestFocus();
@@ -50,6 +54,7 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
     _firstCardFocusNode.dispose();
     try {
       ref.read(topBarDisplayModeProvider.notifier).showFull();
+      ref.read(shellBackgroundProvider.notifier).showDefaultDark();
     } catch (_) {}
     super.dispose();
   }
@@ -84,24 +89,23 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
             '追番 / 影视',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
-          DpadRegion(
-            horizontalEdge: DpadEdgeBehavior.stop,
-            verticalEdge: DpadEdgeBehavior.leave,
+          TvFocusGroup(
+            horizontalEdge: TvEdgeBehavior.stop,
+            verticalEdge: TvEdgeBehavior.leave,
             child: Row(
               children: [
-                DpadFocusable(
+                TvFocusable(
+                  enableEffects: false,
                   onDirection: (direction) {
                     if (direction == TraversalDirection.left) {
-                      return ref
-                          .read(navRailFocusServiceProvider)
-                          .focusSelected();
+                      return TvFocusCoordinator.instance
+                          .focusTo(TvFocusId.navBangumi);
                     }
                     return false;
                   },
                   onSelect: () =>
                       ref.read(bangumiFeedProvider.notifier).refresh(),
-                  builder: (context, state, child) {
-                    final isFocused = state.focused;
+                  builder: (context, isFocused, child) {
                     return Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 8),
@@ -158,10 +162,10 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
                   child: const SizedBox.shrink(),
                 ),
                 const SizedBox(width: 12),
-                DpadFocusable(
+                TvFocusable(
+                  enableEffects: false,
                   onSelect: _scrollToTop,
-                  builder: (context, state, child) {
-                    final isFocused = state.focused;
+                  builder: (context, isFocused, child) {
                     return Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 8),
@@ -253,8 +257,10 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
             }
             return false;
           },
-          child: DpadRegion(
-            enter: DpadEnterBehavior.restore,
+          child: TvFocusGroup(
+            id: TvFocusId.regionBangumiGrid,
+            memoryKey: 'region.bangumi.grid',
+            enter: TvEnterBehavior.restore,
             child: GridView.builder(
               controller: _scrollController,
               padding: const EdgeInsets.only(bottom: 40),
@@ -298,14 +304,16 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
                   focusNode: isFirstCard ? _firstCardFocusNode : null,
                   onDirection: (direction) {
                     if (isLeftCol && direction == TraversalDirection.left) {
-                      return ref
-                          .read(navRailFocusServiceProvider)
-                          .focusSelected();
+                      return TvFocusCoordinator.instance
+                          .focusTo(TvFocusId.navBangumi);
                     }
                     return false;
                   },
                   onFocusChange: (focused) {
                     if (focused) {
+                      ref
+                          .read(shellBackgroundProvider.notifier)
+                          .showImage(season.cover);
                       if (index >= crossAxisCount) {
                         ref
                             .read(topBarDisplayModeProvider.notifier)
@@ -334,7 +342,7 @@ class _TvBangumiCard extends ConsumerWidget {
   final BangumiSeasonModel season;
   final bool autofocus;
   final FocusNode? focusNode;
-  final DpadDirectionCallback? onDirection;
+  final TvDirectionCallback? onDirection;
   final ValueChanged<bool>? onFocusChange;
 
   const _TvBangumiCard({
@@ -351,14 +359,15 @@ class _TvBangumiCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return DpadFocusable(
+    return TvFocusable(
       focusNode: focusNode,
       autofocus: autofocus,
+      isEntry: autofocus,
+      enableEffects: false,
       onDirection: onDirection,
       onFocusChange: onFocusChange,
       onSelect: () => _handlePlayBangumi(context, ref),
-      builder: (context, state, child) {
-        final isFocused = state.focused;
+      builder: (context, isFocused, child) {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,

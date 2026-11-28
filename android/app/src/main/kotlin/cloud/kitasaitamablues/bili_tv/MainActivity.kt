@@ -1,14 +1,17 @@
 package cloud.kitasaitamablues.bili_tv
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import android.view.inputmethod.InputMethodManager
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -16,6 +19,22 @@ class MainActivity : FlutterActivity() {
     private val IME_CHANNEL = "cloud.kitasaitamablues.bili_tv/ime"
     private val DISPLAY_CHANNEL = "cloud.kitasaitamablues.bili_tv/display"
     private val CODEC_CHANNEL = "cloud.kitasaitamablues.bili_tv/codec"
+    private val VIDEO_SURFACE_CHANNEL = "cloud.kitasaitamablues.bili_tv/video_surface"
+    private val LIFECYCLE_CHANNEL = "cloud.kitasaitamablues.bili_tv/lifecycle"
+
+    private var hdrVideoSurfaceManager: TvHdrVideoSurfaceManager? = null
+    private var lifecycleChannel: MethodChannel? = null
+
+    override fun getTransparencyMode(): TransparencyMode {
+        return TransparencyMode.transparent
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            window.colorMode = ActivityInfo.COLOR_MODE_HDR
+        }
+    }
 
     // 缓存硬件解码器能力，避免每次请求重复扫描系统编解码器列表
     private val hardwareVideoCapabilities = mutableMapOf<String, MutableList<MediaCodecInfo.VideoCapabilities>>()
@@ -146,6 +165,11 @@ class MainActivity : FlutterActivity() {
         return results
     }
 
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        hdrVideoSurfaceManager?.attachToActivity()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -270,5 +294,37 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // 4. 原生 HDR SurfaceView 视频渲染通道（仅在 HDR 启用时激活）
+        val surfaceChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, VIDEO_SURFACE_CHANNEL)
+        hdrVideoSurfaceManager?.dispose()
+        hdrVideoSurfaceManager = TvHdrVideoSurfaceManager(this, surfaceChannel)
+        window.decorView.post {
+            hdrVideoSurfaceManager?.attachToActivity()
+        }
+
+        // 5. 应用退出生命周期兜底通知通道
+        lifecycleChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LIFECYCLE_CHANNEL)
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) {
+            try {
+                lifecycleChannel?.invokeMethod("onAppBackground", null)
+            } catch (_: Exception) {}
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing || !isChangingConfigurations) {
+            try {
+                lifecycleChannel?.invokeMethod("onAppDestroy", null)
+            } catch (_: Exception) {}
+        }
+        lifecycleChannel = null
+        hdrVideoSurfaceManager?.dispose()
+        hdrVideoSurfaceManager = null
+        super.onDestroy()
     }
 }

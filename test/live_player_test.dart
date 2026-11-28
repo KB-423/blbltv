@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
+import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:media_kit/media_kit.dart' hide PlayerState;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,8 +44,6 @@ class _FakeLivePlayerNotifier extends LivePlayerNotifier {
 }
 
 void main() {
-  MediaKit.ensureInitialized();
-
   testWidgets('TvLivePlayerScreen renders live badge, controls and lifecycle cleanup',
       (tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
@@ -66,7 +64,7 @@ void main() {
         ],
         child: MaterialApp(
           builder: (context, child) =>
-              Dpad.wrap()(context, child ?? const SizedBox.shrink()),
+              TvFocusRoot.wrap()(context, child ?? const SizedBox.shrink()),
           home: const TvLivePlayerScreen(roomId: 88888),
         ),
       ),

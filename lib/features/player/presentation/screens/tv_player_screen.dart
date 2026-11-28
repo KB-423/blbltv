@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_theme.dart';
-import '../../../../core/utils/back_navigation_debounce.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_status_view.dart';
+import '../../../../widgets/tv_video_viewport.dart';
 import '../providers/player_provider.dart';
 import '../widgets/tv_player_controls.dart';
 import '../widgets/tv_player_debug_overlay.dart';
@@ -71,6 +72,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _videoFocusNode.requestFocus();
@@ -78,8 +80,20 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
     });
   }
 
+  bool _handleHardwareKey(KeyEvent event) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.contextMenu ||
+            event.logicalKey == LogicalKeyboardKey.keyF)) {
+      ref.read(playerProvider(widget.bvid).notifier).toggleControls();
+      return true;
+    }
+    return false;
+  }
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _longPressSeekTimer?.cancel();
     _videoFocusNode.dispose();
@@ -100,7 +114,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
       // 当 TV 熄屏、切换信号源或转入后台时，主动暂停、存盘并上报进度，掐断后台播放
-      notifier.player?.pause();
+      notifier.pause();
       notifier.saveCurrentProgress();
       notifier.reportHistoryHeartbeat();
     } else if (state == AppLifecycleState.resumed) {
@@ -110,30 +124,6 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
           _videoFocusNode.requestFocus();
         }
       });
-    }
-  }
-
-  void _handleBack(
-    BuildContext context,
-    dynamic playerState,
-    dynamic notifier,
-  ) {
-    if (_isExiting) return;
-
-    // 全局防抖锁拦截：若 400ms 内已消费过返回事件，坚决丢弃，杜绝连退
-    if (!BackNavigationDebounce.shouldHandle()) return;
-
-    if (playerState.showPartDrawer) {
-      notifier.closePartDrawer();
-    } else if (playerState.showQualityPanel) {
-      notifier.closeQualityPanel();
-    } else if (playerState.showControls) {
-      notifier.hideControls();
-    } else {
-      _isExiting = true;
-      // 退出确认：第 0 毫秒立即掐断音频，零延迟彻底静音，画面保留最后一帧出栈过渡
-      notifier.pauseAndStopAudio();
-      _safeNavigateBack(context, RoutePaths.home);
     }
   }
 
@@ -164,8 +154,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
     _longPressSeekTimer?.cancel();
     _isSeekForward = isForward;
     _seekStartTime = DateTime.now();
-    _currentSeekTarget =
-        notifier.player?.state.position ?? playerState.position;
+    _currentSeekTarget = notifier.currentPosition;
     _accumulatedSeekSeconds = isForward ? 10 : -10;
     _isSeekingLongPress = false;
 
@@ -224,87 +213,36 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
     }
   }
 
-  /// 视频主体落焦时的遥控器按键处理
-  KeyEventResult _handleVideoKeyEvent(
-    KeyEvent event,
-    dynamic state,
-    dynamic notifier,
-  ) {
-    // 1. 如果画质面板已打开，交由画质面板接管
-    if (state.showQualityPanel) {
-      return KeyEventResult.ignored;
-    }
-
-    // 2. 遥控器快捷键：按按键 D 或数字 0 切换调试信息面板
-    if (event is KeyDownEvent &&
-        (event.logicalKey == LogicalKeyboardKey.keyD ||
-            event.logicalKey == LogicalKeyboardKey.digit0)) {
-      ref.read(playerDebugOverlayProvider.notifier).toggle();
-      return KeyEventResult.handled;
-    }
-
-    // 3. 键盘 Escape 返回处理 (Android 遥控器与物理返回键已由全局 PopScope 统一纳管，绝不在 onKeyEvent 重复触发导致连退)
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (event is KeyDownEvent) {
-        _handleBack(context, state, notifier);
-      }
-      return KeyEventResult.handled;
-    }
-
-    // 4. 方向向下键：唤出控制栏并将焦点平滑交接到底部控制栏第一项（播放/暂停）
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      notifier.showControlsTemporarily();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _playPauseFocusNode.requestFocus();
-        }
-      });
-      return KeyEventResult.handled;
-    }
-
-    // 5. 确定键 (OK / Select / Enter)：切换播放/暂停
-    if (event is KeyDownEvent &&
-        (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter)) {
-      notifier.togglePlay();
-      notifier.showControlsTemporarily();
-      return KeyEventResult.handled;
-    }
-
-    // 6. 方向左/右键：快退/快进（支持轻触 10 秒与长按累加）
-    final isLeft = event.logicalKey == LogicalKeyboardKey.arrowLeft;
-    final isRight = event.logicalKey == LogicalKeyboardKey.arrowRight;
-
-    if (isLeft || isRight) {
-      if (event is KeyDownEvent) {
-        _startLongPressSeek(isRight, state, notifier);
-        return KeyEventResult.handled;
-      } else if (event is KeyUpEvent) {
-        _finishLongPressSeek(notifier);
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.handled;
-    }
-
-    return KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context) {
     final playerState = ref.watch(playerProvider(widget.bvid));
     final notifier = ref.read(playerProvider(widget.bvid).notifier);
     _playerNotifier = notifier;
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
-    final videoController = notifier.videoController;
+    final isKernelBound = ref.watch(
+      globalPlayerManagerProvider
+          .select((s) => s.activeOwnerId == 'player:${widget.bvid}'),
+    );
+    final hasKernelVideo = isKernelBound &&
+        ref.read(globalPlayerManagerProvider.notifier).hasVideoController;
 
-    // 焦点自愈 1：当控制栏收起隐藏时，无论焦点处于何处，下一帧立即将焦点安全归还给播放器主体
+    // 焦点自愈 1：控制栏收起归还给视频主体；通过菜单/快捷键呼出控制栏时自动落焦至核心控制按钮
     ref.listen(playerProvider(widget.bvid).select((s) => s.showControls),
         (prev, showControls) {
       if (prev == true && !showControls) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             _videoFocusNode.requestFocus();
+          }
+        });
+      } else if (prev == false && showControls) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final s = ref.read(playerProvider(widget.bvid));
+          if (!s.showQualityPanel &&
+              !s.showPartDrawer &&
+              _playPauseFocusNode.canRequestFocus) {
+            _playPauseFocusNode.requestFocus();
           }
         });
       }
@@ -346,23 +284,68 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
       }
     });
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        _handleBack(context, playerState, notifier);
+    final isHdrSurfaceActive = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.isHdrSurfaceActive),
+    );
+
+    return TvBackRoot(
+      onNativePop: () {
+        if (!_isExiting) {
+          _isExiting = true;
+          notifier.pauseAndStopAudio();
+        }
       },
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 1. 播放器主体（视频渲染与独立焦点组件）
-            Focus(
-              focusNode: _videoFocusNode,
-              autofocus: true,
-              onKeyEvent: (node, event) =>
-                  _handleVideoKeyEvent(event, playerState, notifier),
+      child: TvBackHandler(
+        enabled: playerState.showPartDrawer ||
+            playerState.showQualityPanel ||
+            playerState.showControls,
+        onBack: () {
+          if (playerState.showPartDrawer) {
+            notifier.closePartDrawer();
+          } else if (playerState.showQualityPanel) {
+            notifier.closeQualityPanel();
+          } else {
+            notifier.hideControls();
+          }
+        },
+        child: Scaffold(
+          backgroundColor: isHdrSurfaceActive ? Colors.transparent : Colors.black,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. 播放器主体（视频渲染与独立焦点组件）
+              TvFocusable(
+                id: TvFocusId.playerCanvas,
+                focusNode: _videoFocusNode,
+                autofocus: true,
+                enableEffects: false,
+              onSelect: () {
+                notifier.togglePlay();
+                notifier.showControlsTemporarily();
+              },
+              onDirection: (direction) {
+                if (direction == TraversalDirection.down) {
+                  notifier.showControlsTemporarily();
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) {
+                      _playPauseFocusNode.requestFocus();
+                    }
+                  });
+                  return true;
+                } else if (direction == TraversalDirection.left) {
+                  _startLongPressSeek(false, playerState, notifier);
+                  _finishLongPressSeek(notifier);
+                  return true;
+                } else if (direction == TraversalDirection.right) {
+                  _startLongPressSeek(true, playerState, notifier);
+                  _finishLongPressSeek(notifier);
+                  return true;
+                } else if (direction == TraversalDirection.up) {
+                  notifier.showControlsTemporarily();
+                  return true;
+                }
+                return false;
+              },
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
@@ -370,10 +353,9 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                   _videoFocusNode.requestFocus();
                 },
                 child: Center(
-                  child: videoController != null
-                      ? Video(
-                          controller: videoController,
-                          controls: NoVideoControls,
+                  child: (hasKernelVideo || isHdrSurfaceActive)
+                      ? const TvVideoViewport(
+                          fit: BoxFit.contain,
                         )
                       : const SizedBox.shrink(),
                 ),
@@ -401,7 +383,6 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                 top: 20,
                 left: 20,
                 child: TvPlayerDebugOverlay(
-                  player: notifier.player,
                   title: playerState.title,
                   qn: playerState.currentQn,
                   cdnUrl: playerState.currentUrl,
@@ -525,6 +506,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
             ],
           ],
         ),
+      ),
       ),
     );
   }

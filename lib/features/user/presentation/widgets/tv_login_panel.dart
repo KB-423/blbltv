@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 import '../providers/auth_provider.dart';
@@ -159,7 +160,7 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                   SizedBox(height: isCompact ? 14 : 18),
 
                   // 刷新二维码按键
-                  DpadFocusable(
+                  TvFocusable(
                     autofocus: true,
                     onSelect: () =>
                         ref.read(authProvider.notifier).startQrLogin(),

@@ -118,6 +118,117 @@ void main() {
 
       expect(videos[1].duration, 3735); // 1:02:15 -> 3600 + 120 + 15 = 3735 seconds
     });
+
+    test(
+        'ChannelRepository routes cate/search, newlist fallback, and composite channel aggregation consistently',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = StorageService(prefs);
+      final apiClient = ApiClient(storage);
+
+      apiClient.dio.httpClientAdapter = _MockHttpAdapter((options) async {
+        final path = options.path;
+        if (path.contains('cate/search')) {
+          final cateId = options.queryParameters['cate_id'];
+          // 模拟一级主频道(4)与合集主频道(223)在 cate/search 返回空，其余子频道返回完整 20 条
+          if (cateId == 4 || cateId == 223) {
+            return ResponseBody.fromString(
+              jsonEncode({'code': 0, 'result': []}),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString(
+            jsonEncode({
+              'code': 0,
+              'result': List.generate(
+                20,
+                (i) => {
+                  'id': 1000 + i,
+                  'bvid': 'BV_CATE_${cateId}_$i',
+                  'title': '子频道 $cateId 视频 $i',
+                  'pic': '//i0.hdslb.com/bfs/archive/sub_$i.jpg',
+                  'duration': 185,
+                  'author': 'UP_$i',
+                  'mid': 100 + i,
+                  'play': '1076280',
+                  'favorites': 300,
+                  'review': 12,
+                },
+              ),
+            }),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        }
+
+        if (path.contains('newlist')) {
+          final rid = options.queryParameters['rid'];
+          if (rid == 4) {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'code': 0,
+                'data': {
+                  'archives': List.generate(
+                    20,
+                    (i) => {
+                      'aid': 2000 + i,
+                      'bvid': 'BV_MAIN_${rid}_$i',
+                      'title': '主频道 $rid 视频 $i',
+                      'pic': 'https://i0.hdslb.com/main_$i.jpg',
+                      'duration': 240,
+                      'owner': {'mid': 200 + i, 'name': 'MainUP_$i', 'face': ''},
+                      'stat': {'view': 99000, 'favorite': 500, 'coin': 50, 'reply': 20},
+                    },
+                  ),
+                },
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString(
+            jsonEncode({'code': 0, 'data': {'archives': []}}),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        }
+
+        return ResponseBody.fromString(
+          jsonEncode({'code': 0, 'data': []}),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      });
+
+      final repository = ChannelRepository(apiClient);
+
+      // 1. 细分频道 (rid=230) 走 cate/search 返回完整 20 条，且 // 封面补全 https:、字符串 play 正常解析
+      final subVideos = await repository.fetchChannelVideos(rid: 230, pn: 1);
+      expect(subVideos.length, 20);
+      expect(subVideos.first.pic, 'https://i0.hdslb.com/bfs/archive/sub_0.jpg');
+      expect(subVideos.first.stat?.view, 1076280);
+
+      // 2. 一级主频道 (rid=4) 自动回落 newlist 返回完整 20 条
+      final mainVideos = await repository.fetchChannelVideos(rid: 4, pn: 1);
+      expect(mainVideos.length, 20);
+      expect(mainVideos.first.bvid, 'BV_MAIN_4_0');
+
+      // 3. 合集频道 (rid=223 汽车) 自动聚合子频道返回完整 20 条
+      final compositeVideos = await repository.fetchChannelVideos(rid: 223, pn: 1);
+      expect(compositeVideos.length, 20);
+    });
   });
 
   group('ChannelProvider State Machine Tests', () {
@@ -128,7 +239,8 @@ void main() {
       final apiClient = ApiClient(storage);
 
       apiClient.dio.httpClientAdapter = _MockHttpAdapter((options) async {
-        final rid = options.queryParameters['rid'];
+        final rid =
+            options.queryParameters['rid'] ?? options.queryParameters['cate_id'];
         return ResponseBody.fromString(
           jsonEncode({
             'code': 0,

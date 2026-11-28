@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:dpad/dpad.dart';
+import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 
 import 'package:bili_tv/models/video/play_url_model.dart';
 import 'package:bili_tv/features/player/presentation/widgets/tv_play_pause_button.dart';
@@ -12,7 +12,7 @@ import 'package:bili_tv/features/player/presentation/widgets/tv_player_controls.
 
 Widget _wrapWithDpad(Widget child) {
   return MaterialApp(
-    builder: (context, c) => Dpad.wrap()(context, c ?? const SizedBox.shrink()),
+    builder: (context, c) => TvFocusRoot.wrap()(context, c ?? const SizedBox.shrink()),
     home: Scaffold(body: child),
   );
 }

@@ -44,6 +44,10 @@ class ApiConstants {
   static const String bangumiSeasonIndex = '/pgc/season/index/result';
   static const String bangumiSeasonInfo = '/pgc/view/web/season';
   static const String channelRankingRegion = '/x/web-interface/ranking/region';
+  static const String channelDynamicRegion = '/x/web-interface/dynamic/region';
+  static const String channelNewList = '/x/web-interface/newlist';
+  static const String channelCateSearch =
+      'https://s.search.bilibili.com/cate/search';
 
   // 登录与认证 (TV 扫码流)
   static const String qrcodeGenerate =

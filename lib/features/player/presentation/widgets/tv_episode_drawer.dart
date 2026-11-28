@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:dpad/dpad.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/utils/formatters.dart';
@@ -124,22 +125,16 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    return FocusScope(
-      autofocus: true,
-      child: Focus(
-        focusNode: _drawerRootFocusNode,
-        onKeyEvent: (node, event) {
-          if (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
-              event.logicalKey == LogicalKeyboardKey.escape ||
-              event.logicalKey == LogicalKeyboardKey.goBack) {
-            if (event is KeyDownEvent) {
-              widget.onClose();
-            }
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: Container(
+    return TvFocusGroup(
+      id: TvFocusId.playerEpisodeDrawer,
+      enter: TvEnterBehavior.restore,
+      horizontalEdge: TvEdgeBehavior.stop,
+      onEdge: (direction) {
+        if (direction == TraversalDirection.left) {
+          widget.onClose();
+        }
+      },
+      child: Container(
           width: 420,
           height: double.infinity,
           color: TvTheme.tvSurface.withValues(alpha: 0.96),
@@ -172,10 +167,10 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                       ),
                     ],
                   ),
-                  DpadFocusable(
+                  TvFocusable(
+                    enableEffects: false,
                     onSelect: widget.onClose,
-                    builder: (context, state, child) {
-                      final isFocused = state.focused;
+                    builder: (context, isFocused, child) {
                       return Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
@@ -207,9 +202,9 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
 
               // 剧集/分 P 列表
               Expanded(
-                child: DpadRegion(
-                  verticalEdge: DpadEdgeBehavior.stop,
-                  horizontalEdge: DpadEdgeBehavior.stop,
+                child: TvFocusGroup(
+                  verticalEdge: TvEdgeBehavior.stop,
+                  horizontalEdge: TvEdgeBehavior.stop,
                   onEdge: (direction) {
                     if (direction == TraversalDirection.left) {
                       widget.onClose();
@@ -225,14 +220,15 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                       final isCurrent = index == widget.currentIndex;
                       final focusNode = _episodeFocusNodes[index];
 
-                      return DpadFocusable(
+                      return TvFocusable(
                         focusNode: focusNode,
                         autofocus: isCurrent,
+                        isEntry: isCurrent,
+                        enableEffects: false,
                         onSelect: () {
                           widget.onSelectEpisode(index);
                         },
-                        builder: (context, state, child) {
-                          final isFocused = state.focused;
+                        builder: (context, isFocused, child) {
                           return Container(
                             height: 56,
                             padding: const EdgeInsets.symmetric(
@@ -374,7 +370,6 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }

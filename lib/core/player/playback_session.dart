@@ -24,6 +24,8 @@ abstract class PlaybackSession with _$PlaybackSession {
     @Default(80) int quality, // 当前画质 QN
     @Default(1.0) double speed, // 播放倍速
     @Default(false) bool isLive, // 是否为直播流
+    @Default(0) int videoWidth, // 视频流宽 (供预创建精确尺寸 Surface，避免开流后 wid 变更重启)
+    @Default(0) int videoHeight, // 视频流高
     @Default({}) Map<String, String> httpHeaders, // 自定义请求头
   }) = _PlaybackSession;
 }

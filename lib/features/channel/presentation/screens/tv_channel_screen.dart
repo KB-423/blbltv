@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/utils/back_navigation_debounce.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/utils/tv_center_locked_scroll.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../home/presentation/widgets/tv_video_card.dart';
@@ -73,9 +73,6 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
   }
 
   void _handleBack() {
-    if (!BackNavigationDebounce.shouldHandle()) return;
-
-    final navService = ref.read(navRailFocusServiceProvider);
     final state = ref.read(channelProvider);
 
     // 1. 若当前在右侧视频卡片网格，返回键回到左侧细分频道列表
@@ -100,30 +97,20 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
 
     // 3. 若当前在主频道列表，返回键交接回顶部分类栏「频道」Tab
     ref.read(topBarDisplayModeProvider.notifier).showFull();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        navService.focusSelected();
-      }
-    });
+    TvFocusCoordinator.instance.focusTo(
+      TvFocusId.navChannel,
+      waitNextFrame: true,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final channelState = ref.watch(channelProvider);
     final notifier = ref.read(channelProvider.notifier);
-    final navService = ref.read(navRailFocusServiceProvider);
 
-    final canPopToShell = !_isGridFocused &&
-        !_isSubFocused &&
-        !_isMainFocused &&
-        navService.isNavRailFocused;
-
-    return PopScope(
-      canPop: canPopToShell,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        _handleBack();
-      },
+    return TvBackHandler(
+      enabled: _isGridFocused || _isSubFocused || _isMainFocused,
+      onBack: _handleBack,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Padding(
@@ -178,10 +165,11 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 1. 一级主频道紧凑图标列表 (动画、游戏、科技、影视等)
-          DpadRegion(
-            enter: DpadEnterBehavior.restore,
-            horizontalEdge: DpadEdgeBehavior.stop,
-            verticalEdge: DpadEdgeBehavior.leave,
+          TvFocusGroup(
+            id: TvFocusId.regionChannelMain,
+            enter: TvEnterBehavior.restore,
+            horizontalEdge: TvEdgeBehavior.stop,
+            verticalEdge: TvEdgeBehavior.leave,
             child: SizedBox(
               width: 104,
               child: ListView.builder(
@@ -193,8 +181,9 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                   final isSelected = index == state.selectedMainIndex;
                   final node = _getMainFocusNode(index);
 
-                  return DpadFocusable(
+                  return TvFocusable(
                     focusNode: node,
+                    enableEffects: false,
                     onFocusChange: (focused) {
                       if (focused) {
                         setState(() {
@@ -203,6 +192,11 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                           _isGridFocused = false;
                         });
                         ref.read(topBarDisplayModeProvider.notifier).showFull();
+                        TvCenterLockedScrollHelper.scrollToFocusedItem(
+                          controller: _mainScrollController,
+                          index: index,
+                          itemExtent: 52.0,
+                        );
                         notifier.selectMainChannel(index);
                       }
                     },
@@ -218,9 +212,8 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                       // 向左：平滑交接回顶部分类栏
                       if (direction == TraversalDirection.left) {
                         ref.read(topBarDisplayModeProvider.notifier).showFull();
-                        return ref
-                            .read(navRailFocusServiceProvider)
-                            .focusSelected();
+                        return TvFocusCoordinator.instance
+                            .focusTo(TvFocusId.navChannel);
                       }
                       // 向右：进入细分频道列表
                       if (direction == TraversalDirection.right) {
@@ -233,8 +226,7 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                       return false;
                     },
                     child: const SizedBox.shrink(),
-                    builder: (context, focusState, child) {
-                      final isFocused = focusState.focused;
+                    builder: (context, isFocused, child) {
                       return AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         curve: Curves.easeOutCubic,
@@ -308,10 +300,11 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
 
           // 2. 二级细分频道列表 (拉取出来的细分频道，如单机游戏、电竞、手游...)
           Expanded(
-            child: DpadRegion(
-              enter: DpadEnterBehavior.restore,
-              horizontalEdge: DpadEdgeBehavior.stop,
-              verticalEdge: DpadEdgeBehavior.leave,
+            child: TvFocusGroup(
+              id: TvFocusId.regionChannelSub,
+              enter: TvEnterBehavior.restore,
+              horizontalEdge: TvEdgeBehavior.stop,
+              verticalEdge: TvEdgeBehavior.leave,
               child: ListView.builder(
                 controller: _subScrollController,
                 padding:
@@ -322,8 +315,10 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                   final isSelected = index == state.selectedSubIndex;
                   final node = _getSubFocusNode(index);
 
-                  return DpadFocusable(
+                  return TvFocusable(
                     autofocus: index == 0 && state.selectedMainIndex == 0,
+                    isEntry: index == 0,
+                    enableEffects: false,
                     focusNode: node,
                     onFocusChange: (focused) {
                       if (focused) {
@@ -333,6 +328,11 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                           _isGridFocused = false;
                         });
                         ref.read(topBarDisplayModeProvider.notifier).showFull();
+                        TvCenterLockedScrollHelper.scrollToFocusedItem(
+                          controller: _subScrollController,
+                          index: index,
+                          itemExtent: 44.0,
+                        );
                         notifier.selectSubChannel(index);
                       }
                     },
@@ -362,8 +362,7 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                       return false;
                     },
                     child: const SizedBox.shrink(),
-                    builder: (context, focusState, child) {
-                      final isFocused = focusState.focused;
+                    builder: (context, isFocused, child) {
                       return AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         curve: Curves.easeOutCubic,
@@ -487,10 +486,11 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
 
             // 视频卡片网格 (4列)
             Expanded(
-              child: DpadRegion(
-                enter: DpadEnterBehavior.restore,
-                horizontalEdge: DpadEdgeBehavior.stop,
-                verticalEdge: DpadEdgeBehavior.leave,
+              child: TvFocusGroup(
+                id: TvFocusId.regionChannelGrid,
+                enter: TvEnterBehavior.restore,
+                horizontalEdge: TvEdgeBehavior.stop,
+                verticalEdge: TvEdgeBehavior.leave,
                 child: GridView.builder(
                   controller: _gridScrollController,
                   padding: const EdgeInsets.only(bottom: 24),
@@ -499,10 +499,31 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                     crossAxisCount: 4,
                     crossAxisSpacing: 18,
                     mainAxisSpacing: 18,
-                    childAspectRatio: 16 / 13.8,
+                    childAspectRatio: 16 / 15.0,
                   ),
-                  itemCount: videos.length,
+                  itemCount:
+                      videos.length + (state.isLoadingMore ? 4 : 0),
                   itemBuilder: (context, index) {
+                    if (index >= videos.length) {
+                      return Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(Colors.white38),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
                     final video = videos[index];
                     final isCol0 = (index % 4) == 0;
 
@@ -516,6 +537,18 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                             _isSubFocused = false;
                             _isMainFocused = false;
                           });
+
+                          // 居中锁定滚动
+                          TvCenterLockedScrollHelper.scrollToFocusedItem(
+                            controller: _gridScrollController,
+                            index: index ~/ 4,
+                            itemExtent: 220.0,
+                          );
+
+                          // 到底触发加载更多 (真分页)
+                          if (index >= videos.length - 8) {
+                            notifier.loadMore();
+                          }
 
                           // 当焦点在第 2 行及以后 (index >= 4) 时，顶栏收起为精简模式；在第 1 行时恢复全显
                           if (index >= 4) {

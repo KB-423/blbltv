@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_theme.dart';
-import '../../../../core/utils/back_navigation_debounce.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_image.dart';
 import '../providers/nav_rail_focus_provider.dart';
@@ -32,113 +34,156 @@ class TvMainShell extends ConsumerStatefulWidget {
 }
 
 class _TvMainShellState extends ConsumerState<TvMainShell> {
-  DateTime? _lastBackTime;
+  bool _isReadyToExit = false;
+  Timer? _exitResetTimer;
 
-  KeyEventResult _handleEscapeKey(
-    KeyEvent event,
-    NavRailFocusService navService,
-    TopBarDisplayMode displayMode,
-  ) {
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (event is KeyDownEvent) {
-        if (displayMode != TopBarDisplayMode.full) {
-          ref.read(topBarDisplayModeProvider.notifier).showFull();
-        } else if (!navService.isNavRailFocused) {
-          navService.focusSelected();
-        }
-      }
-      return KeyEventResult.handled;
+  @override
+  void dispose() {
+    _exitResetTimer?.cancel();
+    super.dispose();
+  }
+
+  TvFocusId _navIdForPath(String path) {
+    if (path == RoutePaths.live) return TvFocusId.navLive;
+    if (path == RoutePaths.popular) return TvFocusId.navPopular;
+    if (path == RoutePaths.channel || path == RoutePaths.partition) {
+      return TvFocusId.navChannel;
     }
-    return KeyEventResult.ignored;
+    if (path == RoutePaths.bangumi) return TvFocusId.navBangumi;
+    return TvFocusId.navRecommend;
+  }
+
+  bool _handleShellUnhandledBack() {
+    final displayMode = ref.read(topBarDisplayModeProvider);
+    final currentPath = widget.state.matchedLocation;
+
+    // 1. 若顶栏当前处于隐藏或精简模式，恢复全显并交接焦点回对应分类 Tab
+    if (displayMode != TopBarDisplayMode.full) {
+      TvFocusCoordinator.instance.focusTo(
+        _navIdForPath(currentPath),
+        waitNextFrame: true,
+        beforeFocus: () =>
+            ref.read(topBarDisplayModeProvider.notifier).showFull(),
+      );
+      return true;
+    }
+
+    // 2. 实时判定焦点：若不在顶栏，平滑交接回顶部分类栏
+    if (!TvFocusCoordinator.instance.isTopNavFocused) {
+      TvFocusCoordinator.instance.focusTo(_navIdForPath(currentPath));
+      return true;
+    }
+
+    // 3. 若已在顶栏但非推荐首页，返回推荐首页
+    if (currentPath != RoutePaths.home && currentPath != RoutePaths.initial) {
+      context.go(RoutePaths.home);
+      TvFocusCoordinator.instance.focusTo(
+        TvFocusId.navRecommend,
+        waitNextFrame: true,
+      );
+      return true;
+    }
+
+    // 4. 已在推荐页顶栏：若处于退出窗口内，先硬停播并释放全局播放器再退出应用
+    if (_isReadyToExit) {
+      _exitResetTimer?.cancel();
+      ref
+          .read(globalPlayerManagerProvider.notifier)
+          .stopAndDisposeForExit()
+          .whenComplete(() {
+        SystemNavigator.pop();
+      });
+      return true;
+    }
+
+    // 首次按返回提示并开启 2 秒退出窗口
+    _exitResetTimer?.cancel();
+    setState(() => _isReadyToExit = true);
+    if (mounted) {
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('再按一次返回键退出'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+    _exitResetTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() => _isReadyToExit = false);
+      }
+    });
+    return true;
   }
 
   Widget _buildBackground(ShellBackgroundState bgState, String currentPath) {
-    final isVideoStreamTab = currentPath == RoutePaths.home ||
-        currentPath == RoutePaths.initial ||
-        currentPath == RoutePaths.popular;
+    final isHome = currentPath == RoutePaths.home ||
+        currentPath == RoutePaths.initial;
+    final isPopular = currentPath == RoutePaths.popular;
+    final isBangumi = currentPath == RoutePaths.bangumi;
 
-    // 若当前 Tab 显式指定了底图
-    if (bgState.type == ShellBackgroundType.image &&
-        bgState.imageUrl != null &&
-        bgState.imageUrl!.isNotEmpty) {
-      return TvImage(
-        imageUrl: bgState.imageUrl!,
-        fit: BoxFit.cover,
-      );
+    // 1. 推荐主页：挂载推荐租户全屏视频视窗
+    if (isHome) {
+      return const GlobalTvVideoSurface(expectedOwnerId: 'recommend');
     }
 
-    // 若在推荐主页或热门视频流页，或背景模式显式为 player，挂载全局单例播放内核视窗（含冻结帧过渡）
-    if (isVideoStreamTab || bgState.type == ShellBackgroundType.player) {
-      return const GlobalTvVideoSurface();
+    // 2. 热门视频流页：挂载热门租户全屏视频视窗
+    if (isPopular) {
+      return const GlobalTvVideoSurface(expectedOwnerId: 'popular');
     }
 
-    // 其他 Tab 默认暗色质感底图 (承载选择卡片)
+    // 3. 番剧专区：严格仅在番剧路由下展示当前番剧海报大图（暗黑半透遮罩）
+    if (isBangumi) {
+      final coverUrl = bgState.imageUrl;
+      if (coverUrl != null && coverUrl.isNotEmpty) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            TvImage(
+              imageUrl: coverUrl,
+              fit: BoxFit.cover,
+              isBackground: true,
+            ),
+            Container(
+              color: Colors.black.withValues(alpha: 0.72),
+            ),
+          ],
+        );
+      }
+    }
+
+    // 4. 其他所有页面（频道/分区、用户中心、搜索、直播等）：严格保持默认暗色渐变质感底图，杜绝背景跨路由泄漏！
     return const _DefaultDarkBackground();
   }
 
   @override
   Widget build(BuildContext context) {
-    final navService = ref.read(navRailFocusServiceProvider);
     final displayMode = ref.watch(topBarDisplayModeProvider);
     final bgState = ref.watch(shellBackgroundProvider);
     final isCompactOrHidden = displayMode != TopBarDisplayMode.full;
     final isHidden = displayMode == TopBarDisplayMode.hidden;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-
-        // 全局防抖锁拦截：若 400ms 内已消费过返回事件，坚决丢弃，杜绝连跳
-        if (!BackNavigationDebounce.shouldHandle()) return;
-
-        // 1. 若顶栏当前处于隐藏或精简模式，先恢复全显
-        if (displayMode != TopBarDisplayMode.full) {
-          ref.read(topBarDisplayModeProvider.notifier).showFull();
-          return;
-        }
-
-        // 2. 如果当前焦点不在顶部导航栏，按返回键优先平滑交接回顶部分类栏（保留原选中记忆）
-        if (!navService.isNavRailFocused) {
-          navService.focusSelected();
-          return;
-        }
-
-        // 3. 如果当前选中的不是推荐 Tab，返回推荐首页
-        if (widget.state.matchedLocation != RoutePaths.home &&
-            widget.state.matchedLocation != RoutePaths.initial) {
-          context.go(RoutePaths.home);
-          return;
-        }
-
-        // 4. 如果已经在推荐页导航栏：2 秒内连续按两次返回键才真正退出应用，彻底杜绝单次连击误触退出到桌面
-        final now = DateTime.now();
-        if (_lastBackTime == null ||
-            now.difference(_lastBackTime!).inSeconds >= 2) {
-          _lastBackTime = now;
-          if (mounted) {
-            ScaffoldMessenger.of(context).removeCurrentSnackBar();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('再按一次返回键退出 Bili for TV'),
-                duration: Duration(seconds: 2),
-              ),
-            );
-          }
-          return;
-        }
-
-        // 确认退出应用至系统桌面
-        SystemNavigator.pop();
-      },
+    return TvBackRoot(
+      allowNativePopWhenUnhandled: false,
+      onUnhandledBack: _handleShellUnhandledBack,
       child: Scaffold(
-        backgroundColor: TvTheme.tvBackground,
+        backgroundColor: Colors.transparent,
         body: Stack(
           fit: StackFit.expand,
           children: [
             // ================= 1. 纯数据驱动的统一全屏背景层 =================
             Positioned.fill(
-              child: _buildBackground(bgState, widget.state.matchedLocation),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: KeyedSubtree(
+                  key: ValueKey(
+                    '${widget.state.matchedLocation}_${widget.state.matchedLocation == RoutePaths.bangumi ? bgState.imageUrl : ""}',
+                  ),
+                  child: _buildBackground(bgState, widget.state.matchedLocation),
+                ),
+              ),
             ),
 
             // ================= 2. 界面层: Column([头栏, 分类栏, child]) =================
@@ -172,9 +217,7 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
 
                   // child 的布局 (随着上方 AnimatedSize 动态坍缩，平滑向上移动拉伸！)
                   Expanded(
-                    child: Focus(
-                      onKeyEvent: (node, event) =>
-                          _handleEscapeKey(event, navService, displayMode),
+                    child: TvFocusGroup(
                       child: widget.child,
                     ),
                   ),

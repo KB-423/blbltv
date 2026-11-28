@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 
 import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/storage/storage_service.dart';
@@ -206,10 +207,10 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
     required Color badgeColor,
     required VoidCallback onSelect,
   }) {
-    return DpadFocusable(
+    return TvFocusable(
+      enableEffects: false,
       onSelect: onSelect,
-      builder: (context, state, child) {
-        final isFocused = state.focused;
+      builder: (context, isFocused, child) {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           decoration: BoxDecoration(

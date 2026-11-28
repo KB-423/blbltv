@@ -42,7 +42,7 @@ final shellBackgroundProvider =
 
 class ShellBackgroundNotifier extends Notifier<ShellBackgroundState> {
   @override
-  ShellBackgroundState build() => const ShellBackgroundState.player();
+  ShellBackgroundState build() => const ShellBackgroundState.defaultDark();
 
   /// 展示全屏视频播放器背景
   void showPlayer() {

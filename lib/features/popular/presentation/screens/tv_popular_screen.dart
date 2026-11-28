@@ -4,11 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/utils/back_navigation_debounce.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_status_view.dart';
-import '../../../home/presentation/providers/recommend_player_state.dart';
-import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../providers/popular_player_provider.dart';
 import '../providers/popular_provider.dart';
 import '../widgets/tv_popular_rail.dart';
@@ -30,12 +29,32 @@ class TvPopularScreen extends ConsumerStatefulWidget {
 class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
   final FocusNode _playerFocusNode =
       FocusNode(debugLabel: 'PopularScreenPlayerFocus');
-  final FocusNode _railActiveFocusNode =
-      FocusNode(debugLabel: 'PopularScreenRailActiveCardFocus');
 
   bool _showChannelHUD = false;
   Timer? _channelHudTimer;
   PopularPlayerNotifier? _playerNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(popularPlayerProvider.notifier).resumePlayback();
+      }
+    });
+  }
+
+  bool _handleHardwareKey(KeyEvent event) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.contextMenu ||
+            event.logicalKey == LogicalKeyboardKey.keyF)) {
+      ref.read(popularPlayerProvider.notifier).toggleControls();
+      return true;
+    }
+    return false;
+  }
 
   @override
   void didChangeDependencies() {
@@ -45,9 +64,9 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     _channelHudTimer?.cancel();
     _playerFocusNode.dispose();
-    _railActiveFocusNode.dispose();
     // 切换离开热门页时保存会话快照并切断播放器音频
     _playerNotifier?.pauseAndStopAudio();
     super.dispose();
@@ -67,82 +86,32 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
     });
   }
 
-  KeyEventResult _handlePurePlaybackKey(
-    KeyEvent event,
-    PopularPlayerNotifier notifier,
-  ) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-
-    final key = event.logicalKey;
-
-    // 上方向键：切换上一个热门视频
-    if (key == LogicalKeyboardKey.arrowUp) {
-      notifier.playPrevious();
-      _triggerChannelHUD();
-      return KeyEventResult.handled;
-    }
-
-    // 下方向键：切换下一个热门视频
-    if (key == LogicalKeyboardKey.arrowDown) {
-      notifier.playNext();
-      _triggerChannelHUD();
-      return KeyEventResult.handled;
-    }
-
-    // OK / Select / Enter / 空格：切换播放/暂停
-    if (key == LogicalKeyboardKey.select ||
-        key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.space ||
-        key == LogicalKeyboardKey.gameButtonA) {
-      notifier.togglePlay();
-      _triggerChannelHUD();
-      return KeyEventResult.handled;
-    }
-
-    // 左右方向键 / 返回键 / Escape：退出纯享模式，唤醒左侧热门列表
-    if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowRight ||
-        key == LogicalKeyboardKey.escape ||
-        key == LogicalKeyboardKey.goBack) {
-      if (BackNavigationDebounce.shouldHandle()) {
-        notifier.exitPurePlayback();
-        return KeyEventResult.handled;
-      }
-    }
-
-    return KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context) {
     final feedState = ref.watch(popularFeedProvider);
-    final playerState = ref.watch(popularPlayerProvider);
+    final isPurePlayback = ref.watch(popularPlayerProvider.select((s) => s.isPurePlayback));
+    final currentVideo = ref.watch(popularPlayerProvider.select((s) => s.currentVideo));
+    final currentIndex = ref.watch(popularCurrentIndexProvider);
+    final isPlaying = ref.watch(popularPlayerProvider.select((s) => s.isPlaying));
     final notifier = ref.read(popularPlayerProvider.notifier);
-    final navService = ref.read(navRailFocusServiceProvider);
 
-    // 焦点自愈机制
-    ref.listen(popularPlayerProvider, (prev, next) {
-      // 1. 进入纯享模式，焦点锚定到全屏播放器按键节点
-      if (next.isPurePlayback && !next.showControls) {
-        if (prev == null || !prev.isPurePlayback) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _playerFocusNode.canRequestFocus) {
-              _playerFocusNode.requestFocus();
-            }
-          });
+    // 焦点自愈机制 (按状态变化选择性响应，避免 60fps 刷新触发)
+    ref.listen(
+      popularPlayerProvider.select((s) => s.isPurePlayback),
+      (prev, nextPure) {
+        final prevPure = prev ?? false;
+        // 1. 进入纯享模式，焦点锚定到全屏播放器按键节点
+        if (nextPure) {
+          if (!prevPure) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _playerFocusNode.canRequestFocus) {
+                _playerFocusNode.requestFocus();
+              }
+            });
+          }
         }
-      }
-      // 2. 退出纯享时，焦点恢复至左侧热门列表当前卡片
-      if (!next.isPurePlayback && !next.showControls) {
-        if (prev != null && prev.isPurePlayback) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _railActiveFocusNode.canRequestFocus) {
-              _railActiveFocusNode.requestFocus();
-            }
-          });
-        }
-      }
-    });
+      },
+    );
 
     if (feedState.isLoading && feedState.videos.isEmpty) {
       return const Scaffold(
@@ -161,56 +130,53 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
       );
     }
 
-    final isRailVisible = !playerState.isPurePlayback && !playerState.showControls;
-    final canPopToShell =
-        !playerState.isPurePlayback && navService.isNavRailFocused;
+    final isRailVisible = !isPurePlayback;
 
-    return PopScope(
-      canPop: canPopToShell,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        if (!BackNavigationDebounce.shouldHandle()) return;
-
-        // 1. 若处于纯享模式，先退出纯享，恢复左侧列表与顶部栏
-        if (playerState.isPurePlayback) {
-          notifier.exitPurePlayback();
-          return;
-        }
-
-        // 2. 若列表可见但焦点在列表，先恢复顶栏全显，再平滑交接回顶部导航栏「热门」Tab
-        if (!navService.isNavRailFocused) {
-          notifier.cancelHoverPlay();
-          ref.read(topBarDisplayModeProvider.notifier).showFull();
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              navService.focusSelected();
-            }
-          });
-          return;
-        }
-      },
+    return TvBackHandler(
+      enabled: isPurePlayback,
+      onBack: notifier.exitPurePlayback,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. 纯享模式上下键即时切台按键监听节点 (零遮罩零延迟)
-            if (playerState.isPurePlayback && !playerState.showControls)
+            // 1. 纯享模式上下键即时切台按键监听节点
+            if (isPurePlayback)
               Positioned.fill(
-                child: Focus(
+                key: const ValueKey('popular_pure_focus'),
+                child: TvFocusable(
                   focusNode: _playerFocusNode,
                   autofocus: true,
-                  onKeyEvent: (node, event) =>
-                      _handlePurePlaybackKey(event, notifier),
+                  enableEffects: false,
+                  onSelect: () => notifier.exitPurePlayback(),
+                  onDirection: (direction) {
+                    if (direction == TraversalDirection.up) {
+                      notifier.playPrevious();
+                      _triggerChannelHUD();
+                      return true;
+                    }
+                    if (direction == TraversalDirection.down) {
+                      notifier.playNext();
+                      _triggerChannelHUD();
+                      return true;
+                    }
+                    if (direction == TraversalDirection.left ||
+                        direction == TraversalDirection.right) {
+                      notifier.exitPurePlayback();
+                      return true;
+                    }
+                    return false;
+                  },
                   child: const SizedBox.expand(),
                 ),
               ),
 
             // 2. 上下键切台微型 HUD 指示
-            _buildChannelHUD(playerState, feedState),
+            _buildChannelHUD(currentVideo, currentIndex, isPlaying, feedState),
 
             // 3. 左侧悬浮热门列表导轨 (平滑淡入滑出 + 焦点隔离)
             Positioned(
+              key: const ValueKey('popular_rail'),
               left: 0,
               top: 0,
               bottom: 0,
@@ -223,9 +189,7 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
                   duration: const Duration(milliseconds: 260),
                   child: ExcludeFocus(
                     excluding: !isRailVisible,
-                    child: TvPopularRail(
-                      activeCardFocusNode: _railActiveFocusNode,
-                    ),
+                    child: const TvPopularRail(),
                   ),
                 ),
               ),
@@ -237,20 +201,24 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
   }
 
   Widget _buildChannelHUD(
-    RecommendPlayerState playerState,
+    VideoItemModel? currentVideo,
+    int currentIndex,
+    bool isPlaying,
     PopularState feedState,
   ) {
-    final current = playerState.currentVideo ??
+    final current = currentVideo ??
         (feedState.videos.isNotEmpty &&
-                playerState.currentIndex < feedState.videos.length
-            ? feedState.videos[playerState.currentIndex]
+                currentIndex >= 0 &&
+                currentIndex < feedState.videos.length
+            ? feedState.videos[currentIndex]
             : null);
 
     if (current == null) return const SizedBox.shrink();
 
-    final rank = playerState.currentIndex + 1;
+    final rank = currentIndex >= 0 ? currentIndex + 1 : 1;
 
     return Positioned(
+      key: const ValueKey('popular_channel_hud'),
       left: 48,
       bottom: 48,
       child: AnimatedOpacity(
@@ -298,7 +266,7 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
               const SizedBox(width: 12),
               // 播放状态图标
               Icon(
-                playerState.isPlaying
+                isPlaying
                     ? Icons.play_arrow_rounded
                     : Icons.pause_rounded,
                 size: 20,

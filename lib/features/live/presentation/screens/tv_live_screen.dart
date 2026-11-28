@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../router/route_paths.dart';
@@ -85,24 +85,23 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
             '直播专区',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
-          DpadRegion(
-            horizontalEdge: DpadEdgeBehavior.stop,
-            verticalEdge: DpadEdgeBehavior.leave,
+          TvFocusGroup(
+            horizontalEdge: TvEdgeBehavior.stop,
+            verticalEdge: TvEdgeBehavior.leave,
             child: Row(
               children: [
-                DpadFocusable(
+                TvFocusable(
+                  enableEffects: false,
                   onDirection: (direction) {
                     if (direction == TraversalDirection.left) {
-                      return ref
-                          .read(navRailFocusServiceProvider)
-                          .focusSelected();
+                      return TvFocusCoordinator.instance
+                          .focusTo(TvFocusId.navLive);
                     }
                     return false;
                   },
                   onSelect: () =>
                       ref.read(liveFeedProvider.notifier).refresh(),
-                  builder: (context, state, child) {
-                    final isFocused = state.focused;
+                  builder: (context, isFocused, child) {
                     return Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 8),
@@ -159,10 +158,10 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
                   child: const SizedBox.shrink(),
                 ),
                 const SizedBox(width: 12),
-                DpadFocusable(
+                TvFocusable(
+                  enableEffects: false,
                   onSelect: _scrollToTop,
-                  builder: (context, state, child) {
-                    final isFocused = state.focused;
+                  builder: (context, isFocused, child) {
                     return Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 8),
@@ -254,8 +253,10 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
             }
             return false;
           },
-          child: DpadRegion(
-            enter: DpadEnterBehavior.restore,
+          child: TvFocusGroup(
+            id: TvFocusId.regionLiveGrid,
+            memoryKey: 'region.live.grid',
+            enter: TvEnterBehavior.restore,
             child: GridView.builder(
               controller: _scrollController,
               padding: const EdgeInsets.only(bottom: 40),
@@ -299,9 +300,8 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
                   focusNode: isFirstCard ? _firstCardFocusNode : null,
                   onDirection: (direction) {
                     if (isLeftCol && direction == TraversalDirection.left) {
-                      return ref
-                          .read(navRailFocusServiceProvider)
-                          .focusSelected();
+                      return TvFocusCoordinator.instance
+                          .focusTo(TvFocusId.navLive);
                     }
                     return false;
                   },
@@ -335,7 +335,7 @@ class _TvLiveCard extends StatelessWidget {
   final LiveRoomItemModel room;
   final bool autofocus;
   final FocusNode? focusNode;
-  final DpadDirectionCallback? onDirection;
+  final TvDirectionCallback? onDirection;
   final ValueChanged<bool>? onFocusChange;
 
   const _TvLiveCard({
@@ -351,9 +351,11 @@ class _TvLiveCard extends StatelessWidget {
     final coverUrl = room.cover.isNotEmpty ? room.cover : room.userCover;
     final area = room.areaName.isNotEmpty ? room.areaName : room.areaV2Name;
 
-    return DpadFocusable(
+    return TvFocusable(
       focusNode: focusNode,
       autofocus: autofocus,
+      isEntry: autofocus,
+      enableEffects: false,
       onDirection: onDirection,
       onFocusChange: onFocusChange,
       onSelect: () {
@@ -362,8 +364,7 @@ class _TvLiveCard extends StatelessWidget {
           extra: room,
         );
       },
-      builder: (context, state, child) {
-        final isFocused = state.focused;
+      builder: (context, isFocused, child) {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,

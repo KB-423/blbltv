@@ -1,10 +1,11 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/player/playback_session.dart';
 import '../../../../widgets/tv_image.dart';
+import '../../../../widgets/tv_video_viewport.dart';
 
 /// 全局单例视频播放器视窗组件
 /// 核心特性：
@@ -22,25 +23,35 @@ class GlobalTvVideoSurface extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final manager = ref.read(globalPlayerManagerProvider.notifier);
-    final kernelState = ref.watch(globalPlayerManagerProvider);
+    final activeSession = ref.watch(globalPlayerManagerProvider.select((s) => s.activeSession));
+    final isFirstFrameRendered = ref.watch(globalPlayerManagerProvider.select((s) => s.isFirstFrameRendered));
+    final hasError = ref.watch(globalPlayerManagerProvider.select((s) => s.error != null));
+    final activeOwnerId = ref.watch(globalPlayerManagerProvider.select((s) => s.activeOwnerId));
+    final kernelSnapshotBytes = ref.watch(globalPlayerManagerProvider.select((s) => s.snapshotBytes));
+    final pendingCoverUrl = ref.watch(globalPlayerManagerProvider.select((s) => s.pendingCoverUrl));
     final controller = manager.videoController;
-    final activeSession = kernelState.activeSession;
 
-    // 是否应该显示实时视频画面：首帧已渲染 且 没有报错 (且若指定了 expectedOwnerId，需匹配)
-    final bool isLiveVideoReady = kernelState.isFirstFrameRendered &&
-        kernelState.error == null &&
-        (expectedOwnerId == null ||
-            kernelState.activeOwnerId.isEmpty ||
-            kernelState.activeOwnerId == expectedOwnerId);
+    // 是否应该显示实时视频画面：首帧已渲染 且 没有报错 (且若指定了 expectedOwnerId，需严格匹配 activeOwnerId)
+    final bool isLiveVideoReady = isFirstFrameRendered &&
+        !hasError &&
+        (expectedOwnerId == null
+            ? activeOwnerId.isNotEmpty
+            : activeOwnerId == expectedOwnerId);
+
+    // [SPEC-003] 多租户租约隔离：仅当活跃会话属于当前 expectedOwnerId 时展示 activeSession，
+    // 否则获取当前租户的历史缓存会话；严禁 Tab B (如热门) 的封面泄露到 Tab A (如推荐)
+    final sessionToShow = (expectedOwnerId == null ||
+            activeOwnerId == expectedOwnerId)
+        ? activeSession
+        : manager.getCachedSession(expectedOwnerId!);
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        // 1. 底层原生硬件加速视频渲染 Surface
+        // 1. 底层原生硬件加速视频渲染 Surface (SDR 默认 Texture，HDR 按需切入原生 SurfaceView)
         if (controller != null)
-          Video(
+          TvVideoViewport(
             controller: controller,
-            controls: NoVideoControls,
             fit: BoxFit.cover,
           )
         else
@@ -52,7 +63,12 @@ class GlobalTvVideoSurface extends ConsumerWidget {
             opacity: isLiveVideoReady ? 0.0 : 1.0,
             duration: const Duration(milliseconds: 280),
             curve: Curves.easeOutCubic,
-            child: _buildSnapshotOrCover(activeSession, kernelState),
+            child: _buildSnapshotOrCover(
+              sessionToShow,
+              activeOwnerId,
+              kernelSnapshotBytes,
+              pendingCoverUrl,
+            ),
           ),
         ),
       ],
@@ -61,10 +77,32 @@ class GlobalTvVideoSurface extends ConsumerWidget {
 
   Widget _buildSnapshotOrCover(
     PlaybackSession? session,
-    GlobalPlayerKernelState kernelState,
+    String activeOwnerId,
+    Uint8List? kernelSnapshotBytes,
+    String? pendingCoverUrl,
   ) {
+    final bool isOwnerMatch =
+        expectedOwnerId == null || activeOwnerId == expectedOwnerId;
+
+    // 优先 0：若有预置的新视频封面预览图 (第 0 毫秒换台即时接管，消除黑屏与停顿)
+    if (isOwnerMatch &&
+        pendingCoverUrl != null &&
+        pendingCoverUrl.isNotEmpty) {
+      return TvImage(
+        imageUrl: pendingCoverUrl,
+        fit: BoxFit.cover,
+        isBackground: true,
+      );
+    }
+
+    if (session == null) {
+      return const ColoredBox(color: Colors.black);
+    }
+
     // 优先 1：展示当前会话保存的最后一帧快照数据 (0ms 原点快照)
-    final snapshotBytes = kernelState.snapshotBytes ?? session?.lastFrameBytes;
+    final snapshotBytes = isOwnerMatch
+        ? (kernelSnapshotBytes ?? session.lastFrameBytes)
+        : session.lastFrameBytes;
     if (snapshotBytes != null && snapshotBytes.isNotEmpty) {
       return Image.memory(
         snapshotBytes,
@@ -73,11 +111,12 @@ class GlobalTvVideoSurface extends ConsumerWidget {
     }
 
     // 优先 2：降级展示高清封面预览图 (Cover Image Fallback)
-    final cover = session?.coverUrl ?? session?.currentVideo?.pic;
+    final cover = session.coverUrl ?? session.currentVideo?.pic;
     if (cover != null && cover.isNotEmpty) {
       return TvImage(
         imageUrl: cover,
         fit: BoxFit.cover,
+        isBackground: true,
       );
     }
 

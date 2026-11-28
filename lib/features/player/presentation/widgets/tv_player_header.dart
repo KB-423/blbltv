@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:dpad/dpad.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 
@@ -78,11 +79,11 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
       child: Row(
         children: [
           // 遥控器可聚焦返回按钮
-          DpadFocusable(
+          TvFocusable(
             focusNode: widget.backButtonFocusNode,
+            enableEffects: false,
             onSelect: widget.onBack,
-            builder: (context, state, child) {
-              final isFocused = state.focused;
+            builder: (context, isFocused, child) {
               return Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,

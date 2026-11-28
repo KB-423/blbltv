@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_theme.dart';
-import '../../../../core/utils/back_navigation_debounce.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_status_view.dart';
+import '../../../../widgets/tv_video_viewport.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../../../player/presentation/widgets/tv_episode_drawer.dart';
 import '../../../player/presentation/widgets/tv_player_controls.dart';
@@ -63,6 +64,7 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _videoFocusNode.requestFocus();
@@ -70,8 +72,20 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
     });
   }
 
+  bool _handleHardwareKey(KeyEvent event) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.contextMenu ||
+            event.logicalKey == LogicalKeyboardKey.keyF)) {
+      ref.read(bangumiPlayerProvider(widget.seasonId).notifier).toggleControls();
+      return true;
+    }
+    return false;
+  }
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _longPressSeekTimer?.cancel();
     _videoFocusNode.dispose();
@@ -90,35 +104,13 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
-      _playerNotifier?.player?.pause();
+      _playerNotifier?.pause();
     } else if (state == AppLifecycleState.resumed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _videoFocusNode.requestFocus();
         }
       });
-    }
-  }
-
-  void _handleBack(
-    BuildContext context,
-    BangumiPlayerState playerState,
-    BangumiPlayerNotifier notifier,
-  ) {
-    if (_isExiting) return;
-    if (!BackNavigationDebounce.shouldHandle()) return;
-
-    if (playerState.showEpisodeDrawer) {
-      notifier.closeEpisodeDrawer();
-    } else if (playerState.showQualityPanel) {
-      notifier.closeQualityPanel();
-    } else if (playerState.showControls) {
-      notifier.hideControls();
-    } else {
-      _isExiting = true;
-      // 退出确认：第 0 毫秒立即掐断音频，零延迟彻底静音
-      notifier.pauseAndStopAudio();
-      _safeNavigateBack(context, RoutePaths.bangumi);
     }
   }
 
@@ -148,8 +140,7 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
     _longPressSeekTimer?.cancel();
     _isSeekForward = isForward;
     _seekStartTime = DateTime.now();
-    _currentSeekTarget =
-        notifier.player?.state.position ?? playerState.position;
+    _currentSeekTarget = notifier.currentPosition;
     _accumulatedSeekSeconds = isForward ? 10 : -10;
     _isSeekingLongPress = false;
 
@@ -205,65 +196,6 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
     }
   }
 
-  KeyEventResult _handleVideoKeyEvent(
-    KeyEvent event,
-    BangumiPlayerState state,
-    BangumiPlayerNotifier notifier,
-  ) {
-    if (state.showQualityPanel || state.showEpisodeDrawer) {
-      return KeyEventResult.ignored;
-    }
-
-    if (event is KeyDownEvent &&
-        (event.logicalKey == LogicalKeyboardKey.keyD ||
-            event.logicalKey == LogicalKeyboardKey.digit0)) {
-      ref.read(playerDebugOverlayProvider.notifier).toggle();
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (event is KeyDownEvent) {
-        _handleBack(context, state, notifier);
-      }
-      return KeyEventResult.handled;
-    }
-
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      notifier.showControlsTemporarily();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _playPauseFocusNode.requestFocus();
-        }
-      });
-      return KeyEventResult.handled;
-    }
-
-    if (event is KeyDownEvent &&
-        (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter)) {
-      notifier.togglePlay();
-      notifier.showControlsTemporarily();
-      return KeyEventResult.handled;
-    }
-
-    final isLeft = event.logicalKey == LogicalKeyboardKey.arrowLeft;
-    final isRight = event.logicalKey == LogicalKeyboardKey.arrowRight;
-
-    if (isLeft || isRight) {
-      if (event is KeyDownEvent) {
-        _startLongPressSeek(isRight, state, notifier);
-        return KeyEventResult.handled;
-      } else if (event is KeyUpEvent) {
-        _finishLongPressSeek(notifier);
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.handled;
-    }
-
-    return KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context) {
     final playerState = ref.watch(bangumiPlayerProvider(widget.seasonId));
@@ -272,7 +204,12 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
     _playerNotifier = notifier;
 
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
-    final videoController = notifier.videoController;
+    final isKernelBound = ref.watch(
+      globalPlayerManagerProvider
+          .select((s) => s.activeOwnerId == 'bangumi:${widget.seasonId}'),
+    );
+    final hasKernelVideo = isKernelBound &&
+        ref.read(globalPlayerManagerProvider.notifier).hasVideoController;
 
     final curEp = playerState.episodes.isNotEmpty &&
             playerState.currentEpIndex < playerState.episodes.length
@@ -283,13 +220,23 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
         ? '${curEp.title} ${curEp.longTitle}'.trim()
         : '';
 
-    // 焦点自愈 1：控制栏隐藏时交接回视频画面
+    // 焦点自愈 1：控制栏隐藏时交接回视频画面；呼出时聚焦核心控制按钮
     ref.listen(
       bangumiPlayerProvider(widget.seasonId).select((s) => s.showControls),
       (prev, show) {
         if (prev == true && !show) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _videoFocusNode.requestFocus();
+          });
+        } else if (prev == false && show) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            final s = ref.read(bangumiPlayerProvider(widget.seasonId));
+            if (!s.showQualityPanel &&
+                !s.showEpisodeDrawer &&
+                _playPauseFocusNode.canRequestFocus) {
+              _playPauseFocusNode.requestFocus();
+            }
           });
         }
       },
@@ -344,23 +291,68 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
       );
     }).toList();
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        _handleBack(context, playerState, notifier);
+    final isHdrSurfaceActive = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.isHdrSurfaceActive),
+    );
+
+    return TvBackRoot(
+      onNativePop: () {
+        if (!_isExiting) {
+          _isExiting = true;
+          notifier.pauseAndStopAudio();
+        }
       },
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 1. 视频渲染主体与焦点监听
-            Focus(
-              focusNode: _videoFocusNode,
-              autofocus: true,
-              onKeyEvent: (node, event) =>
-                  _handleVideoKeyEvent(event, playerState, notifier),
+      child: TvBackHandler(
+        enabled: playerState.showEpisodeDrawer ||
+            playerState.showQualityPanel ||
+            playerState.showControls,
+        onBack: () {
+          if (playerState.showEpisodeDrawer) {
+            notifier.closeEpisodeDrawer();
+          } else if (playerState.showQualityPanel) {
+            notifier.closeQualityPanel();
+          } else {
+            notifier.hideControls();
+          }
+        },
+        child: Scaffold(
+          backgroundColor: isHdrSurfaceActive ? Colors.transparent : Colors.black,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. 视频渲染主体与焦点监听
+              TvFocusable(
+                id: TvFocusId.playerCanvas,
+                focusNode: _videoFocusNode,
+                autofocus: true,
+                enableEffects: false,
+              onSelect: () {
+                notifier.togglePlay();
+                notifier.showControlsTemporarily();
+              },
+              onDirection: (direction) {
+                if (direction == TraversalDirection.down) {
+                  notifier.showControlsTemporarily();
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) {
+                      _playPauseFocusNode.requestFocus();
+                    }
+                  });
+                  return true;
+                } else if (direction == TraversalDirection.left) {
+                  _startLongPressSeek(false, playerState, notifier);
+                  _finishLongPressSeek(notifier);
+                  return true;
+                } else if (direction == TraversalDirection.right) {
+                  _startLongPressSeek(true, playerState, notifier);
+                  _finishLongPressSeek(notifier);
+                  return true;
+                } else if (direction == TraversalDirection.up) {
+                  notifier.showControlsTemporarily();
+                  return true;
+                }
+                return false;
+              },
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
@@ -368,10 +360,9 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                   _videoFocusNode.requestFocus();
                 },
                 child: Center(
-                  child: videoController != null
-                      ? Video(
-                          controller: videoController,
-                          controls: NoVideoControls,
+                  child: (hasKernelVideo || isHdrSurfaceActive)
+                      ? const TvVideoViewport(
+                          fit: BoxFit.contain,
                         )
                       : const SizedBox.shrink(),
                 ),
@@ -399,7 +390,6 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                 top: 20,
                 left: 20,
                 child: TvPlayerDebugOverlay(
-                  player: notifier.player,
                   title: '${playerState.seasonTitle} $episodeSubtitle',
                   qn: playerState.currentQn,
                   cdnUrl: playerState.currentPlayUrl,
@@ -503,6 +493,7 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
             ],
           ],
         ),
+      ),
       ),
     );
   }

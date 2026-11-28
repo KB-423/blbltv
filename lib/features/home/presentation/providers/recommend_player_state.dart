@@ -15,13 +15,12 @@ enum TvPlayMode {
 @freezed
 abstract class RecommendPlayerState with _$RecommendPlayerState {
   const factory RecommendPlayerState({
-    @Default(0) int currentIndex,
-    VideoItemModel? currentVideo, // 当前正在播放的视频对象
+    VideoItemModel? currentVideo, // 当前正在播放的视频对象（唯一真相）
     @Default('') String currentPlayUrl,
     @Default('') String currentAudioUrl,
     @Default(80) int currentQn,
     @Default([]) List<VideoQualityItem> qualities,
-    @Default(true) bool isLoading,
+    @Default(false) bool isLoading,
     @Default(false) bool isBuffering,
     @Default(false) bool isPlaying,
     @Default(Duration.zero) Duration position,
@@ -39,6 +38,7 @@ abstract class RecommendPlayerState with _$RecommendPlayerState {
     @Default(1.0) double danmakuSize,
     @Default(1.0) double danmakuSpeed,
     @Default(1.0) double danmakuArea,
+    @Default(false) bool hasCompletedColdBootFocus, // 应用冷启动是否已完成唯一一次的首焦落卡片0
     VideoCollectionModel? ugcSeason, // 合集 (如果存在)
     @Default([]) List<VideoItemModel> upWorks, // UP主作品
     @Default([]) List<VideoItemModel> relatedVideos, // 相关推荐

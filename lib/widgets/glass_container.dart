@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Apple TV Liquid Glass 毛玻璃通用组件
@@ -23,6 +24,7 @@ class GlassContainer extends StatelessWidget {
   final Color? borderColor;
   final List<BoxShadow>? customShadows;
   final Gradient? gradient;
+  final bool? enableBlur;
 
   const GlassContainer({
     super.key,
@@ -41,6 +43,7 @@ class GlassContainer extends StatelessWidget {
     this.borderColor,
     this.customShadows,
     this.gradient,
+    this.enableBlur,
   });
 
   @override
@@ -117,10 +120,14 @@ class GlassContainer extends StatelessWidget {
       content = Padding(padding: margin!, child: content);
     }
 
-    // 通过 ClipRRect + BackdropFilter 实现真实的背景光学模糊
+    // Android TV 端默认关闭视频之上的每帧离屏 BackdropFilter 高斯模糊，改用半透明渐变保障 60fps 流畅度
+    final bool shouldBlur = (enableBlur ??
+            (defaultTargetPlatform != TargetPlatform.android)) &&
+        blur > 0;
+
     return ClipRRect(
       borderRadius: borderRadius,
-      child: blur > 0
+      child: shouldBlur
           ? BackdropFilter(
               filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
               child: content,

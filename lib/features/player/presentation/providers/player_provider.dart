@@ -1,21 +1,18 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit/media_kit.dart' hide PlayerState;
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/player/global_player_manager.dart';
+import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/storage/storage_service.dart';
-import '../../../../core/utils/tv_player_engine_helper.dart';
 import '../../../../models/video/video_part_model.dart';
 import '../../data/repositories/player_repository.dart';
 import 'player_state.dart';
 
-/// TV 播放器控制器与状态管理 (基于 MediaKit，跨 Linux Desktop 与 Android TV 大屏通用)
+/// TV 播放器控制器与状态管理 (绑定全局唯一播放器内核，自身记录独立播放状态)
 class PlayerNotifier extends Notifier<PlayerState> {
   final String bvid;
-  Player? _player;
-  VideoController? _videoController;
   Timer? _hideControlsTimer;
   Timer? _saveHistoryTimer;
   Timer? _heartbeatTimer;
@@ -33,8 +30,16 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   PlayerNotifier(this.bvid);
 
-  VideoController? get videoController => _videoController;
-  Player? get player => _player;
+  String get _ownerId => 'player:$bvid';
+  GlobalPlayerManager get _kernel =>
+      ref.read(globalPlayerManagerProvider.notifier);
+
+  Duration get currentPosition {
+    final pos = _kernel.currentPositionFor(_ownerId);
+    return pos > Duration.zero ? pos : state.position;
+  }
+
+  void pause() => _kernel.pauseFor(_ownerId);
 
   @override
   PlayerState build() {
@@ -67,21 +72,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
   /// 瞬间静音并暂停，专用于退出路由触发的第 0 毫秒切断音频
   void pauseAndStopAudio() {
     if (_isDisposed) return;
-    try {
-      final p = _player;
-      if (p != null) {
-        p.setVolume(0).catchError((_) {});
-        p.pause().catchError((_) {});
-      }
-    } catch (_) {}
+    _kernel.stopAudioFor(_ownerId);
   }
 
-  /// 安全释放底层 Player 实例，防止重复销毁触发 MediaKit 断言崩溃
-  void _safeDisposePlayer(Player? p) {
-    TvPlayerEngineHelper.safeDisposePlayer(p);
-  }
-
-  /// 停止音频与视频输出并销毁 MPV 实例，彻底消除退出界面后声音还在继续的竞态问题
+  /// 停止音频与视频输出并释放全局内核绑定，彻底消除退出界面后声音还在继续的竞态问题
   void _stopAndDispose() {
     if (_isDisposed) return;
     saveCurrentProgress();
@@ -94,21 +88,23 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _heartbeatTimer?.cancel();
     _cancelSubscriptions();
 
-    final p = _player;
-    _player = null;
-    _videoController = null;
-
-    _safeDisposePlayer(p);
+    Future.microtask(() {
+      try {
+        if (ref.mounted) {
+          _kernel.unbindOwner(_ownerId);
+        }
+      } catch (_) {}
+    });
   }
 
   /// 保存当前视频播放进度
   void saveCurrentProgress() {
     if (_isDisposed) return;
-    final p = _player;
-    if (p == null) return;
     try {
-      final pos = p.state.position;
-      final dur = p.state.duration;
+      final pos = currentPosition;
+      final dur = _kernel.currentDurationFor(_ownerId) > Duration.zero
+          ? _kernel.currentDurationFor(_ownerId)
+          : state.duration;
 
       if (pos.inSeconds > 5) {
         if (dur > Duration.zero && (dur.inSeconds - pos.inSeconds) <= 10) {
@@ -126,8 +122,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (_isDisposed) return;
     try {
       if (state.bvid.isNotEmpty && state.cid > 0) {
-        final playedSec =
-            _player?.state.position.inSeconds ?? state.position.inSeconds;
+        final playedSec = currentPosition.inSeconds;
         _repository.reportHeartbeat(
           bvid: state.bvid,
           cid: state.cid,
@@ -186,6 +181,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
         audioUrl: playInfo.audioUrl,
         targetQn: playInfo.currentQn,
         startPosition: initialPosition,
+        videoWidth: playInfo.width,
+        videoHeight: playInfo.height,
       );
 
       // 5. 异步并行加载分P选集列表、在线观看人数与点赞状态 (零Mock，真实API)
@@ -205,75 +202,32 @@ class PlayerNotifier extends Notifier<PlayerState> {
     await _initVideo(bvid);
   }
 
-  /// 创建并挂载 MediaKit Player 与 VideoController
+  /// 绑定全局唯一播放器内核并原子挂入音视频双轨
   Future<void> _setupController(
     String url, {
     String audioUrl = '',
     int targetQn = 120,
     Duration startPosition = Duration.zero,
+    int videoWidth = 0,
+    int videoHeight = 0,
   }) async {
     if (_isDisposed) return;
 
-    final oldPlayer = _player;
-    _player = null;
-    _videoController = null;
     _cancelSubscriptions();
     _saveHistoryTimer?.cancel();
 
-    if (oldPlayer != null) {
-      _safeDisposePlayer(oldPlayer);
-    }
-
-    if (_isDisposed) return;
-
     try {
-      // 1. 创建优化 4K 高码率解复用网络缓存 (128MB) 的底层 Player 实例
-      final player = TvPlayerEngineHelper.createPlayer(
-        bufferSize: 128 * 1024 * 1024,
-      );
-      _player = player;
-      final dynamic platform = player.platform;
+      final epoch = await _kernel.bindOwner(_ownerId);
+      if (_isDisposed) return;
 
-      if (_isDisposed) {
-        TvPlayerEngineHelper.safeDisposePlayer(player);
-        _player = null;
-        return;
-      }
-
-      // 2. 针对 Android TV 大屏 MediaCodec 硬解直通与极速渲染着色器配置
-      await TvPlayerEngineHelper.configurePlatformProperties(
-        platform,
-        audioUrl: audioUrl,
-        isLive: false,
-      );
-
-      if (_isDisposed) {
-        TvPlayerEngineHelper.safeDisposePlayer(player);
-        _player = null;
-        return;
-      }
-
-      // 3. 创建配置了 mediacodec + mediacodec_embed 原生 Surface 的控制器
-      final videoController = TvPlayerEngineHelper.createVideoController(player);
-      _player = player;
-      _videoController = videoController;
-
-      // 4. 等待 Android Native Surface 完全绑定，杜绝在 Surface 缺失下提早解码导致降级为软解 Buffer 拷贝模式
-      await TvPlayerEngineHelper.waitForSurfaceReady(videoController);
-
-      if (_isDisposed) {
-        _safeDisposePlayer(player);
-        _player = null;
-        _videoController = null;
-        return;
-      }
+      final bool isHdrQn = targetQn == 125 || targetQn == 126;
+      final bool isHdrCapable = ref.read(displayCapabilityProvider).isHdrSupported;
+      final bool shouldUseHdr = isHdrQn && isHdrCapable;
 
       bool isWaitingInitialSeek = startPosition > Duration.zero;
 
-      _posSub = player.stream.position.listen((pos) {
+      _posSub = _kernel.positionStreamFor(_ownerId).listen((pos) {
         if (!_isDisposed) {
-          // 起播恢复进度防闪烁：底层 MPV 初始化时常先派发一个 0 秒伪事件，随后立即跳转到 startPosition。
-          // 此时过滤掉该初始 0 秒事件，彻底消除进度条闪回 0 再跳回历史进度的双重闪烁！
           if (isWaitingInitialSeek) {
             if (pos == Duration.zero) return;
             isWaitingInitialSeek = false;
@@ -282,59 +236,47 @@ class PlayerNotifier extends Notifier<PlayerState> {
         }
       });
 
-      _durSub = player.stream.duration.listen((dur) {
+      _durSub = _kernel.durationStreamFor(_ownerId).listen((dur) {
         if (!_isDisposed && dur > Duration.zero) {
           state = state.copyWith(duration: dur);
         }
       });
 
-      _playingSub = player.stream.playing.listen((playing) {
+      _playingSub = _kernel.playingStreamFor(_ownerId).listen((playing) {
         if (!_isDisposed) {
           state = state.copyWith(isPlaying: playing);
         }
       });
 
-      _bufferingSub = player.stream.buffering.listen((buffering) {
+      _bufferingSub = _kernel.bufferingStreamFor(_ownerId).listen((buffering) {
         if (!_isDisposed) {
           state = state.copyWith(isBuffering: buffering);
         }
       });
 
-      _errorSub = player.stream.error.listen((err) {
+      _errorSub = _kernel.errorStreamFor(_ownerId).listen((err) {
         debugPrint('[PlayerNotifier] MediaKit error: $err');
       });
 
-      // 4. 打开主视频流并指定起始续播位置 (Surface 已就绪，MediaCodec 命中 isSurface:1 直通硬解)
-      try {
-        await player.open(
-          Media(
-            url,
-            httpHeaders: const {
-              'Referer': ApiConstants.defaultReferer,
-              'User-Agent': ApiConstants.defaultUserAgent,
-            },
-            start: startPosition > Duration.zero ? startPosition : null,
-          ),
-          play: false,
-        );
-      } catch (openErr) {
-        if (_isDisposed) return;
-        rethrow;
-      }
-
-      if (_isDisposed) {
-        _safeDisposePlayer(player);
-        _player = null;
-        _videoController = null;
-        return;
-      }
-
-      // 音量重设为 100%
-      try {
-        await player.setVolume(100.0);
-        // 5. 音画流完全对齐就绪后，正式统一开播！彻底消除声音偷跑与二次从头播放
-        await player.play();
-      } catch (_) {}
+      await _kernel.setVolumeFor(_ownerId, 100.0);
+      final mounted = await _kernel.mountMedia(
+        ownerId: _ownerId,
+        epoch: epoch,
+        videoUrl: url,
+        audioUrl: audioUrl.isNotEmpty ? audioUrl : null,
+        startPosition: startPosition,
+        autoPlay: true,
+        isLive: false,
+        useHdr: shouldUseHdr,
+        hdrLabel: targetQn == 126 ? '杜比视界 切换中' : 'HDR 切换中',
+        videoWidth: videoWidth,
+        videoHeight: videoHeight,
+        headers: const {
+          'Referer': ApiConstants.defaultReferer,
+          'User-Agent': ApiConstants.defaultUserAgent,
+        },
+      );
+      if (!mounted || _isDisposed) return;
 
       if (!_isDisposed) {
         state = state.copyWith(
@@ -345,14 +287,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
         _resetHideControlsTimer();
 
-        // 启动每 5 秒定期持久化本地播放进度的定时器
         _saveHistoryTimer = Timer.periodic(const Duration(seconds: 5), (_) {
           if (!_isDisposed) {
             saveCurrentProgress();
           }
         });
 
-        // 启动每 15 秒向 B 站官方上报播放心跳进度的定时器，确保视频写入云端历史记录
         _heartbeatTimer?.cancel();
         reportHistoryHeartbeat();
         _heartbeatTimer = Timer.periodic(const Duration(seconds: 15), (_) {
@@ -373,44 +313,42 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   /// 切换播放/暂停
   void togglePlay() {
-    final p = _player;
-    if (p == null || _isDisposed) return;
-
-    p.playOrPause();
+    if (_isDisposed) return;
+    _kernel.togglePlayFor(_ownerId);
     showControlsTemporarily();
   }
 
   /// 遥控器快进
   void seekForward({int seconds = 10}) {
-    final p = _player;
-    if (p == null || _isDisposed) return;
-
-    final target = p.state.position + Duration(seconds: seconds);
-    final max = p.state.duration;
-    p.seek(target > max ? max : target);
+    if (_isDisposed) return;
+    final cur = currentPosition;
+    final max = _kernel.currentDurationFor(_ownerId) > Duration.zero
+        ? _kernel.currentDurationFor(_ownerId)
+        : state.duration;
+    final target = cur + Duration(seconds: seconds);
+    _kernel.seekToFor(_ownerId, max > Duration.zero && target > max ? max : target);
     showControlsTemporarily();
   }
 
   /// 遥控器快退
   void seekBackward({int seconds = 10}) {
-    final p = _player;
-    if (p == null || _isDisposed) return;
-
-    final target = p.state.position - Duration(seconds: seconds);
-    p.seek(target < Duration.zero ? Duration.zero : target);
+    if (_isDisposed) return;
+    final cur = currentPosition;
+    final target = cur - Duration(seconds: seconds);
+    _kernel.seekToFor(_ownerId, target < Duration.zero ? Duration.zero : target);
     showControlsTemporarily();
   }
 
   /// 精确跳转指定进度 (用于长按连续快进快退松手时一次性提交)
   void seekTo(Duration target) {
-    final p = _player;
-    if (p == null || _isDisposed) return;
-
-    final max = p.state.duration;
+    if (_isDisposed) return;
+    final max = _kernel.currentDurationFor(_ownerId) > Duration.zero
+        ? _kernel.currentDurationFor(_ownerId)
+        : state.duration;
     final clamped = target < Duration.zero
         ? Duration.zero
         : (max > Duration.zero && target > max ? max : target);
-    p.seek(clamped);
+    _kernel.seekToFor(_ownerId, clamped);
     showControlsTemporarily();
   }
 
@@ -422,7 +360,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
 
     // 记录切换前精准的播放进度
-    final currentPos = _player?.state.position ?? state.position;
+    final currentPos = currentPosition;
     state = state.copyWith(
       isLoading: true,
       showQualityPanel: false,
@@ -456,6 +394,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
         audioUrl: playInfo.audioUrl,
         targetQn: playInfo.currentQn,
         startPosition: currentPos,
+        videoWidth: playInfo.width,
+        videoHeight: playInfo.height,
       );
     } catch (e) {
       if (_isDisposed) return;
@@ -587,6 +527,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
         audioUrl: playInfo.audioUrl,
         targetQn: playInfo.currentQn,
         startPosition: Duration.zero,
+        videoWidth: playInfo.width,
+        videoHeight: playInfo.height,
       );
 
       // 更新该分 P 的实时在线人数
@@ -636,10 +578,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 }
 
-/// 播放器调试信息面板可见性 Notifier (在 Debug 模式下默认开启，支持遥控器一键切换)
+/// 播放器调试信息面板可见性 Notifier (默认关闭以保障大屏流畅度，支持遥控器控制栏一键切换)
 class PlayerDebugOverlayNotifier extends Notifier<bool> {
   @override
-  bool build() => kDebugMode;
+  bool build() => false;
 
   void toggle() => state = !state;
   void setVisible(bool visible) => state = visible;

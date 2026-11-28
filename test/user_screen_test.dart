@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
+import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/models/user/user_info_model.dart';
 import 'package:bili_tv/features/user/presentation/providers/auth_provider.dart';
 import 'package:bili_tv/features/user/presentation/providers/auth_state.dart';
@@ -42,7 +43,7 @@ void main() {
             authProvider.overrideWith(() => _FakeAuthNotifier(unloggedState)),
           ],
           child: MaterialApp(
-            builder: Dpad.wrap(),
+            builder: TvFocusRoot.wrap(),
             home: const TvUserScreen(),
           ),
         ),
@@ -84,7 +85,7 @@ void main() {
             authProvider.overrideWith(() => _FakeAuthNotifier(loggedState)),
           ],
           child: MaterialApp(
-            builder: Dpad.wrap(),
+            builder: TvFocusRoot.wrap(),
             home: const TvUserScreen(),
           ),
         ),
@@ -93,14 +94,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      // 验证用户信息栏
+      // 验证用户信息栏 (位于 Section 0)
       expect(find.text('大屏极客UP'), findsAtLeastNWidgets(1));
       expect(find.text('LV6'), findsOneWidget);
       expect(find.text('年度大会员'), findsOneWidget);
       expect(find.text('UID: 123456'), findsOneWidget);
       expect(find.text('退出登录'), findsOneWidget);
 
-      // 验证三大内容选项卡
+      // 按向下键触发平滑上移动画进入 Section 1 (个人资产)
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // 验证三大内容选项卡 (位于 Section 1)
       expect(find.text('观看历史'), findsOneWidget);
       expect(find.text('我的收藏'), findsOneWidget);
       expect(find.text('我的追番'), findsOneWidget);

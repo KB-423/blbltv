@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:dpad/dpad.dart';
 
 import '../core/theme/tv_theme.dart';
 import '../router/app_router.dart';
@@ -98,12 +97,11 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
     return handled;
   }
 
-  /// 确保应用内有焦点目标；若当前因触控等原因丢失焦点，让 Dpad 恢复焦点
+  /// 确保应用内有焦点目标；若当前因触控等原因丢失焦点，恢复焦点而不额外触发方向位移
   void _ensureFocus() {
     final primary = FocusManager.instance.primaryFocus;
     if (primary == null || primary is FocusScopeNode) {
-      final dpad = Dpad.maybeOf(context);
-      dpad?.moveDown();
+      FocusManager.instance.rootScope.nextFocus();
     }
   }
 
@@ -145,16 +143,12 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
     _dispatchKeyEvent(key, isDown: false);
   }
 
-  /// 触发 OK / 确定键 (同时触发 DpadFocusable 脉冲激活与原生 Select 键分发)
+  /// 触发 OK / 确定键 (通过物理 Select 键分发驱动 TvFocusable.onSelect 与原生控件)
   void _triggerSelect() {
     _ensureFocus();
     setState(() => _pressedKey = LogicalKeyboardKey.select);
-    final dpad = Dpad.maybeOf(context);
 
-    // 1. 尝试使用 DpadController.select() 触发 DpadFocusable.onSelect
-    dpad?.select();
-
-    // 2. 同时投递真实的物理按键 Down + Up，以触发任何监听 select/enter 的 Focus/TextField/Player
+    // 投递真实的物理按键 Down + Up，以触发任何监听 select/enter 的 Focus/TextField/Player
     _sendTapKey(LogicalKeyboardKey.select);
 
     Future.delayed(const Duration(milliseconds: 120), () {
@@ -164,21 +158,16 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
     });
   }
 
-  /// 触发返回按键：优先由当前界面 (如播放器) 拦截处理，未拦截则通过全局根 Navigator 退出
+  /// 触发返回按键：优先由当前界面拦截处理，未拦截则通过全局根导航器安全 Pop
   void _triggerBack() {
     setState(() => _pressedKey = LogicalKeyboardKey.escape);
 
-    // 1. 发送硬件 escape 键 (当前获得焦点的页面如播放器优先拦截)
     final handled = _sendTapKey(LogicalKeyboardKey.escape);
 
-    // 2. 如果未被当前焦点组件消费，通过全局根导航器安全 Pop
     if (!handled) {
       final nav = rootNavigatorKey.currentState;
       if (nav != null && nav.canPop()) {
         nav.maybePop();
-      } else {
-        final dpad = Dpad.maybeOf(context);
-        dpad?.back();
       }
     }
 
@@ -216,13 +205,13 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    // 严格限制：仅在 Debug 模式下启用虚拟遥控器
-    if (!kDebugMode) {
+    // 严格限制：仅在桌面端/测试环境 Debug 模式下启用虚拟遥控器
+    // 真实 Android TV 拥有实体遥控器，坚决不挂载虚拟遥控器浮层以彻底避免电视端掉帧与卡顿
+    if (!kDebugMode || defaultTargetPlatform == TargetPlatform.android) {
       return widget.child;
     }
 
-    final dpad = Dpad.maybeOf(context);
-    final focusedLabel = dpad?.focused?.debugLabel;
+    final focusedLabel = FocusManager.instance.primaryFocus?.debugLabel;
 
     return Stack(
       fit: StackFit.expand,

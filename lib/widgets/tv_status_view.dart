@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:dpad/dpad.dart';
 import '../core/theme/tv_theme.dart';
+import '../core/tv_focus/tv_focus.dart';
 
 /// TV 加载中状态组件
 class TvLoadingView extends StatelessWidget {
@@ -73,7 +73,7 @@ class TvErrorView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          DpadFocusable(
+          TvFocusable(
             autofocus: true,
             onSelect: onRetry,
             child: Container(
@@ -137,7 +137,7 @@ class TvEmptyView extends StatelessWidget {
           ),
           if (onRefresh != null) ...[
             const SizedBox(height: 18),
-            DpadFocusable(
+            TvFocusable(
               autofocus: true,
               onSelect: onRefresh!,
               child: Container(

@@ -34,6 +34,8 @@ _VideoPlayInfo _$VideoPlayInfoFromJson(Map<String, dynamic> json) =>
               .toList() ??
           const <VideoQualityItem>[],
       durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+      width: (json['width'] as num?)?.toInt() ?? 0,
+      height: (json['height'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$VideoPlayInfoToJson(_VideoPlayInfo instance) =>
@@ -46,4 +48,6 @@ Map<String, dynamic> _$VideoPlayInfoToJson(_VideoPlayInfo instance) =>
       'currentQn': instance.currentQn,
       'qualities': instance.qualities,
       'durationSeconds': instance.durationSeconds,
+      'width': instance.width,
+      'height': instance.height,
     };

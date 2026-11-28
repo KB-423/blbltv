@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/utils/back_navigation_debounce.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_status_view.dart';
-import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../providers/home_provider.dart';
 import '../providers/home_state.dart';
 import '../providers/recommend_player_provider.dart';
-import '../providers/recommend_player_state.dart';
 import '../widgets/tv_recommend_control_overlay.dart';
 import '../widgets/tv_recommend_rail.dart';
 
@@ -31,11 +30,32 @@ class TvHomeScreen extends ConsumerStatefulWidget {
 
 class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
   final FocusNode _playerFocusNode = FocusNode(debugLabel: 'HomeScreenPlayerFocus');
-  final FocusNode _railActiveFocusNode = FocusNode(debugLabel: 'HomeScreenRailActiveCardFocus');
 
   bool _showChannelHUD = false;
   Timer? _channelHudTimer;
   RecommendPlayerNotifier? _playerNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(recommendPlayerProvider.notifier).resumePlayback();
+      }
+    });
+  }
+
+  bool _handleHardwareKey(KeyEvent event) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.contextMenu ||
+            event.logicalKey == LogicalKeyboardKey.keyF)) {
+      ref.read(recommendPlayerProvider.notifier).toggleControls();
+      return true;
+    }
+    return false;
+  }
 
   @override
   void didChangeDependencies() {
@@ -45,9 +65,9 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     _channelHudTimer?.cancel();
     _playerFocusNode.dispose();
-    _railActiveFocusNode.dispose();
     // 切换离开推荐页时切断播放器音频
     _playerNotifier?.pauseAndStopAudio();
     super.dispose();
@@ -67,76 +87,34 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
     });
   }
 
-  KeyEventResult _handlePurePlaybackKey(KeyEvent event, RecommendPlayerNotifier notifier) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-
-    final key = event.logicalKey;
-
-    // 上方向键：切换上一个视频
-    if (key == LogicalKeyboardKey.arrowUp) {
-      notifier.playPrevious();
-      _triggerChannelHUD();
-      return KeyEventResult.handled;
-    }
-
-    // 下方向键：切换下一个视频
-    if (key == LogicalKeyboardKey.arrowDown) {
-      notifier.playNext();
-      _triggerChannelHUD();
-      return KeyEventResult.handled;
-    }
-
-    // OK / Select / Enter / 左右方向键：呼出控制面板 (默认落焦进度条)
-    if (key == LogicalKeyboardKey.select ||
-        key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.gameButtonA ||
-        key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowRight) {
-      notifier.openControls();
-      return KeyEventResult.handled;
-    }
-
-    // 返回键 / Escape：退出纯享模式，唤醒被隐藏的左侧推荐列表与顶部栏
-    if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.goBack) {
-      if (BackNavigationDebounce.shouldHandle()) {
-        notifier.exitPurePlayback();
-        return KeyEventResult.handled;
-      }
-    }
-
-    return KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context) {
     final feedState = ref.watch(homeFeedProvider);
-    final playerState = ref.watch(recommendPlayerProvider);
+    final isPurePlayback = ref.watch(recommendPlayerProvider.select((s) => s.isPurePlayback));
+    final showControls = ref.watch(recommendPlayerProvider.select((s) => s.showControls));
+    final currentVideo = ref.watch(recommendPlayerProvider.select((s) => s.currentVideo));
+    final currentIndex = ref.watch(recommendCurrentIndexProvider);
     final notifier = ref.read(recommendPlayerProvider.notifier);
-    final navService = ref.read(navRailFocusServiceProvider);
 
-    // 监听状态自动交接焦点
-    ref.listen(recommendPlayerProvider, (prev, next) {
-      // 1. 进入纯享且无控制层时，立即自愈聚焦全屏播放器按键节点
-      if (next.isPurePlayback && !next.showControls) {
-        if (prev == null || !prev.isPurePlayback || prev.showControls) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _playerFocusNode.canRequestFocus) {
-              _playerFocusNode.requestFocus();
-            }
-          });
+    // 监听进入纯享状态自动聚焦全屏播放器按键节点
+    ref.listen(
+      recommendPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)),
+      (prev, next) {
+        final (prevPure, prevControls) = prev ?? (false, false);
+        final (nextPure, nextControls) = next;
+
+        // 进入纯享且无控制层时，立即自愈聚焦全屏播放器按键节点
+        if (nextPure && !nextControls) {
+          if (!prevPure || prevControls) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _playerFocusNode.canRequestFocus) {
+                _playerFocusNode.requestFocus();
+              }
+            });
+          }
         }
-      }
-      // 2. 退出纯享时，焦点恢复至左侧推荐列表当前正在播放的卡片
-      if (!next.isPurePlayback && !next.showControls) {
-        if (prev != null && prev.isPurePlayback) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _railActiveFocusNode.canRequestFocus) {
-              _railActiveFocusNode.requestFocus();
-            }
-          });
-        }
-      }
-    });
+      },
+    );
 
     if (feedState.isLoading && feedState.videos.isEmpty) {
       return const Scaffold(
@@ -155,61 +133,54 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
       );
     }
 
-    final isRailVisible = !playerState.isPurePlayback && !playerState.showControls;
-    final canPopToShell =
-        !playerState.showControls && !playerState.isPurePlayback && navService.isNavRailFocused;
+    final isRailVisible = !isPurePlayback && !showControls;
 
-    return PopScope(
-      canPop: canPopToShell,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        if (!BackNavigationDebounce.shouldHandle()) return;
-
-        // 1. 若控制面板打开，关闭控制面板
-        if (playerState.showControls) {
-          notifier.closeControls();
-          return;
-        }
-
-        // 2. 若处于纯享播放，先退出纯享，恢复左侧列表与顶部栏
-        if (playerState.isPurePlayback) {
-          notifier.exitPurePlayback();
-          return;
-        }
-
-        // 3. 若列表可见但焦点在列表，先恢复顶栏全显，再平滑交接回顶部导航栏「推荐」Tab (保留下方列表记忆)
-        if (!navService.isNavRailFocused) {
-          notifier.cancelHoverPlay();
-          ref.read(topBarDisplayModeProvider.notifier).showFull();
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              navService.focusSelected();
-            }
-          });
-          return;
-        }
-      },
+    return TvBackHandler(
+      enabled: isPurePlayback && !showControls,
+      onBack: notifier.exitPurePlayback,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. 纯享模式上下键即时切台按键监听节点 (无遮罩零延迟)
-            if (playerState.isPurePlayback && !playerState.showControls)
+            // 1. 纯享模式上下键即时切台按键监听节点
+            if (isPurePlayback && !showControls)
               Positioned.fill(
-                child: Focus(
+                key: const ValueKey('home_pure_focus'),
+                child: TvFocusable(
+                  id: TvFocusId.playerRecommendPure,
                   focusNode: _playerFocusNode,
                   autofocus: true,
-                  onKeyEvent: (node, event) => _handlePurePlaybackKey(event, notifier),
+                  enableEffects: false,
+                  onSelect: () => notifier.openControls(),
+                  onDirection: (direction) {
+                    if (direction == TraversalDirection.up) {
+                      notifier.playPrevious();
+                      _triggerChannelHUD();
+                      return true;
+                    }
+                    if (direction == TraversalDirection.down) {
+                      notifier.playNext();
+                      _triggerChannelHUD();
+                      return true;
+                    }
+                    if (direction == TraversalDirection.left ||
+                        direction == TraversalDirection.right) {
+                      notifier.openControls();
+                      return true;
+                    }
+                    return false;
+                  },
                   child: const SizedBox.expand(),
                 ),
               ),
 
             // 2. 上下键切台微型 HUD 指示
-            _buildChannelHUD(playerState, feedState),
+            _buildChannelHUD(currentVideo, currentIndex, feedState),
 
             // 3. 左侧悬浮推荐列表导轨 (平滑淡入滑出 + 焦点隔离)
             Positioned(
+              key: const ValueKey('home_recommend_rail'),
               left: 0,
               top: 0,
               bottom: 0,
@@ -222,15 +193,16 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
                   duration: const Duration(milliseconds: 260),
                   child: ExcludeFocus(
                     excluding: !isRailVisible,
-                    child: TvRecommendRail(activeCardFocusNode: _railActiveFocusNode),
+                    child: const TvRecommendRail(),
                   ),
                 ),
               ),
             ),
 
             // 4. 全功能播放控制浮层 (OK 键呼出，进度条首焦，长按三连，合集露头)
-            if (playerState.showControls)
+            if (showControls)
               TvRecommendControlOverlay(
+                key: const ValueKey('home_control_overlay'),
                 onClose: notifier.closeControls,
                 onSelectVideo: (video) {
                   // 单播放器换流切播并立即进入纯享模式，绝不跳新路由
@@ -244,16 +216,19 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
     );
   }
 
-  Widget _buildChannelHUD(RecommendPlayerState playerState, HomeFeedState feedState) {
+  Widget _buildChannelHUD(VideoItemModel? currentVideo, int currentIndex, HomeFeedState feedState) {
     final current =
-        playerState.currentVideo ??
-        (feedState.videos.isNotEmpty && playerState.currentIndex < feedState.videos.length
-            ? feedState.videos[playerState.currentIndex]
+        currentVideo ??
+        (feedState.videos.isNotEmpty &&
+                currentIndex >= 0 &&
+                currentIndex < feedState.videos.length
+            ? feedState.videos[currentIndex]
             : null);
 
     if (current == null) return const SizedBox.shrink();
 
     return Positioned(
+      key: const ValueKey('home_channel_hud'),
       left: 48,
       bottom: 48,
       child: AnimatedOpacity(

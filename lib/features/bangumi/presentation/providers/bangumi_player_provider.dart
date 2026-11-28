@@ -2,22 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/player/global_player_manager.dart';
+import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/storage/storage_service.dart';
-import '../../../../core/utils/tv_player_engine_helper.dart';
 import '../../../player/data/repositories/player_repository.dart';
 import '../../data/models/bangumi_episode_model.dart';
 import '../../data/repositories/bangumi_repository.dart';
 import 'bangumi_player_state.dart';
 
-/// TV 番剧播放器状态机
+/// TV 番剧播放器状态机 (绑定全局唯一播放器内核，自身记录番剧与选集状态)
 class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
   final int seasonId;
-  Player? _player;
-  VideoController? _videoController;
 
   Timer? _hideControlsTimer;
   Timer? _heartbeatTimer;
@@ -36,8 +33,16 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
 
   BangumiPlayerNotifier(this.seasonId);
 
-  Player? get player => _player;
-  VideoController? get videoController => _videoController;
+  String get _ownerId => 'bangumi:$seasonId';
+  GlobalPlayerManager get _kernel =>
+      ref.read(globalPlayerManagerProvider.notifier);
+
+  Duration get currentPosition {
+    final pos = _kernel.currentPositionFor(_ownerId);
+    return pos > Duration.zero ? pos : state.position;
+  }
+
+  void pause() => _kernel.pauseFor(_ownerId);
 
   @override
   BangumiPlayerState build() {
@@ -72,13 +77,7 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
   /// 瞬间静音并暂停，专用于退出路由触发的第 0 毫秒切断音频
   void pauseAndStopAudio() {
     if (_isDisposed) return;
-    try {
-      final p = _player;
-      if (p != null) {
-        p.setVolume(0).catchError((_) {});
-        p.pause().catchError((_) {});
-      }
-    } catch (_) {}
+    _kernel.stopAudioFor(_ownerId);
   }
 
   void _stopAndDispose() {
@@ -90,11 +89,13 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
     _heartbeatTimer?.cancel();
     _cancelSubscriptions();
 
-    final p = _player;
-    _player = null;
-    _videoController = null;
-
-    TvPlayerEngineHelper.safeDisposePlayer(p);
+    Future.microtask(() {
+      try {
+        if (ref.mounted) {
+          _kernel.unbindOwner(_ownerId);
+        }
+      } catch (_) {}
+    });
   }
 
   /// 向 B 站官方上报播放心跳进度，确保番剧观看记录真实同步至云端历史
@@ -105,8 +106,7 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
           state.currentEpIndex < state.episodes.length) {
         final curEp = state.episodes[state.currentEpIndex];
         if (curEp.bvid.isNotEmpty && curEp.cid > 0) {
-          final playedSec =
-              _player?.state.position.inSeconds ?? state.position.inSeconds;
+          final playedSec = currentPosition.inSeconds;
           _playerRepository.reportHeartbeat(
             bvid: curEp.bvid,
             cid: curEp.cid,
@@ -179,6 +179,8 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         audioUrl: playInfo.audioUrl,
         targetQn: playInfo.currentQn,
         startPosition: startPosition,
+        videoWidth: playInfo.width,
+        videoHeight: playInfo.height,
       );
     } catch (e) {
       if (_isDisposed) return;
@@ -190,72 +192,31 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
     }
   }
 
-  /// 配置 MediaKit 引擎并挂载
+  /// 绑定全局唯一播放器内核并原子挂入番剧音视频双轨
   Future<void> _setupController(
     String videoUrl, {
     String audioUrl = '',
     int targetQn = 80,
     Duration startPosition = Duration.zero,
+    int videoWidth = 0,
+    int videoHeight = 0,
   }) async {
     if (_isDisposed) return;
 
-    final oldPlayer = _player;
-    _player = null;
-    _videoController = null;
     _cancelSubscriptions();
     _heartbeatTimer?.cancel();
 
-    if (oldPlayer != null) {
-      TvPlayerEngineHelper.safeDisposePlayer(oldPlayer);
-    }
-
-    if (_isDisposed) return;
-
     try {
-      // 1. 创建优化网络缓存的底层 Player 实例
-      final player = TvPlayerEngineHelper.createPlayer(
-        bufferSize: 128 * 1024 * 1024,
-      );
-      _player = player;
+      final epoch = await _kernel.bindOwner(_ownerId);
+      if (_isDisposed) return;
 
-      if (_isDisposed) {
-        TvPlayerEngineHelper.safeDisposePlayer(player);
-        _player = null;
-        return;
-      }
-
-      final dynamic platform = player.platform;
-
-      // 2. 针对 Android TV 大屏 MediaCodec 硬解直通与极速渲染着色器配置
-      await TvPlayerEngineHelper.configurePlatformProperties(
-        platform,
-        audioUrl: audioUrl,
-        isLive: false,
-      );
-
-      if (_isDisposed) {
-        TvPlayerEngineHelper.safeDisposePlayer(player);
-        _player = null;
-        return;
-      }
-
-      // 3. 创建配置了 mediacodec + mediacodec_embed 原生 Surface 的控制器
-      final controller = TvPlayerEngineHelper.createVideoController(player);
-      _videoController = controller;
-
-      // 4. 等待 Android Native Surface 完全绑定，杜绝在 Surface 缺失下提早解码导致降级为软解 Buffer 拷贝模式
-      await TvPlayerEngineHelper.waitForSurfaceReady(controller);
-
-      if (_isDisposed) {
-        TvPlayerEngineHelper.safeDisposePlayer(player);
-        _player = null;
-        _videoController = null;
-        return;
-      }
+      final bool isHdrQn = targetQn == 125 || targetQn == 126;
+      final bool shouldUseHdr =
+          isHdrQn && ref.read(displayCapabilityProvider).isHdrSupported;
 
       bool isWaitingInitialSeek = startPosition > Duration.zero;
 
-      _posSub = player.stream.position.listen((pos) {
+      _posSub = _kernel.positionStreamFor(_ownerId).listen((pos) {
         if (!_isDisposed && ref.mounted) {
           if (isWaitingInitialSeek) {
             if (pos == Duration.zero) return;
@@ -265,56 +226,53 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         }
       });
 
-      _durSub = player.stream.duration.listen((dur) {
+      _durSub = _kernel.durationStreamFor(_ownerId).listen((dur) {
         if (!_isDisposed && ref.mounted && dur > Duration.zero) {
           state = state.copyWith(duration: dur);
         }
       });
 
-      _playingSub = player.stream.playing.listen((isPlaying) {
+      _playingSub = _kernel.playingStreamFor(_ownerId).listen((isPlaying) {
         if (!_isDisposed && ref.mounted) {
           state = state.copyWith(isPlaying: isPlaying);
         }
       });
 
-      _bufferingSub = player.stream.buffering.listen((isBuffering) {
+      _bufferingSub = _kernel.bufferingStreamFor(_ownerId).listen((isBuffering) {
         if (!_isDisposed && ref.mounted) {
           state = state.copyWith(isBuffering: isBuffering);
         }
       });
 
-      _completedSub = player.stream.completed.listen((completed) {
+      _completedSub = _kernel.completedStreamFor(_ownerId).listen((completed) {
         if (!_isDisposed && ref.mounted && completed) {
           _onPlaybackCompleted();
         }
       });
 
-      _errorSub = player.stream.error.listen((err) {
+      _errorSub = _kernel.errorStreamFor(_ownerId).listen((err) {
         debugPrint('[BangumiPlayer] MediaKit 错误: $err');
       });
 
-      // 5. 打开主视频流并指定起始续播位置
-      final media = Media(
-        videoUrl,
-        httpHeaders: const {
+      await _kernel.setVolumeFor(_ownerId, 100.0);
+      final mounted = await _kernel.mountMedia(
+        ownerId: _ownerId,
+        epoch: epoch,
+        videoUrl: videoUrl,
+        audioUrl: audioUrl.isNotEmpty ? audioUrl : null,
+        startPosition: startPosition,
+        autoPlay: true,
+        isLive: false,
+        useHdr: shouldUseHdr,
+        hdrLabel: targetQn == 126 ? '杜比视界 切换中' : 'HDR 切换中',
+        videoWidth: videoWidth,
+        videoHeight: videoHeight,
+        headers: const {
           'Referer': ApiConstants.defaultReferer,
           'User-Agent': ApiConstants.defaultUserAgent,
         },
-        start: startPosition > Duration.zero ? startPosition : null,
       );
-
-      await player.open(media, play: false);
-
-      if (_isDisposed) {
-        TvPlayerEngineHelper.safeDisposePlayer(player);
-        _player = null;
-        _videoController = null;
-        return;
-      }
-
-      // 6. 音视频准备就绪后，恢复音量并正式开播
-      await player.setVolume(100.0);
-      await player.play();
+      if (!mounted || _isDisposed) return;
 
       if (!_isDisposed && ref.mounted) {
         state = state.copyWith(
@@ -325,7 +283,6 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         );
         _resetHideControlsTimer();
 
-        // 启动每 15 秒定期向云端上报观看历史心跳
         _heartbeatTimer = Timer.periodic(const Duration(seconds: 15), (_) {
           reportHistoryHeartbeat();
         });
@@ -372,7 +329,7 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         : null;
     if (curEp == null) return;
 
-    final currentPos = _player?.state.position ?? state.position;
+    final currentPos = currentPosition;
     state = state.copyWith(isLoading: true, showQualityPanel: false);
 
     try {
@@ -397,6 +354,8 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         audioUrl: playInfo.audioUrl,
         targetQn: playInfo.currentQn,
         startPosition: currentPos,
+        videoWidth: playInfo.width,
+        videoHeight: playInfo.height,
       );
     } catch (e) {
       if (_isDisposed) return;
@@ -409,23 +368,21 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
   }
 
   void togglePlay() {
-    _player?.playOrPause();
+    _kernel.togglePlayFor(_ownerId);
     _resetHideControlsTimer();
   }
 
   void seekTo(Duration target) {
-    _player?.seek(target);
+    _kernel.seekToFor(_ownerId, target);
     _resetHideControlsTimer();
   }
 
   void seekForward({int seconds = 10}) {
-    final cur = _player?.state.position ?? state.position;
-    seekTo(cur + Duration(seconds: seconds));
+    seekTo(currentPosition + Duration(seconds: seconds));
   }
 
   void seekBackward({int seconds = 10}) {
-    final cur = _player?.state.position ?? state.position;
-    final target = cur - Duration(seconds: seconds);
+    final target = currentPosition - Duration(seconds: seconds);
     seekTo(target < Duration.zero ? Duration.zero : target);
   }
 

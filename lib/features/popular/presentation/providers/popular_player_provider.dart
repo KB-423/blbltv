@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit/media_kit.dart' hide PlayerState;
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/player/playback_session.dart';
+import '../../../../core/player/rail_video_binding.dart';
 import '../../../../core/storage/storage_service.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../home/presentation/providers/recommend_player_state.dart';
@@ -15,14 +14,14 @@ import 'popular_provider.dart';
 
 /// 热门流全屏背景播放器状态机 (与推荐流统一使用全局单例内核)
 class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
-  Player? _player;
-  VideoController? _videoController;
+  static const String _ownerId = 'popular';
 
   Timer? _idleTimer;
   Timer? _hoverPlayTimer;
   Timer? _heartbeatTimer;
   bool _isDisposed = false;
   bool _hasStartedInitialVideo = false;
+  int _currentPlayToken = 0;
 
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<Duration>? _durSub;
@@ -34,16 +33,18 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
   late final PlayerRepository _playerRepository;
   late final StorageService _storageService;
 
-  Player? get player =>
-      _player ??
-      (ref.mounted
-          ? ref.read(globalPlayerManagerProvider.notifier).player
-          : null);
-  VideoController? get videoController =>
-      _videoController ??
-      (ref.mounted
-          ? ref.read(globalPlayerManagerProvider.notifier).videoController
-          : null);
+  GlobalPlayerManager get _kernel =>
+      ref.read(globalPlayerManagerProvider.notifier);
+
+  int get _currentIndex => RailVideoBinding.resolveIndex(
+        ref.read(popularFeedProvider).videos,
+        state.currentVideo,
+      );
+
+  Duration get currentPosition {
+    final pos = _kernel.currentPositionFor(_ownerId);
+    return pos > Duration.zero ? pos : state.position;
+  }
 
   @override
   RecommendPlayerState build() {
@@ -56,7 +57,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
       _stopAndDispose();
     });
 
-    // 监听热门视频流数据：数据就绪后默认起播第 1 个视频
+    // 监听热门视频流数据：数据就绪后默认起播第 1 个视频（索引由 popularCurrentIndexProvider 被动派生）
     ref.listen(popularFeedProvider, (prev, next) {
       if (!_hasStartedInitialVideo && next.videos.isNotEmpty) {
         _hasStartedInitialVideo = true;
@@ -65,7 +66,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
     });
 
     final initialVideos = ref.read(popularFeedProvider).videos;
-    if (initialVideos.isNotEmpty) {
+    if (!_hasStartedInitialVideo && initialVideos.isNotEmpty) {
       _hasStartedInitialVideo = true;
       Future.microtask(() => playAt(0));
     }
@@ -93,6 +94,64 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
     } catch (_) {}
   }
 
+  /// [SPEC-003] 从其他 Tab 切回热门页时恢复播放（原点断点自愈续播）
+  /// [SPEC-003 & SPEC-008] 从其他 Tab 切回热门页时恢复播放（原点断点自愈续播）
+  Future<void> resumePlayback() async {
+    if (_isDisposed) return;
+    if (state.isPlaying || state.isLoading) {
+      return;
+    }
+    final globalManager = ref.read(globalPlayerManagerProvider.notifier);
+
+    // 1. 若全局播放器中当前活跃会话正是热门页且流地址一致，直接原点继续播放，绝不重新拉流或重置流
+    if (globalManager.state.activeOwnerId == 'popular' &&
+        globalManager.state.activeSession?.videoUrl == state.currentPlayUrl &&
+        state.currentPlayUrl.isNotEmpty) {
+      await globalManager.play();
+      return;
+    }
+
+    // 2. 优先从全局缓存的历史会话恢复 (含上次断点进度与流地址)
+    final cached = globalManager.getCachedSession('popular');
+    if (cached != null) {
+      if (cached.currentVideo != null) {
+        state = state.copyWith(
+          currentVideo: cached.currentVideo,
+          currentPlayUrl: cached.videoUrl ?? '',
+          currentAudioUrl: cached.audioUrl ?? '',
+          currentQn: cached.quality,
+        );
+      }
+      await _setupController(
+        cached.videoUrl ?? '',
+        audioUrl: cached.audioUrl ?? '',
+        targetQn: cached.quality,
+        startPosition: cached.lastPosition,
+      );
+      return;
+    }
+
+    // 3. 其次若当前已有视频与拉流地址，重新挂载起播
+    if (state.currentVideo != null && state.currentPlayUrl.isNotEmpty) {
+      await _setupController(
+        state.currentPlayUrl,
+        audioUrl: state.currentAudioUrl,
+        targetQn: state.currentQn,
+        startPosition: state.position,
+      );
+      return;
+    }
+
+    // 4. 兜底：若有视频列表但未起播，且未启动初始视频，播放当前派生索引项
+    final videos = ref.read(popularFeedProvider).videos;
+    if (videos.isNotEmpty && !_hasStartedInitialVideo) {
+      _hasStartedInitialVideo = true;
+      final derived = _currentIndex;
+      final targetIdx = (derived >= 0 && derived < videos.length) ? derived : 0;
+      await playAt(targetIdx);
+    }
+  }
+
   void _stopAndDispose() {
     if (_isDisposed) return;
     _isDisposed = true;
@@ -109,9 +168,18 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
             .pauseAndCaptureCurrentSession();
       }
     } catch (_) {}
+  }
 
-    _player = null;
-    _videoController = null;
+  /// 取消 5 秒无操作纯享倒计时（当焦点离开视频流导轨进入顶栏时调用，SPEC-001）
+  void cancelIdleTimer() {
+    _idleTimer?.cancel();
+    _idleTimer = null;
+  }
+
+  /// 彻底灭活所有自动化倒计时（当焦点移出视频流导轨时第 0 毫秒调用，SPEC-001）
+  void cancelAllTimers() {
+    cancelIdleTimer();
+    cancelHoverPlay();
   }
 
   void resetIdleTimer() {
@@ -127,7 +195,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
 
   void scheduleHoverPlay(int index) {
     _hoverPlayTimer?.cancel();
-    if (index < 0 || index == state.currentIndex) return;
+    if (index < 0 || index == _currentIndex) return;
 
     _hoverPlayTimer = Timer(const Duration(seconds: 3), () {
       if (!_isDisposed && ref.mounted) {
@@ -159,7 +227,11 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
       isPurePlayback: false,
       showControls: false,
     );
-    ref.read(topBarDisplayModeProvider.notifier).showFull();
+    if (_currentIndex > 0) {
+      ref.read(topBarDisplayModeProvider.notifier).showCompact();
+    } else {
+      ref.read(topBarDisplayModeProvider.notifier).showFull();
+    }
     resetIdleTimer();
   }
 
@@ -172,8 +244,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
   }
 
   void openControls() {
-    _idleTimer?.cancel();
-    state = state.copyWith(showControls: true);
+    exitPurePlayback();
   }
 
   void closeControls() {
@@ -188,12 +259,22 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
     Duration startPosition = Duration.zero,
     bool resetIdle = true,
   }) async {
-    final videos = ref.read(popularFeedProvider).videos;
-    final existingIdx = videos.indexWhere((v) => v.bvid == targetVideo.bvid);
-    final idx = existingIdx >= 0 ? existingIdx : state.currentIndex;
+    final token = ++_currentPlayToken;
+
+    // [SPEC-002 & SPEC-007 幂等保护] 如果该视频已经正在播放或加载中，直接保持返回
+    if (state.currentVideo?.bvid == targetVideo.bvid &&
+        (state.isPlaying || state.isLoading)) {
+      if (resetIdle) resetIdleTimer();
+      return;
+    }
+
+    // [SPEC-006] 换台第 0 毫秒即时展示目标视频封面并挂起当前播放流，彻底消除换台黑屏与旧帧残影
+    ref.read(globalPlayerManagerProvider.notifier).prepareForSwitch(
+      ownerId: 'popular',
+      coverUrl: targetVideo.pic,
+    );
 
     state = state.copyWith(
-      currentIndex: idx,
       currentVideo: targetVideo,
       isLoading: true,
       error: null,
@@ -210,6 +291,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
       if (cid <= 0 && targetVideo.bvid.isNotEmpty) {
         final detail =
             await _playerRepository.fetchFullVideoDetail(targetVideo.bvid);
+        if (_isDisposed || token != _currentPlayToken) return;
         cid = detail.cid;
         actualVideo = targetVideo.copyWith(
           cid: cid,
@@ -222,7 +304,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
         );
       }
 
-      if (_isDisposed) return;
+      if (_isDisposed || token != _currentPlayToken) return;
 
       final preferredQn = _storageService.preferredQuality;
       final playInfo = await _playerRepository.fetchPlayUrl(
@@ -230,7 +312,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
         cid: cid,
         qn: preferredQn,
       );
-      if (_isDisposed) return;
+      if (_isDisposed || token != _currentPlayToken) return;
 
       state = state.copyWith(
         currentVideo: actualVideo,
@@ -245,9 +327,11 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
         audioUrl: playInfo.audioUrl,
         targetQn: playInfo.currentQn,
         startPosition: startPosition,
+        videoWidth: playInfo.width,
+        videoHeight: playInfo.height,
       );
     } catch (e) {
-      if (_isDisposed) return;
+      if (_isDisposed || token != _currentPlayToken) return;
       debugPrint('[PopularPlayer] 播放热门视频失败: $e');
       state = state.copyWith(
         isLoading: false,
@@ -264,6 +348,13 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
     final videos = ref.read(popularFeedProvider).videos;
     if (index < 0 || index >= videos.length) return;
 
+    // [SPEC-002 & SPEC-007 幂等保护] 如果请求播放的正是当前播放中或加载中的项，直接保持，绝不重新拉流
+    if (state.currentVideo?.bvid == videos[index].bvid &&
+        (state.isPlaying || state.isLoading)) {
+      if (resetIdle) resetIdleTimer();
+      return;
+    }
+
     if (index >= videos.length - 4) {
       ref.read(popularFeedProvider.notifier).loadMore();
     }
@@ -276,15 +367,26 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
   }
 
   Future<void> playPrevious() async {
-    if (state.currentIndex > 0) {
-      await playAt(state.currentIndex - 1);
+    final videos = ref.read(popularFeedProvider).videos;
+    final prevIdx = RailVideoBinding.previousIndex(
+      videos,
+      activeVideo: state.currentVideo,
+      currentIndex: _currentIndex,
+    );
+    if (prevIdx != null) {
+      await playAt(prevIdx);
     }
   }
 
   Future<void> playNext() async {
     final videos = ref.read(popularFeedProvider).videos;
-    if (state.currentIndex < videos.length - 1) {
-      await playAt(state.currentIndex + 1);
+    final nextIdx = RailVideoBinding.nextIndex(
+      videos,
+      activeVideo: state.currentVideo,
+      currentIndex: _currentIndex,
+    );
+    if (nextIdx != null) {
+      await playAt(nextIdx);
     }
   }
 
@@ -293,81 +395,89 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
     String audioUrl = '',
     int targetQn = 80,
     Duration startPosition = Duration.zero,
+    int videoWidth = 0,
+    int videoHeight = 0,
   }) async {
     if (_isDisposed) return;
 
     _cancelSubscriptions();
     _heartbeatTimer?.cancel();
 
-    final globalManager = ref.read(globalPlayerManagerProvider.notifier);
-    final player = globalManager.player;
-    final controller = globalManager.videoController;
-    _player = player;
-    _videoController = controller;
+    final globalManager = _kernel;
 
-    if (player == null) return;
-
+    final derivedIdx = _currentIndex;
     final session = PlaybackSession(
       sessionId: 'popular_${state.currentVideo?.bvid ?? ""}',
-      ownerId: 'popular',
+      ownerId: _ownerId,
       playlist: ref.read(popularFeedProvider).videos,
-      currentIndex: state.currentIndex,
+      currentIndex: derivedIdx >= 0 ? derivedIdx : 0,
       currentVideo: state.currentVideo,
       videoUrl: videoUrl,
       audioUrl: audioUrl,
       coverUrl: state.currentVideo?.pic,
       lastPosition: startPosition,
       quality: targetQn,
+      videoWidth: videoWidth,
+      videoHeight: videoHeight,
     );
 
     await globalManager.claimPlayer(
-      ownerId: 'popular',
+      ownerId: _ownerId,
       session: session,
       autoPlay: true,
     );
 
     bool isWaitingInitialSeek = startPosition > Duration.zero;
 
-    _posSub = player.stream.position.listen((pos) {
+    _posSub = globalManager.positionStreamFor(_ownerId).listen((pos) {
       if (!_isDisposed && ref.mounted) {
         if (isWaitingInitialSeek) {
           if (pos == Duration.zero) return;
           isWaitingInitialSeek = false;
         }
-        state = state.copyWith(position: pos);
+        // 当控制栏未展开时按 1Hz 节流更新，彻底终结每秒 60 次全屏 Widget 树重绘风暴
+        if (!state.showControls) {
+          if (pos.inSeconds != state.position.inSeconds) {
+            state = state.copyWith(position: pos);
+          }
+        } else {
+          state = state.copyWith(position: pos);
+        }
       }
     });
 
-    _durSub = player.stream.duration.listen((dur) {
+    _durSub = globalManager.durationStreamFor(_ownerId).listen((dur) {
       if (!_isDisposed && ref.mounted && dur > Duration.zero) {
         state = state.copyWith(duration: dur);
       }
     });
 
-    _playingSub = player.stream.playing.listen((isPlaying) {
+    _playingSub = globalManager.playingStreamFor(_ownerId).listen((isPlaying) {
       if (!_isDisposed && ref.mounted) {
         state = state.copyWith(isPlaying: isPlaying);
       }
     });
 
-    _bufferingSub = player.stream.buffering.listen((isBuffering) {
+    _bufferingSub =
+        globalManager.bufferingStreamFor(_ownerId).listen((isBuffering) {
       if (!_isDisposed && ref.mounted) {
         state = state.copyWith(isBuffering: isBuffering);
       }
     });
 
-    _completedSub = player.stream.completed.listen((completed) {
+    _completedSub =
+        globalManager.completedStreamFor(_ownerId).listen((completed) {
       if (!_isDisposed && ref.mounted && completed) {
         playNext();
       }
     });
 
-    _errorSub = player.stream.error.listen((err) {
+    _errorSub = globalManager.errorStreamFor(_ownerId).listen((err) {
       debugPrint('[PopularPlayer] MediaKit 错误: $err');
     });
 
     if (state.speed != 1.0) {
-      await player.setRate(state.speed);
+      await globalManager.setRateFor(_ownerId, state.speed);
     }
 
     if (!_isDisposed && ref.mounted) {
@@ -381,11 +491,11 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
   }
 
   void togglePlay() {
-    ref.read(globalPlayerManagerProvider.notifier).togglePlay();
+    _kernel.togglePlayFor(_ownerId);
   }
 
   void seekTo(Duration target) {
-    ref.read(globalPlayerManagerProvider.notifier).seekTo(target);
+    _kernel.seekToFor(_ownerId, target);
   }
 }
 
@@ -393,3 +503,11 @@ final popularPlayerProvider =
     NotifierProvider<PopularPlayerNotifier, RecommendPlayerState>(
   PopularPlayerNotifier.new,
 );
+
+/// 热门流当前播放项的只读派生索引（唯一真相：popularFeedProvider.videos + popularPlayerProvider.currentVideo）
+final popularCurrentIndexProvider = Provider<int>((ref) {
+  final videos = ref.watch(popularFeedProvider).videos;
+  final currentVideo =
+      ref.watch(popularPlayerProvider.select((s) => s.currentVideo));
+  return RailVideoBinding.resolveIndex(videos, currentVideo);
+});

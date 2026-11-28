@@ -487,6 +487,10 @@ class PlayerRepository {
           final int actualQn = (selectedVideo != null && selectedVideo['id'] is int)
               ? (selectedVideo['id'] as int)
               : currentQn;
+          final int streamWidth =
+              (selectedVideo?['width'] as num?)?.toInt() ?? 0;
+          final int streamHeight =
+              (selectedVideo?['height'] as num?)?.toInt() ?? 0;
 
           return VideoPlayInfo(
             bvid: bvid,
@@ -495,6 +499,8 @@ class PlayerRepository {
             audioUrl: audioUrl,
             currentQn: actualQn,
             qualities: qualities,
+            width: streamWidth,
+            height: streamHeight,
           );
         }
 

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:dpad/dpad.dart';
+import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 
 import 'package:bili_tv/core/services/display_capability_service.dart';
 import 'package:bili_tv/core/storage/storage_service.dart';
@@ -33,7 +33,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          builder: Dpad.wrap(),
+          builder: TvFocusRoot.wrap(),
           home: const TvSettingsScreen(),
         ),
       ),
@@ -94,7 +94,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          builder: Dpad.wrap(),
+          builder: TvFocusRoot.wrap(),
           home: const TvSettingsScreen(),
         ),
       ),

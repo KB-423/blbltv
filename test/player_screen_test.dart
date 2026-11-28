@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
+import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/core/storage/storage_service.dart';
 import 'package:bili_tv/models/video/play_url_model.dart';
 import 'package:bili_tv/features/player/presentation/providers/player_provider.dart';
 import 'package:bili_tv/features/player/presentation/providers/player_state.dart';
 import 'package:bili_tv/features/player/presentation/screens/tv_player_screen.dart';
-import 'package:media_kit/media_kit.dart' hide PlayerState;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakePlayerNotifier extends PlayerNotifier {
@@ -50,7 +49,6 @@ class _FakePlayerNotifier extends PlayerNotifier {
 }
 
 void main() {
-  MediaKit.ensureInitialized();
   testWidgets('TvPlayerScreen controls and quality selection test',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
@@ -70,7 +68,7 @@ void main() {
           playerProvider('BVtest123').overrideWith(() => fakeNotifier),
         ],
         child: MaterialApp(
-          builder: Dpad.wrap(),
+          builder: TvFocusRoot.wrap(),
           home: const TvPlayerScreen(bvid: 'BVtest123'),
         ),
       ),

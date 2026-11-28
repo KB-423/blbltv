@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:dpad/dpad.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 
 /// TV 播放器快进/快退按钮 (-10s 或 +10s)
 class TvQuickSeekButton extends StatelessWidget {
@@ -30,12 +31,12 @@ class TvQuickSeekButton extends StatelessWidget {
             ? Icons.replay_10_rounded
             : Icons.fast_rewind_rounded);
 
-    return DpadFocusable(
+    return TvFocusable(
       focusNode: focusNode,
+      enableEffects: false,
       onSelect: onSeek,
       onLongSelect: onLongSeek,
-      builder: (context, state, child) {
-        final isFocused = state.focused;
+      builder: (context, isFocused, child) {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,

@@ -63,8 +63,8 @@ void main() {
   group('RecommendPlayerState Tests', () {
     test('default state values and copyWith behaviors', () {
       const state = RecommendPlayerState();
-      expect(state.currentIndex, 0);
-      expect(state.isLoading, true);
+      expect(state.currentVideo, isNull);
+      expect(state.isLoading, false);
       expect(state.isPlaying, false);
       expect(state.isPurePlayback, false);
       expect(state.showControls, false);
@@ -73,11 +73,12 @@ void main() {
       expect(state.speed, 1.0);
       expect(state.playMode, TvPlayMode.sequence);
 
+      const video = VideoItemModel(bvid: 'BV_test', title: '测试');
       final pureState = state.copyWith(
         isLoading: false,
         isPurePlayback: true,
         showControls: false,
-        currentIndex: 2,
+        currentVideo: video,
         hasLike: true,
         speed: 1.5,
         playMode: TvPlayMode.loopSingle,
@@ -86,7 +87,7 @@ void main() {
       expect(pureState.isLoading, false);
       expect(pureState.isPurePlayback, true);
       expect(pureState.showControls, false);
-      expect(pureState.currentIndex, 2);
+      expect(pureState.currentVideo?.bvid, 'BV_test');
       expect(pureState.hasLike, true);
       expect(pureState.speed, 1.5);
       expect(pureState.playMode, TvPlayMode.loopSingle);
@@ -140,7 +141,7 @@ void main() {
 
   group('Single Persistent Player & CurrentVideo State Tests', () {
     test('currentVideo holds active video metadata independently of feed index', () {
-      const original = RecommendPlayerState(currentIndex: 0);
+      const original = RecommendPlayerState();
       expect(original.currentVideo, isNull);
 
       const target = VideoItemModel(
@@ -410,9 +411,8 @@ void main() {
       // 初始播放视频 2 (index: 2)
       playerNotifier.setCurrentVideoForTest(
         const VideoItemModel(bvid: 'BV_2', title: '视频 2'),
-        2,
       );
-      expect(container.read(recommendPlayerProvider).currentIndex, 2);
+      expect(container.read(recommendCurrentIndexProvider), 2);
 
       // 模拟从头部截断两项 (BV_0, BV_1 被移除)
       feedNotifier.setVideos([
@@ -421,8 +421,8 @@ void main() {
         const VideoItemModel(bvid: 'BV_4', title: '视频 4'),
       ]);
 
-      // 此时 BV_2 在新列表中的下标应变为 0
-      expect(container.read(recommendPlayerProvider).currentIndex, 0);
+      // 此时 BV_2 在新列表中的派生下标应自动被动更新为 0
+      expect(container.read(recommendCurrentIndexProvider), 0);
     });
   });
 }
@@ -476,35 +476,24 @@ class _InteractiveRecommendPlayerNotifier extends RecommendPlayerNotifier {
 
   @override
   RecommendPlayerState build() {
-    // 监听首页推荐数据流：当推荐队列从头部截断时同步修正 currentIndex
-    ref.listen(homeFeedProvider, (prev, next) {
-      if (state.currentVideo != null && next.videos.isNotEmpty) {
-        final curBvid = state.currentVideo!.bvid;
-        final newIndex = next.videos.indexWhere((v) => v.bvid == curBvid);
-        if (newIndex >= 0 && newIndex != state.currentIndex) {
-          state = state.copyWith(currentIndex: newIndex);
-        } else if (newIndex < 0 && state.currentIndex >= next.videos.length) {
-          state = state.copyWith(currentIndex: next.videos.length - 1);
-        }
-      }
-    });
-
     return const RecommendPlayerState(
-      currentIndex: 0,
       isLoading: false,
       isPurePlayback: false,
       showControls: false,
     );
   }
 
-  void setCurrentVideoForTest(VideoItemModel video, int index) {
-    state = state.copyWith(currentVideo: video, currentIndex: index);
+  void setCurrentVideoForTest(VideoItemModel video) {
+    state = state.copyWith(currentVideo: video);
   }
 
   @override
   Future<void> playAt(int index,
       {Duration startPosition = Duration.zero, bool resetIdle = true}) async {
-    state = state.copyWith(currentIndex: index);
+    final videos = ref.read(homeFeedProvider).videos;
+    if (index >= 0 && index < videos.length) {
+      state = state.copyWith(currentVideo: videos[index]);
+    }
     onPlayAt?.call(index);
     if (resetIdle) {
       resetIdleTimer();

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:dpad/dpad.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 
 /// TV 播放器专用的播放/暂停控制按钮
 /// - 支持 D-Pad 遥控器落焦与白光拟态
@@ -22,12 +23,12 @@ class TvPlayPauseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DpadFocusable(
+    return TvFocusable(
       focusNode: focusNode,
       autofocus: autofocus,
+      enableEffects: false,
       onSelect: onTogglePlay,
-      builder: (context, state, child) {
-        final isFocused = state.focused;
+      builder: (context, isFocused, child) {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,

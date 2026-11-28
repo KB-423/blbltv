@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/glass_container.dart';
@@ -121,11 +122,11 @@ class TvNavRail extends ConsumerWidget {
             ),
           ),
 
-          // 导航选项列表 (采用 DpadRegion 进行大屏区域管理与焦点记忆)
+          // 导航选项列表 (采用 TvFocusGroup 进行大屏区域管理与焦点记忆)
           Expanded(
-            child: DpadRegion(
-              enter: DpadEnterBehavior.restore,
-              horizontalEdge: DpadEdgeBehavior.leave,
+            child: TvFocusGroup(
+              enter: TvEnterBehavior.restore,
+              horizontalEdge: TvEdgeBehavior.leave,
               child: ListView.separated(
                 itemCount: items.length,
                 separatorBuilder: (context, index) => const SizedBox(height: 6),
@@ -212,9 +213,10 @@ class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
     final size = MediaQuery.of(context).size;
     final bool isCompact = size.width <= 1000 || size.height <= 650;
 
-    return DpadFocusable(
+    return TvFocusable(
       focusNode: _focusNode,
-      entry: widget.isSelected,
+      isEntry: widget.isSelected,
+      enableEffects: false,
       onFocusChange: (focused) {
         ref.read(navRailFocusServiceProvider).notifyFocusChange(focused);
       },
@@ -223,8 +225,7 @@ class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
           context.go(widget.item.path);
         }
       },
-      builder: (context, state, child) {
-        final bool isFocused = state.focused;
+      builder: (context, isFocused, child) {
         final bool isSelected = widget.isSelected;
 
         Color bgColor = Colors.transparent;

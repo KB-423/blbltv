@@ -269,5 +269,27 @@ void main() {
       node1.dispose();
       node2.dispose();
     });
+
+    test('suppressNativeAudioTrackLogs runs safely without unhandled exception', () {
+      expect(() => TvLogService.suppressNativeAudioTrackLogs(), returnsNormally);
+    });
+
+    testWidgets('triggers lostFocusRecoverCallback on KeyDownEvent when primaryFocus is null', (tester) async {
+      TvFocusTracker.init();
+      bool callbackTriggered = false;
+      TvFocusTracker.lostFocusRecoverCallback = () {
+        callbackTriggered = true;
+      };
+
+      // 确保当前无活动焦点
+      FocusManager.instance.primaryFocus?.unfocus();
+      expect(FocusManager.instance.primaryFocus, isNull);
+
+      // 模拟遥控器任意按键按下
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(callbackTriggered, isTrue);
+
+      TvFocusTracker.lostFocusRecoverCallback = null;
+    });
   });
 }

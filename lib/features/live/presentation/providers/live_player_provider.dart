@@ -2,20 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../core/constants/api_constants.dart';
-import '../../../../core/utils/tv_player_engine_helper.dart';
+import '../../../../core/player/global_player_manager.dart';
 import '../../data/models/live_room_item_model.dart';
 import '../../data/repositories/live_repository.dart';
 import 'live_player_state.dart';
 
-/// TV 直播播放器状态机
+/// TV 直播播放器状态机 (绑定全局唯一播放器内核)
 class LivePlayerNotifier extends Notifier<LivePlayerState> {
   final int roomId;
-  Player? _player;
-  VideoController? _videoController;
 
   Timer? _hideControlsTimer;
   bool _isDisposed = false;
@@ -28,8 +24,11 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
 
   LivePlayerNotifier(this.roomId);
 
-  Player? get player => _player;
-  VideoController? get videoController => _videoController;
+  String get _ownerId => 'live:$roomId';
+  GlobalPlayerManager get _kernel =>
+      ref.read(globalPlayerManagerProvider.notifier);
+
+  void pause() => _kernel.pauseFor(_ownerId);
 
   @override
   LivePlayerState build() {
@@ -59,13 +58,7 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
   /// 瞬间静音并暂停，专用于退出路由触发的第 0 毫秒切断音频
   void pauseAndStopAudio() {
     if (_isDisposed) return;
-    try {
-      final p = _player;
-      if (p != null) {
-        p.setVolume(0).catchError((_) {});
-        p.pause().catchError((_) {});
-      }
-    } catch (_) {}
+    _kernel.stopAudioFor(_ownerId);
   }
 
   void _stopAndDispose() {
@@ -75,11 +68,13 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
     _hideControlsTimer?.cancel();
     _cancelSubscriptions();
 
-    final p = _player;
-    _player = null;
-    _videoController = null;
-
-    TvPlayerEngineHelper.safeDisposePlayer(p);
+    Future.microtask(() {
+      try {
+        if (ref.mounted) {
+          _kernel.unbindOwner(_ownerId);
+        }
+      } catch (_) {}
+    });
   }
 
   /// 绑定初始传入的房间元数据
@@ -118,86 +113,44 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
   Future<void> _setupController(String playUrl) async {
     if (_isDisposed) return;
 
-    final oldPlayer = _player;
-    _player = null;
-    _videoController = null;
     _cancelSubscriptions();
 
-    if (oldPlayer != null) {
-      TvPlayerEngineHelper.safeDisposePlayer(oldPlayer);
-    }
-
-    if (_isDisposed) return;
-
     try {
-      // 1. 创建直播优化的底层 Player 实例
-      final player = TvPlayerEngineHelper.createPlayer(
-        bufferSize: 32 * 1024 * 1024,
-      );
-      _player = player;
+      final epoch = await _kernel.bindOwner(_ownerId);
+      if (_isDisposed) return;
 
-      if (_isDisposed) {
-        TvPlayerEngineHelper.safeDisposePlayer(player);
-        _player = null;
-        return;
-      }
-
-      final dynamic platform = player.platform;
-
-      // 2. 针对 Android TV 大屏 MediaCodec 硬解直通与极速渲染着色器配置 (Live 模式)
-      await TvPlayerEngineHelper.configurePlatformProperties(
-        platform,
-        isLive: true,
-      );
-
-      if (_isDisposed) {
-        TvPlayerEngineHelper.safeDisposePlayer(player);
-        _player = null;
-        return;
-      }
-
-      // 3. 创建配置了 mediacodec + mediacodec_embed 原生 Surface 的控制器
-      final controller = TvPlayerEngineHelper.createVideoController(player);
-      _videoController = controller;
-
-      // 4. 等待 Android Native Surface 完全绑定，杜绝在 Surface 缺失下提早解码
-      await TvPlayerEngineHelper.waitForSurfaceReady(controller);
-
-      if (_isDisposed) {
-        TvPlayerEngineHelper.safeDisposePlayer(player);
-        _player = null;
-        _videoController = null;
-        return;
-      }
-
-      _cancelSubscriptions();
-
-      _playingSub = player.stream.playing.listen((isPlaying) {
+      _playingSub = _kernel.playingStreamFor(_ownerId).listen((isPlaying) {
         if (!_isDisposed && ref.mounted) {
           state = state.copyWith(isPlaying: isPlaying);
         }
       });
 
-      _bufferingSub = player.stream.buffering.listen((isBuffering) {
+      _bufferingSub = _kernel.bufferingStreamFor(_ownerId).listen((isBuffering) {
         if (!_isDisposed && ref.mounted) {
           state = state.copyWith(isBuffering: isBuffering);
         }
       });
 
-      _errorSub = player.stream.error.listen((err) {
+      _errorSub = _kernel.errorStreamFor(_ownerId).listen((err) {
         debugPrint('[LivePlayer] 播放器底层错误: $err');
       });
 
-      await player.open(
-        Media(
-          playUrl,
-          httpHeaders: {
-            'Referer': 'https://live.bilibili.com',
-            'User-Agent': ApiConstants.defaultUserAgent,
-          },
-        ),
-        play: true,
+      await _kernel.setVolumeFor(_ownerId, 100.0);
+      final mounted = await _kernel.mountMedia(
+        ownerId: _ownerId,
+        epoch: epoch,
+        videoUrl: playUrl,
+        audioUrl: null,
+        embeddedAudio: true,
+        autoPlay: true,
+        isLive: true,
+        useHdr: false,
+        headers: {
+          'Referer': 'https://live.bilibili.com',
+          'User-Agent': ApiConstants.defaultUserAgent,
+        },
       );
+      if (!mounted || _isDisposed) return;
 
       if (!_isDisposed && ref.mounted) {
         state = state.copyWith(
@@ -218,7 +171,7 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
   }
 
   void togglePlay() {
-    _player?.playOrPause();
+    _kernel.togglePlayFor(_ownerId);
     _resetHideControlsTimer();
   }
 

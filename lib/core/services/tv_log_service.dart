@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:ffi';
 import 'dart:io';
+import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:path_provider/path_provider.dart';
@@ -34,6 +36,7 @@ class TvLogService {
   static final List<String> _pendingLogs = [];
   static bool _isWriting = false;
   static StreamSubscription<LogRecord>? _loggingSubscription;
+  static int Function(int prio, Pointer<Utf8> tag, Pointer<Utf8> text)? _androidLogWrite;
 
   /// 获取当前日志存储目录
   static Directory? get logDirectory => _logDirectory;
@@ -58,6 +61,9 @@ class TvLogService {
     bool? enableFileLogging,
   }) async {
     if (_isInitialized) return;
+
+    // 0. 抑制底层 Native 驱动的高频 INFO 日志 (如小米电视 AudioTrack processAudioBuffer 539 ALOGI 刷屏)
+    suppressNativeAudioTrackLogs();
 
     _enableFileLogging = enableFileLogging ?? kReleaseMode;
     _maxFileSizeBytes = maxFileSizeBytes;
@@ -159,6 +165,20 @@ class TvLogService {
     // 1. 控制台与 logcat 实时输出
     if (kDebugMode || record.level >= Level.INFO) {
       debugPrint(formatted);
+      if (_androidLogWrite != null) {
+        final tag = record.loggerName.isNotEmpty ? record.loggerName : 'bili_tv';
+        final tagPtr = tag.toNativeUtf8();
+        final textPtr = formatted.toNativeUtf8();
+        try {
+          // 6 = ANDROID_LOG_ERROR，确保应用层日志始终不受底层 setMinPriority(6) 过滤影响，稳定进入 logcat
+          _androidLogWrite!(6, tagPtr, textPtr);
+        } catch (_) {
+          // 忽略 FFI 调用异常
+        } finally {
+          malloc.free(tagPtr);
+          malloc.free(textPtr);
+        }
+      }
     }
 
     // 2. 仅在开启文件持久化时（默认 Release 模式）加入异步落盘队列
@@ -323,6 +343,34 @@ class TvLogService {
     }
   }
 
+  /// 抑制底层 Native 驱动的高频 INFO 日志与小米专有属性 SELinux 拒绝 WARN (persist.xiaomi.dynamic.log)
+  static void suppressNativeAudioTrackLogs() {
+    if (!Platform.isAndroid) return;
+    try {
+      final liblog = DynamicLibrary.open('liblog.so');
+      try {
+        final setMinPriority = liblog.lookupFunction<
+            Int32 Function(Int32 priority),
+            int Function(int priority)>('__android_log_set_minimum_priority');
+        // 6 = ANDROID_LOG_ERROR (彻底静默底层原生 INFO 刷屏及 W/libc persist.xiaomi.dynamic.log SELinux 警告)
+        setMinPriority(6);
+        debugPrint('[TvLogService] 已成功调用 __android_log_set_minimum_priority(6)，原生 INFO/WARN 日志已全量静默');
+      } catch (e) {
+        debugPrint('[TvLogService] __android_log_set_minimum_priority 不可用 (API < 30): $e');
+      }
+
+      try {
+        _androidLogWrite = liblog.lookupFunction<
+            Int32 Function(Int32 prio, Pointer<Utf8> tag, Pointer<Utf8> text),
+            int Function(int prio, Pointer<Utf8> tag, Pointer<Utf8> text)>('__android_log_write');
+      } catch (e) {
+        debugPrint('[TvLogService] __android_log_write 查找失败: $e');
+      }
+    } catch (e) {
+      debugPrint('[TvLogService] 加载 liblog.so 失败: $e');
+    }
+  }
+
   /// 关闭日志服务（应用退出或销毁测试时调用）
   static Future<void> dispose() async {
     await flush();
@@ -336,5 +384,6 @@ class TvLogService {
     _pendingLogs.clear();
     _isWriting = false;
     _isInitialized = false;
+    _androidLogWrite = null;
   }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:dpad/dpad.dart';
 import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_image.dart';
@@ -11,7 +11,7 @@ class TvVideoCard extends StatelessWidget {
   final VideoItemModel video;
   final VoidCallback? onPlay;
   final ValueChanged<bool>? onFocusChange;
-  final DpadDirectionCallback? onDirection;
+  final TvDirectionCallback? onDirection;
   final bool autofocus;
   final FocusNode? focusNode;
 
@@ -27,14 +27,13 @@ class TvVideoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DpadFocusable(
+    return TvFocusable(
       focusNode: focusNode,
       autofocus: autofocus,
       onSelect: onPlay,
       onFocusChange: onFocusChange,
       onDirection: onDirection,
-      builder: (context, state, child) {
-        final isFocused = state.focused;
+      builder: (context, isFocused, child) {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,

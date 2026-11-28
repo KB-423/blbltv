@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'core/services/codec_capability_service.dart';
@@ -10,7 +8,7 @@ import 'core/services/tv_focus_tracker.dart';
 import 'core/services/tv_log_service.dart';
 import 'core/storage/storage_service.dart';
 import 'core/theme/tv_theme.dart';
-import 'features/main/presentation/providers/nav_rail_focus_provider.dart';
+import 'core/tv_focus/tv_focus.dart';
 import 'router/app_router.dart';
 import 'widgets/tv_debug_remote_overlay.dart';
 
@@ -19,6 +17,9 @@ void main() async {
   await TvLogService.init();
   TvFocusTracker.init();
   MediaKit.ensureInitialized();
+
+  PaintingBinding.instance.imageCache.maximumSize = 120;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 80 * 1024 * 1024;
 
   final storageService = await StorageService.init();
   final displayCapability = await DisplayCapabilityService.detect();
@@ -44,61 +45,38 @@ class BiliTvApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
 
+    TvFocusTracker.lostFocusRecoverCallback = () {
+      final path = router.routerDelegate.currentConfiguration.uri.path;
+      if (!path.startsWith('/player') &&
+          !path.startsWith('/bangumi/player') &&
+          !path.startsWith('/live/player')) {
+        TvFocusCoordinator.instance.focusTo(_navIdForPath(path));
+      }
+    };
+
     return MaterialApp.router(
       title: 'Bili for TV',
       debugShowCheckedModeBanner: false,
       theme: TvTheme.darkTheme,
       routerConfig: router,
       builder: (context, child) {
-        return Dpad.wrap(
-          // 全局边缘阻挡处理：内容区向上到达边界无处可走时，自动将遥控器焦点平滑切回顶部导航栏
-          onBlockedMove: (direction) {
-            if (direction == TraversalDirection.up) {
-              final path = router.routerDelegate.currentConfiguration.uri.path;
-              // 全屏独立播放器等严禁切回顶部导轨，杜绝播放器内按上键被盗走焦点
-              if (!path.startsWith('/player') &&
-                  !path.startsWith('/bangumi/player') &&
-                  !path.startsWith('/live/player')) {
-                ref.read(navRailFocusServiceProvider).focusSelected();
-              }
-            }
-          },
-          theme: const DpadThemeData(
-            effects: [
-              DpadScaleEffect(scale: 1.04),
-              DpadBorderEffect(
-                color: Colors.white,
-                width: 2.0,
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-              ),
-              DpadGlowEffect(color: Color(0x4000AEEC), blurRadius: 20.0),
-            ],
-            scrollPadding: 54.0,
-            scrollDuration: Duration(milliseconds: 220),
-            scrollCurve: Curves.easeOutCubic,
-          ),
-          onBack: _handleBack,
-          keySet: DpadKeySet(
-            menu: [LogicalKeyboardKey.keyF, ...DpadKeySet.defaultMenu],
-            select: [...DpadKeySet.defaultSelect],
-            back: [...DpadKeySet.defaultBack],
-            up: [LogicalKeyboardKey.keyW, ...DpadKeySet.defaultUp],
-            left: [LogicalKeyboardKey.keyA, ...DpadKeySet.defaultLeft],
-            down: [LogicalKeyboardKey.keyS, ...DpadKeySet.defaultDown],
-            right: [LogicalKeyboardKey.keyD, ...DpadKeySet.defaultRight],
-          ),
+        return TvFocusRoot(
           onFocusChange: (node) {
-            if (node != null) {
-              SystemSound.play(SystemSoundType.click);
-            }
             TvFocusTracker.logFocus(node);
           },
-        )(context, TvDebugRemoteOverlay(child: child ?? const SizedBox.shrink()));
+          child: TvDebugRemoteOverlay(
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
       },
     );
   }
 }
 
-bool _handleBack() {
-  return true;
+TvFocusId _navIdForPath(String path) {
+  if (path == '/live') return TvFocusId.navLive;
+  if (path == '/popular') return TvFocusId.navPopular;
+  if (path == '/channel' || path == '/partition') return TvFocusId.navChannel;
+  if (path == '/bangumi') return TvFocusId.navBangumi;
+  return TvFocusId.navRecommend;
 }

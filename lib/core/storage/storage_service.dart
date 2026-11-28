@@ -27,16 +27,14 @@ class StorageService {
     await _prefs.setString(AppConstants.keyWbiSubKey, subKey);
   }
 
-  // 用户偏好画质 (默认 120 为 4K/自动最高，无缝记住用户选择)
+  // 用户偏好画质 (默认 120 为 4K/自动最高，允许 125 HDR / 126 杜比视界，8K 127 降级为 120)
   int get preferredQuality {
     final val = _prefs.getInt('key_preferred_qn') ?? 120;
-    // 保护：电视芯片硬解极限为 4K (qn: 120 / 125 HDR)，若曾存入 8K (127)，自动降级为 120
-    if (val > 125) return 120;
+    if (val > 126) return 120;
     return val;
   }
   Future<bool> setPreferredQuality(int qn) {
-    // 电视芯片硬解上限为 4K，防止存储 8K 画质
-    final safeQn = qn > 125 ? 120 : qn;
+    final safeQn = qn > 126 ? 120 : qn;
     return _prefs.setInt('key_preferred_qn', safeQn);
   }
 

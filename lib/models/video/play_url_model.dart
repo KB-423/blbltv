@@ -28,6 +28,8 @@ abstract class VideoPlayInfo with _$VideoPlayInfo {
     @Default(80) int currentQn,
     @Default(<VideoQualityItem>[]) List<VideoQualityItem> qualities,
     @Default(0) int durationSeconds,
+    @Default(0) int width,
+    @Default(0) int height,
   }) = _VideoPlayInfo;
 
   factory VideoPlayInfo.fromJson(Map<String, dynamic> json) =>

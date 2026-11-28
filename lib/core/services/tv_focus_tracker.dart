@@ -38,6 +38,9 @@ class TvFocusTracker {
   static FocusNode? _lastFocusedNode;
   static bool _isListening = false;
 
+  /// 全局失焦自愈回调 (当 primaryFocus == null 时按任意键触发自愈)
+  static VoidCallback? lostFocusRecoverCallback;
+
   // 保存最近 30 条操作时序快照（按键 + 焦点），用于失焦时回溯复现路径
   static const int _maxTrailSize = 30;
   static final ListQueue<TvActionSnapshot> _actionTrail =
@@ -81,14 +84,22 @@ class TvFocusTracker {
   }
 
   static bool _onKeyEvent(KeyEvent event) {
-    if (event is KeyDownEvent || event is KeyRepeatEvent) {
+    if (event is KeyDownEvent) {
       logKey(event);
+      if (FocusManager.instance.primaryFocus == null) {
+        // [失焦自愈] 页面无任何活动焦点时按任意键，立即执行自愈恢复，绝不卡死
+        if (lostFocusRecoverCallback != null) {
+          lostFocusRecoverCallback!();
+        } else {
+          FocusManager.instance.rootScope.children.firstOrNull?.requestFocus();
+        }
+      }
     }
     // 严禁吞掉按键，必须返回 false 保证系统 traversal policy 和业务组件正常消费按键
     return false;
   }
 
-  /// 记录遥控器/键盘按键事件
+  /// 记录遥控器/键盘按键事件 (避免 KeyRepeat 刷屏阻滞电视 CPU 与 ADB)
   static void logKey(KeyEvent event) {
     final keyType = event is KeyRepeatEvent ? 'KeyRepeat' : 'KeyDown';
     final keyName = _formatLogicalKey(event.logicalKey);
@@ -102,7 +113,9 @@ class TvFocusTracker {
         '[$keyName] ($keyType) | 当前获得焦点: [$currentLabel] (Widget: $currentWidget)';
 
     _recordSnapshot('KEY', details);
-    _keyLogger.info('⌨ 遥控器按键: $details');
+    if (event is! KeyRepeatEvent) {
+      _keyLogger.fine('⌨ 遥控器按键: $details');
+    }
   }
 
   /// 记录焦点变动
@@ -142,7 +155,7 @@ class TvFocusTracker {
         '🎯 焦点移入 -> [$debugLabel] (Widget: $widgetName)$parentInfo$rectInfo';
 
     _recordSnapshot('FOCUS', '[$debugLabel] (Widget: $widgetName)$parentInfo');
-    _focusLogger.info(details);
+    _focusLogger.fine(details);
   }
 
   static void _recordSnapshot(String actionType, String details) {
@@ -174,16 +187,7 @@ class TvFocusTracker {
   }
 
   static Rect? _extractRect(FocusNode node) {
-    if (node.context == null) return null;
     try {
-      final context = node.context;
-      if (context != null && context.findRenderObject() is RenderBox) {
-        final renderBox = context.findRenderObject() as RenderBox;
-        if (renderBox.hasSize && renderBox.attached) {
-          final offset = renderBox.localToGlobal(Offset.zero);
-          return offset & renderBox.size;
-        }
-      }
       return node.rect;
     } catch (_) {
       return null;

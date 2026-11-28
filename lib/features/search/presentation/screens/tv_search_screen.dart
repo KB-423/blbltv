@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
-import 'package:custom_tv_text_field/custom_tv_text_field.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/tv_theme.dart';
@@ -26,8 +27,7 @@ class TvSearchScreen extends ConsumerStatefulWidget {
 
 class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
   final TextEditingController _searchController = TextEditingController();
-  final GlobalKey<CustomTVTextFieldState> _customFieldKey =
-      GlobalKey<CustomTVTextFieldState>();
+  final FocusNode _textFieldFocusNode = FocusNode(debugLabel: 'SearchTextField');
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -44,15 +44,31 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
 
   @override
   void dispose() {
+    _closeKeyboard();
     _searchController.removeListener(_onTextChanged);
     _searchController.dispose();
+    _textFieldFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  /// 呼出系统软键盘/输入法
+  /// 呼出系统原生软键盘/输入法 (SHOW_FORCED)
   void _openKeyboard() {
-    _customFieldKey.currentState?.openKeyboard();
+    _textFieldFocusNode.requestFocus();
+    try {
+      const MethodChannel('cloud.kitasaitamablues.bili_tv/ime')
+          .invokeMethod('showIme');
+    } catch (e) {
+      debugPrint('[TvSearchScreen] invoke showIme failed: $e');
+    }
+  }
+
+  /// 隐藏软键盘
+  void _closeKeyboard() {
+    try {
+      const MethodChannel('cloud.kitasaitamablues.bili_tv/ime')
+          .invokeMethod('hideIme');
+    } catch (_) {}
   }
 
   void _submitSearch(String text) {
@@ -71,65 +87,78 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 顶部标题与搜索输入框工具栏 (独立 DpadRegion，横向停止逃逸)
-          DpadRegion(
-            horizontalEdge: DpadEdgeBehavior.stop,
-            verticalEdge: DpadEdgeBehavior.leave,
+          // 顶部标题与搜索输入框工具栏 (独立 TvFocusGroup，横向停止逃逸)
+          TvFocusGroup(
+            horizontalEdge: TvEdgeBehavior.stop,
+            verticalEdge: TvEdgeBehavior.leave,
             child: Row(
               children: [
                 Text('全站搜索',
                     style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(width: 24),
 
-              // TV 优化搜索输入框 (使用 custom_tv_text_field)
+              // TV 优化搜索输入框 (调起系统原生输入法)
               Expanded(
-                child: DpadFocusable(
+                child: TvFocusable(
                   autofocus: true,
+                  excludeChildFocus: false,
+                  enableEffects: false,
                   onSelect: _openKeyboard,
-                  builder: (context, state, child) {
-                    final isFocused = state.focused;
-                    return Container(
-                      decoration: isFocused
-                          ? BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
+                  builder: (context, isFocused, child) {
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      decoration: BoxDecoration(
+                        color: isFocused
+                            ? TvTheme.tvSurfaceElevated
+                            : TvTheme.tvSurface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isFocused ? Colors.white : Colors.white12,
+                          width: isFocused ? 1.5 : 1.0,
+                        ),
+                        boxShadow: isFocused
+                            ? [
                                 BoxShadow(
                                   color: TvTheme.biliBlue
                                       .withValues(alpha: 0.35),
                                   blurRadius: 14,
                                   spreadRadius: 1,
                                 ),
-                              ],
-                            )
-                          : null,
-                      child: CustomTVTextField(
-                        key: _customFieldKey,
+                              ]
+                            : null,
+                      ),
+                      child: TextField(
+                        focusNode: _textFieldFocusNode,
                         controller: _searchController,
-                        isFocused: isFocused,
-                        hint: '输入关键词搜索全站视频',
-                        textStyle: const TextStyle(
+                        style: const TextStyle(
                           color: TvTheme.tvTextPrimary,
                           fontSize: 15,
                         ),
-                        hintStyle: const TextStyle(
-                          color: TvTheme.tvTextDisabled,
-                          fontSize: 13.5,
+                        decoration: const InputDecoration(
+                          hintText: '输入关键词搜索全站视频',
+                          hintStyle: TextStyle(
+                            color: TvTheme.tvTextDisabled,
+                            fontSize: 13.5,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            color: TvTheme.tvTextSecondary,
+                            size: 20,
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            vertical: 13,
+                            horizontal: 14,
+                          ),
                         ),
-                        prefixIcon: const Icon(
-                          Icons.search_rounded,
-                          color: TvTheme.tvTextSecondary,
-                          size: 20,
-                        ),
-                        backgroundColor: isFocused
-                            ? TvTheme.tvSurfaceElevated
-                            : TvTheme.tvSurface,
-                        borderColor:
-                            isFocused ? Colors.white : Colors.white12,
-                        focusedBorderColor: Colors.white,
-                        borderRadius: 12,
-                        verticalContentPadding: 12,
-                        horizontalContentPadding: 14,
-                        onFieldSubmitted: _submitSearch,
+                        textInputAction: TextInputAction.search,
+                        onTap: _openKeyboard,
+                        onSubmitted: (text) {
+                          _closeKeyboard();
+                          _submitSearch(text);
+                        },
                       ),
                     );
                   },
@@ -138,13 +167,13 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
               ),
               if (_searchController.text.isNotEmpty) ...[
                 const SizedBox(width: 8),
-                DpadFocusable(
+                TvFocusable(
+                  enableEffects: false,
                   onSelect: () {
                     _searchController.clear();
                     notifier.clear();
                   },
-                  builder: (context, state, child) {
-                    final isFocused = state.focused;
+                  builder: (context, isFocused, child) {
                     return Container(
                       height: 48,
                       width: 48,
@@ -172,10 +201,10 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
               const SizedBox(width: 12),
 
               // 搜索按钮
-              DpadFocusable(
+              TvFocusable(
+                enableEffects: false,
                 onSelect: () => _submitSearch(_searchController.text),
-                builder: (context, state, child) {
-                  final isFocused = state.focused;
+                builder: (context, isFocused, child) {
                   return Container(
                     height: 48,
                     padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -226,12 +255,12 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
           ),
         ),
 
-          // 真实热搜榜推荐标签栏 (独立 DpadRegion，防止横向串焦逃逸到其他结构)
+          // 真实热搜榜推荐标签栏 (独立 TvFocusGroup，防止横向串焦逃逸到其他结构)
           if (searchState.hotWords.isNotEmpty) ...[
             const SizedBox(height: 14),
-            DpadRegion(
-              horizontalEdge: DpadEdgeBehavior.stop,
-              verticalEdge: DpadEdgeBehavior.leave,
+            TvFocusGroup(
+              horizontalEdge: TvEdgeBehavior.stop,
+              verticalEdge: TvEdgeBehavior.leave,
               child: SizedBox(
                 height: 38,
               child: ListView.separated(
@@ -281,13 +310,13 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                     rankColor = TvTheme.tvTextDisabled;
                   }
 
-                  return DpadFocusable(
+                  return TvFocusable(
+                    enableEffects: false,
                     onSelect: () {
                       _searchController.text = word;
                       _submitSearch(word);
                     },
-                    builder: (context, state, child) {
-                      final isFocused = state.focused;
+                    builder: (context, isFocused, child) {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
@@ -424,8 +453,10 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     final videos = searchState.videos;
 
     // 4 列大屏搜索结果网格
-    return DpadRegion(
-      enter: DpadEnterBehavior.restore,
+    return TvFocusGroup(
+      id: TvFocusId.regionSearchGrid,
+      memoryKey: 'region.search.grid',
+      enter: TvEnterBehavior.restore,
       child: CustomScrollView(
         controller: _scrollController,
         slivers: [

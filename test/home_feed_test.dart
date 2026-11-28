@@ -10,7 +10,7 @@ import 'package:bili_tv/features/home/presentation/providers/recommend_player_st
 import 'package:bili_tv/features/home/presentation/screens/tv_home_screen.dart';
 import 'package:bili_tv/features/home/presentation/widgets/tv_recommend_rail.dart';
 import 'package:bili_tv/models/video/video_item_model.dart';
-import 'package:dpad/dpad.dart';
+import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:media_kit/media_kit.dart';
 
 class _FakeRecommendPlayerNotifier extends RecommendPlayerNotifier {
@@ -21,7 +21,6 @@ class _FakeRecommendPlayerNotifier extends RecommendPlayerNotifier {
   @override
   RecommendPlayerState build() {
     return const RecommendPlayerState(
-      currentIndex: 0,
       isLoading: false,
       isPurePlayback: false,
       showControls: false,
@@ -32,7 +31,10 @@ class _FakeRecommendPlayerNotifier extends RecommendPlayerNotifier {
   Future<void> playAt(int index,
       {Duration startPosition = Duration.zero, bool resetIdle = true}) async {
     playedIndex = index;
-    state = state.copyWith(currentIndex: index);
+    final videos = ref.read(homeFeedProvider).videos;
+    if (index >= 0 && index < videos.length) {
+      state = state.copyWith(currentVideo: videos[index]);
+    }
   }
 
   @override
@@ -114,7 +116,7 @@ void main() {
           recommendPlayerProvider.overrideWith(_FakeRecommendPlayerNotifier.new),
         ],
         child: MaterialApp(
-          builder: Dpad.wrap(),
+          builder: TvFocusRoot.wrap(),
           home: const TvHomeScreen(),
         ),
       ),
@@ -160,7 +162,7 @@ void main() {
           recommendPlayerProvider.overrideWith(() => playerNotifier),
         ],
         child: MaterialApp(
-          builder: Dpad.wrap(),
+          builder: TvFocusRoot.wrap(),
           home: const TvHomeScreen(),
         ),
       ),

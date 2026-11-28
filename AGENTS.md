@@ -17,66 +17,57 @@
 | **网络层** | `dio: ^5.11.1` + `cookie_jar: ^4.0.9` | 统一会话管理、Cookie 持久化、Wbi 请求签名拦截器、Buvid 设备标识、防盗链 Referer 注入。 |
 | **持久化** | `shared_preferences: ^2.5.6` | 轻量化本地偏好与会话存储，通过 Riverpod 统一注入。 |
 | **代码生成** | `build_runner: ^2.17.1` | 自动生成 `.freezed.dart` 与 `.g.dart`。 |
-| **TV 交互** | `dpad: ^3.1.1` | **统一且必须使用 `dpad` 库** 处理 TV 遥控器与焦点，**严禁自行手写 tvfocus**。 |
+| **TV 交互** | `core/tv_focus` (自研 Compose for TV 架构) | **统一使用自研 `core/tv_focus` 框架**（`TvFocusRoot`、`TvFocusGroup`、`TvFocusable`、`TvFocusCoordinator`、`TvBackRoot`、`TvBackHandler`），**严禁引入第三方 `dpad` 或手写分散 `PopScope`**。 |
 | **数据源与真实性** | 真实 API，**严格零 Mock** | **生产代码严禁使用或写入任何 Mock 数据 / 假数据 / 兜底假链接**。网络或接口异常一律向上抛出并走 UI 错误重试。 |
 
 ---
 
-## 2. 遥控器与大屏焦点核心准则 (`dpad`)
+## 2. 遥控器与大屏焦点核心准则 (`core/tv_focus` - Compose for TV 架构)
 
-项目已引入专门的大屏焦点库 `package:dpad/dpad.dart`，**所有 TV 交互必须严格遵守以下规范，严禁自行手写 Focus/InkWell 轮子**：
+项目已彻底移除第三方 `dpad` 库，采用对标 Jetpack Compose for TV 的自研焦点与返回调度框架 `lib/core/tv_focus/tv_focus.dart`，**所有 TV 交互必须严格遵守以下规范，严禁自行手写裸 Focus/InkWell 或分散 `PopScope` 轮子**：
 
 ### 2.1 根组件挂载与层级
-在 `MaterialApp.router` 或 `MaterialApp` 中通过 `builder` 挂载 `Dpad.wrap()`。若挂载全局调试遥控器，**必须将调试遥控器作为 `Dpad.wrap()` 的直接子组件**，以确保内部可以通过 `Dpad.maybeOf(context)` 获取控制器：
+在 `MaterialApp.router` 或 `MaterialApp` 中通过 `builder` 挂载 `TvFocusRoot.wrap()`。若挂载全局调试遥控器，**必须将调试遥控器作为 `TvFocusRoot` 的直接子组件**：
 
 ```dart
 MaterialApp.router(
   routerConfig: router,
-  builder: (context, child) {
-    return Dpad.wrap(
-      onBlockedMove: (direction) {
-        if (direction == TraversalDirection.left) {
-          ref.read(navRailFocusServiceProvider).focusSelected();
-        }
-      },
-      theme: const DpadThemeData(...),
-    )(
-      context,
-      TvDebugRemoteOverlay(child: child ?? const SizedBox.shrink()),
-    );
-  },
+  builder: TvFocusRoot.wrap(
+    childBuilder: (context, child) =>
+        TvDebugRemoteOverlay(child: child ?? const SizedBox.shrink()),
+  ),
 )
 ```
 
-### 2.2 可聚焦组件与区域管理规范
-所有需要被遥控器落焦与点击的组件，**一律使用 `DpadFocusable` 包裹**；每个独立的内容模块与结构区块，**必须使用 `DpadRegion` 包裹**：
+### 2.2 可聚焦组件、区域管理与命名焦点转移 (`TvFocusGroup` / `TvFocusable` / `TvFocusCoordinator`)
+所有需要被遥控器落焦与点击的组件，**一律使用 `TvFocusable` 包裹**；每个独立的内容模块与结构区块，**必须使用 `TvFocusGroup` 包裹**：
 
 ```dart
-import 'package:dpad/dpad.dart';
+import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 
-DpadRegion(
-  enter: DpadEnterBehavior.restore, // 区域切出切回时保持焦点记忆
-  horizontalEdge: DpadEdgeBehavior.stop, // 阻止左右意外逃逸跨界
-  verticalEdge: DpadEdgeBehavior.leave,
-  child: DpadFocusable(
-    autofocus: true, // 可选：进入页面默认落焦
-    onSelect: () {   // 遥控器 OK / 确定键响应
-      context.push('/player/BVxxxx');
-    },
+TvFocusGroup(
+  id: TvFocusId.regionHomeRail,
+  memoryKey: 'region.home.rail',        // 区域切出切回时保持焦点记忆
+  enter: TvEnterBehavior.restore,
+  horizontalEdge: TvEdgeBehavior.stop,   // 阻止左右意外逃逸跨界
+  verticalEdge: TvEdgeBehavior.leave,
+  onExit: (dir) => dir == TraversalDirection.up ? TvFocusId.navRecommend : null,
+  child: TvFocusable(
+    id: TvFocusId.playerCanvas,          // 可选：命名锚点，支持 TvFocusCoordinator.instance.focusTo(...)
+    autofocus: true,
+    isEntry: true,                       // 区域无历史记忆时的默认首焦入口
+    onSelect: () => context.push('/player/BVxxxx'),
     child: VideoCard(video),
   ),
 )
 ```
 
+- **命名焦点转移**：跨区域跳转统一通过 `TvFocusCoordinator.instance.focusTo(TvFocusId.xxx)`（或 `pushOrigin()` / `popOrigin()` 栈式回溯）完成，禁止各页面私有 `FocusNode` 满天飞或硬编码回调。
 - **按键响应**：确定事件使用 `onSelect`，长按（如呼出菜单）使用 `onLongSelect`。
-- **动效与主题**：高亮边框、缩放与阴影优先使用 `dpad` 自带的 `DpadTheme` 与 `DpadEffect` 机制。
 
-### 2.3 区域隔离与嵌套防串焦规范 (DpadRegion Nesting & Boundaries)
-* **根因与问题**：Flutter 系统默认的几何方向寻焦（`DirectionalFocusTraversalPolicy`）会寻找物理空间最近的组件。当上下两个不同结构（如上方的顶部操作工具栏与下方的多列视频网格）并排存在时，若未作区域隔离，在顶部按左右方向键会意外“斜向走焦”直接串到下方的卡片网格中，严重破坏大屏空间心智模型。
-* **架构规范**：
-  1. **各独立内容区域必须使用 `DpadRegion` 包裹**（如侧边导轨区、顶部工具栏区、中间内容网格区、底部操作区分离）；
-  2. **不同层级与业务结构必须进行 `DpadRegion` 嵌套包裹**，通过配置 `horizontalEdge: DpadEdgeBehavior.stop` 或 `verticalEdge: DpadEdgeBehavior.leave` 明确边界流转规则，**坚决杜绝上下的内容在按左右键时意外横跨走过去**；
-  3. 任何需要遥控器响应的内容单元必须包裹 `DpadFocusable`，杜绝任何未受纳管的裸聚焦或手写 FocusNode 绕过机制。
+### 2.3 区域隔离与声明式返回栈 (`TvBackRoot` + `TvBackHandler`)
+* **区域隔离**：各独立内容区必须使用 `TvFocusGroup` 隔离，通过 `horizontalEdge: TvEdgeBehavior.stop` / `verticalEdge: TvEdgeBehavior.leave` 杜绝斜向串焦。
+* **声明式返回栈（严禁到处 `PopScope`）**：全应用仅在 `TvMainShell` 与独立路由根挂载单一 `TvBackRoot`；各业务浮层/纯享态只需声明 `TvBackHandler(enabled: ..., onBack: ...)`。当所有 `TvBackHandler` 均为 `enabled: false` 时，`TvBackRoot` 自动将 `PopScope.canPop` 释放为 `true`，确保系统返回键可原生出栈或退出应用，彻底根治嵌套 `PopScope(canPop: false)` 导致的死锁。
 
 ### 2.4 初始焦点默认定向准则 (Default Initial Focus Traversal)
 为了保证大屏开屏、切屏与弹窗时遥控器落点的确定性与一致性：
@@ -213,6 +204,7 @@ third/lib/ (参考源)                 lib/ (现代 TV 架构)
    - **音画时钟基准同步**：外挂独立 DASH 音频流与视频流混合解复用时，底层必须开启 `'video-sync': 'audio'`, `'hr-seek': 'yes'`, `'hr-seek-framedrop': 'yes'`, `'autosync': '30'`；
    - **进度条闪烁抑制**：起播时 MPV 底层会广播 0 秒初始事件，状态机必须采用 `isWaitingInitialSeek` 闸门过滤，严禁在业务层增加 300ms 二次 seek；
    - **画质切换记忆续播**：画质变更时提取当前精准进度，换流起播后直接定位至记忆位置，绝不重新从头播放；
+   - **Android Surface 精确尺寸前置预热（防重头播放与音画不同步）**：`p.open()` 之前必须按目标流真实 `(width, height)` 调用 `TvPlayerEngineHelper.prewarmAndroidSurface` 与 `waitForSurfaceReady`（并取消 `AndroidVideoController.videoParamsSubscription`），确保 `wid` 与 `vo=gpu` 在开流前 100% 落地；严禁在 `p.open()` 之后因分辨率差异触发 `SetSurfaceSize` 重建 `wid` 及 `widListener` 的 `seek(0)`（会回绕 `ffmpeg` 流指针导致缓存耗尽后出现 `Invalid video timestamp -> 0.000000`，详见 `docs/specs/SPEC_PLAYER_SURFACE_PREWARM_AND_LIFECYCLE.md`）；
    - **多级分层返回拦截**：全屏播放器 `PopScope` 设置为 `canPop: false`，遵循分级返回策略：画质面板 $\to$ 控制栏 $\to$ 退出播放器。
 5. **硬件解码优先与掉帧优化策略**：
    - 在选择流轨道时按 **HEVC (H.265, codecid: 12) > AV1 (codecid: 13, 针对 4K/8K/1080P60 专用大屏 ASIC 硬解) > AVC (H.264, codecid: 7)** 智能排序；
@@ -269,18 +261,77 @@ lib/
 
 ---
 
-## 6. Agent 编码质量与自检清单 (Verification Checklist)
+## 6. 需求工程、交互契约与作用域边界规范 (Requirements Specs & Interaction Contracts)
+
+为了彻底根治“只在事后排查才明白、编写代码总有偏差、上下文失忆、缺乏边界守卫”的系统性问题，所有 Agent 和开发者必须严格执行以下需求与交互工程规范：
+
+### 6.1 需求必出 Spec 规则 (Mandatory Spec Document)
+* **严禁脑补开发**：每次接收到新的交互或业务需求，严禁直接盲写代码！必须首先在 `docs/specs/` 目录下创建或更新对应的 Spec 文档（命名规范：`SPEC_<FEATURE_NAME>.md`）。
+* **Spec 核心结构要素**：每个 Spec 文档必须白纸黑字严格定义以下四项要素：
+  1. **业务目标与触发按键**：明确由哪个按键（如 OK / Down / Left）或前置状态触发；
+  2. **严格作用域边界（Scope & Boundary）**：明确在什么焦点范围内生效（例如：**仅限焦点在视频流导轨内部**）；焦点逃逸后必须立即执行什么（例如：**立即同步销毁所有倒计时**）；
+  3. **交互与焦点契约（Interaction & Focus Contract）**：按键后界面发生什么变化？列表是否隐藏？焦点必须死锁在哪里？
+  4. **互斥与清理机制（Cancellation & Teardown）**：在什么情况下必须立即取消或复原。
+
+### 6.2 自动化倒计时作用域硬守卫规范 (Timer Scope Guardians)
+* **根因与教训**：代码中若设立了无边界的全局后台 Timer（如 5 秒静止自动纯享、3 秒悬停自动切播），当用户通过遥控器把焦点移出视频流（例如移到顶部导航栏、搜索、账号、分类 Tab 或弹窗）时，若后台 Timer 依然倒数，时间一到就会自作主张执行隐匿或换流，直接将用户正在操作的顶栏和界面砸没，造成严重的失控与混乱。
+* **架构规范**：
+  1. 所有自动化 Timer（`_idleTimer`、`_hoverPlayTimer` 等）**必须与当前容器的焦点状态严格绑定**；
+  2. 容器（如 `TvRecommendRail` / `TvPopularRail`）必须通过 `Focus` / `FocusScope` / `DpadRegion` 监听整块区域的焦点逃逸；
+  3. **焦点逃逸第一毫秒灭活**：一旦检测到整个区域失去焦点（焦点移入顶栏或其它组件），**必须在第 0 毫秒立即同步调用 `cancelAllTimers()` 彻底掐灭所有后台 Timer**；
+  4. 绝不允许在非目标区域持有任何处于 active 状态的自动倒计时。
+
+### 6.3 列表项 FocusNode 绝对稳定与不变性规范 (Focus Node Immutability)
+* **根因与教训**：在 `ListView` 或 `GridView` 的 `itemBuilder` 中，**绝对严禁根据状态动态挪用或置换组件的 `FocusNode`**（例如典型的灾难反模式：`focusNode: isCurrentlyPlaying ? widget.activeCardFocusNode : null`）。
+  当用户在某一项按 OK 确定起播，`currentIndex` 发生突变，该项的 `FocusNode` 瞬间从私有 Node 变为外部 Node，原 Node 被 Flutter 焦点树强制 Detach。Flutter 焦点管理器判定当前落焦点失效，立即触发邻近方向寻焦兜底——**焦点瞬间跳到上一个（前一项）或下一个（后一项）**！
+* **架构规范**：
+  1. 列表/网格中的每一个卡片项必须持有自身稳定、生命周期持久的 `FocusNode`（通过专用 State 缓存或由卡片内部自闭环持有），**其 FocusNode 实例在整个生命周期内禁止因数据或播放状态变更而被动态替换**；
+  2. 用户在任意卡片按 OK 选片起播时，必须满足契约：**背景视频换流起播，当前卡片的 FocusNode 绝不销毁或置换，焦点稳如泰山锁在当前选中的卡片上**；
+  3. 退出全屏或控制栏自愈回列表时，必须通过缓存的持久节点索引精准请求焦点，杜绝任何随机落焦。
+
+### 6.4 真机遥控器焦点自动化测试红线 (D-Pad Focus Automated Verification)
+* **根因与教训**：单元测试只校验 Riverpod 状态字段（如 `state.currentIndex == 1`），哪怕 100% 通过，也完全检测不出 Flutter 焦点树被摧毁、焦点漂移到邻近项的致命交互 BUG。
+* **架构规范**：
+  1. 所有涉及遥控器导轨、网格、弹窗与多级返回的组件，必须编写真实的 `WidgetTester` 遥控器按键测试；
+  2. 模拟真实键盘硬件事件（`await tester.sendKeyEvent(LogicalKeyboardKey.select)`）；
+  3. **必须显式断言主焦点（primaryFocus）的归属**：
+     ```dart
+     // 选片后断言焦点牢牢锁在当前卡片，未跳向上一个或下一个
+     expect(cardNode2.hasFocus, isTrue);
+     expect(cardNode1.hasFocus, isFalse);
+     expect(cardNode3.hasFocus, isFalse);
+     ```
+  4. 模拟焦点移出视频流到顶栏后，断言所有后台 Timer 已经被灭活，不会触发非预期隐藏。
+
+### 6.5 提交可追溯性与上下文传承 (Traceable Commits)
+* 每次 Git Commit 必须在 Commit 消息中注明关联的 `docs/specs/` 文档编号与条款，明确记录本次改动的“为什么改、前置条件是什么、边界如何设防”，将上下文沉淀在工程代码库中，杜绝多轮交互后的上下文失忆。
+
+### 6.6 真实产品化文案、零假数据兜底与本地 Plan 归档红线 (Zero Fake Fallback, Natural Product Copy & Local Plan Mandate)
+* **严禁擅自制造假数据兜底**：无论何时，在没有获得用户明确允许的情况下，**严禁制作任何假数据、Mock 数据或硬编码数据用于兜底**（包括接口异常、空列表、调试占位等场景）。真实异常必须如实向上传播并交由标准错误/空状态视图处理。
+* **严禁将提示词内容写入代码/前端文本与日志**：设计代码、前端 UI 文本及运行日志时，**绝对不允许将提示词指令或需求描述直接照搬写入用户可见文本或日志中**（避免出现明显不像正常开发应用的机械提示、需求原话或内部指令）。所有文案、提示与日志必须自然、克制、符合真实成熟应用的产品规范。
+* **遇红线必修正**：在阅读或修改代码过程中，一旦发现违反上述红线的存量文案、日志或假数据兜底代码，**必须主动一并修正**。
+* **每次修改必留存本地 Plan 记录**：每次修改代码或文档时，必须在本地 `docs/plans/` 目录下生成对应的 Plan 记录文件（命名规范：`PLAN_YYYYMMDD_<TOPIC>.md`），清晰记录 **“修改了什么”** 与 **“为什么修改”**；且文件开头必须采用类似 Skill 的 YAML Frontmatter（包含 `name` 与 `description` 字段），在开头简明概括该文件的大概内容。
+
+---
+
+## 7. Agent 编码质量与自检清单 (Verification Checklist)
 
 Agent 在每次提交代码变更或完成任务前，必须执行以下自检：
 
-- [ ] **不要自己写 tvfocus**：是否全部采用 `dpad` (`DpadFocusable`、`DpadRegion`、`Dpad.wrap()`)？
-- [ ] **DpadRegion 嵌套与边界隔离**：各内容区域是否包裹 DpadRegion？上下不同结构是否嵌套隔离并配置边界行为，杜绝左右键意外串焦？
+- [ ] **本地变更 Plan 归档**：本次修改是否已在 `docs/plans/` 生成带有 Skill 风格 `name`/`description` 开头、记录“改了什么及为什么改”的本地 Plan 文件？
+- [ ] **文案与日志自然合规**：是否已排查并清除了所有将提示词/内部需求直接写入前端文本或日志的痕迹？
+- [ ] **需求 Spec 文档归档**：本次改动是否已在 `docs/specs/` 编写或更新对应的交互与边界 Spec？
+- [ ] **Timer 作用域硬守卫**：所有自动倒计时是否已做焦点边界隔离？焦点移出目标区时是否在第 0 毫秒立即 `cancel()`？
+- [ ] **列表 FocusNode 不变性**：是否彻底杜绝了 `isPlaying ? activeNode : null` 动态换节点反模式？选片起播后焦点是否稳如泰山？
+- [ ] **测试覆盖焦点断言**：是否编写了真实的 `primaryFocus` 按键模拟测试，防止焦点退化与跳动？
+- [ ] **统一使用自研 Compose for TV 焦点框架**：是否全部采用 `core/tv_focus`（`TvFocusable`、`TvFocusGroup`、`TvFocusRoot`、`TvFocusCoordinator`）？
+- [ ] **TvFocusGroup 嵌套与边界隔离**：各内容区域是否包裹 `TvFocusGroup` 并配置 `memoryKey` 与边界行为，杜绝左右键意外串焦？
 - [ ] **初始焦点默认定向**：水平方向是否默认最左为首焦，垂直方向默认最上为首焦，播放器进入是否默认以视频画面为首焦？
-- [ ] **浮层焦点自愈**：播放器控制栏或弹窗浮层收起后，是否已通过 `ref.listen` 及时将焦点抓回根节点，杜绝焦点丢失？
+- [ ] **浮层焦点自愈**：播放器控制栏或弹窗浮层收起后，是否已通过 `ref.listen` 或 `TvFocusCoordinator.popOrigin()` 及时将焦点抓回根节点，杜绝焦点丢失？
 - [ ] **按键时序纯粹性**：虚拟遥控器是否已包裹 `ExcludeFocus`？方向键是否仅通过单一硬件按键事件分发，杜绝一次点击位移两次？
 - [ ] **播放器退出彻底**：退出播放器是否已调用 `player.stop()` 并安全 `dispose()`，杜绝声音继续残留？
-- [ ] **多级返回不卡死**：全屏播放器是否通过 `canPop: false` 与 `_handleBack` 严格遵循“画质面板 $\to$ 控制栏 $\to$ 退出界面”的分级退出逻辑？
-- [ ] **软键盘 TV 适配**：文本输入框是否采用 `DpadFocusable(excludeChildFocus: false)`，并支持遥控器 `Select` / `Enter` 键唤起输入法？
+- [ ] **声明式返回栈不卡死**：是否统一使用 `TvBackRoot` + `TvBackHandler(enabled, onBack)` 替代分散的 `PopScope(canPop: false)`，确保无启用处理器时原生 `canPop == true` 可顺畅退出？
+- [ ] **软键盘 TV 适配**：文本输入框是否采用 `TvFocusable(excludeChildFocus: false)`，并支持遥控器 `Select` / `Enter` 键唤起输入法？
 - [ ] **严格零 Mock**：生产代码（`lib/`）中是否彻底杜绝了任何 Mock/Fake/兜底假数据？错误是否真实传播至 UI？临时测试数据是否已全部清理？
 - [ ] **全量 Animated 组件规范**：所有涉及过渡、状态变化、显隐或尺寸伸缩的组件，是否已全部采用对应的 Animated 变体（如 AnimatedContainer, AnimatedOpacity, AnimatedSize, AnimatedSlide, AnimatedPositioned 等）？
 - [ ] **代码生成校验**：是否运行了 `dart run build_runner build` 并确保所有生成文件（`generated/*.freezed.dart`, `generated/*.g.dart`）正常同步。

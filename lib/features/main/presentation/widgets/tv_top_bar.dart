@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../user/presentation/providers/auth_provider.dart';
@@ -80,13 +80,14 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
           stops: const [0.0, 0.7, 1.0],
         ),
       ),
-      child: DpadRegion(
-        horizontalEdge: DpadEdgeBehavior.stop,
-        verticalEdge: DpadEdgeBehavior.leave,
+      child: TvFocusGroup(
+        horizontalEdge: TvEdgeBehavior.stop,
+        verticalEdge: TvEdgeBehavior.leave,
         child: Row(
           children: [
             // 1. 搜索
             _TopBarIconButton(
+              id: TvFocusId.topSearch,
               icon: Icons.search_rounded,
               label: isCompact ? null : '搜索',
               isSelected: widget.currentPath == RoutePaths.search,
@@ -96,6 +97,7 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
 
             // 2. 历史 / 收藏
             _TopBarIconButton(
+              id: TvFocusId.topHistory,
               icon: Icons.history_rounded,
               label: isCompact ? null : '历史/收藏',
               isSelected: false,
@@ -104,7 +106,8 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
             const SizedBox(width: 14),
 
             // 3. 头像 / 账号
-            DpadFocusable(
+            TvFocusable(
+              id: TvFocusId.topAvatar,
               onSelect: () => context.go(RoutePaths.user),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
@@ -272,7 +275,7 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
 }
 
 /// TV 顶部第二行分类栏（直播、推荐、热门、分区、番剧）
-class TvCategoryBar extends ConsumerStatefulWidget {
+class TvCategoryBar extends ConsumerWidget {
   final String currentPath;
 
   const TvCategoryBar({
@@ -281,77 +284,67 @@ class TvCategoryBar extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<TvCategoryBar> createState() => _TvCategoryBarState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final navService = ref.watch(navRailFocusServiceProvider);
 
-class _TvCategoryBarState extends ConsumerState<TvCategoryBar> {
-  final FocusNode _recommendFocusNode =
-      FocusNode(debugLabel: 'CategoryBarRecommendTab');
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(navRailFocusServiceProvider)
-          .registerRecommendNode(_recommendFocusNode);
-    });
-  }
-
-  @override
-  void dispose() {
-    _recommendFocusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
       padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 6),
-      child: DpadRegion(
-        horizontalEdge: DpadEdgeBehavior.stop,
-        verticalEdge: DpadEdgeBehavior.leave,
+      child: TvFocusGroup(
+        horizontalEdge: TvEdgeBehavior.stop,
+        verticalEdge: TvEdgeBehavior.leave,
         child: Row(
           children: [
             _CategoryTabItem(
+              id: TvFocusId.navLive,
               title: '直播',
               path: RoutePaths.live,
-              isSelected: widget.currentPath == RoutePaths.live,
+              currentPath: currentPath,
+              focusNode: navService.liveFocusNode,
+              isSelected: currentPath == RoutePaths.live,
               onSelect: () => context.go(RoutePaths.live),
             ),
             const SizedBox(width: 16),
             _CategoryTabItem(
+              id: TvFocusId.navRecommend,
               title: '推荐',
               path: RoutePaths.home,
-              focusNode: _recommendFocusNode,
-              autofocus: widget.currentPath == RoutePaths.home ||
-                  widget.currentPath == RoutePaths.initial,
-              isSelected: widget.currentPath == RoutePaths.home ||
-                  widget.currentPath == RoutePaths.initial,
+              currentPath: currentPath,
+              focusNode: navService.recommendFocusNode,
+              isSelected: currentPath == RoutePaths.home ||
+                  currentPath == RoutePaths.initial,
               onSelect: () => context.go(RoutePaths.home),
             ),
             const SizedBox(width: 16),
             _CategoryTabItem(
+              id: TvFocusId.navPopular,
               title: '热门',
               path: RoutePaths.popular,
-              isSelected: widget.currentPath == RoutePaths.popular,
+              currentPath: currentPath,
+              focusNode: navService.popularFocusNode,
+              isSelected: currentPath == RoutePaths.popular,
               onSelect: () => context.go(RoutePaths.popular),
             ),
             const SizedBox(width: 16),
             _CategoryTabItem(
+              id: TvFocusId.navChannel,
               title: '频道',
               path: RoutePaths.channel,
-              isSelected: widget.currentPath == RoutePaths.channel ||
-                  widget.currentPath == RoutePaths.partition,
+              currentPath: currentPath,
+              focusNode: navService.channelFocusNode,
+              isSelected: currentPath == RoutePaths.channel ||
+                  currentPath == RoutePaths.partition,
               onSelect: () => context.go(RoutePaths.channel),
             ),
             const SizedBox(width: 16),
             _CategoryTabItem(
+              id: TvFocusId.navBangumi,
               title: '番剧',
               path: RoutePaths.bangumi,
-              isSelected: widget.currentPath == RoutePaths.bangumi,
+              currentPath: currentPath,
+              focusNode: navService.bangumiFocusNode,
+              isSelected: currentPath == RoutePaths.bangumi,
               onSelect: () => context.go(RoutePaths.bangumi),
             ),
           ],
@@ -399,12 +392,14 @@ class TvTopBar extends ConsumerWidget {
 
 /// 顶部栏操作小按钮 (支持图标+可选文本)
 class _TopBarIconButton extends StatelessWidget {
+  final TvFocusId id;
   final IconData icon;
   final String? label;
   final bool isSelected;
   final VoidCallback onSelect;
 
   const _TopBarIconButton({
+    required this.id,
     required this.icon,
     this.label,
     required this.isSelected,
@@ -413,7 +408,8 @@ class _TopBarIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DpadFocusable(
+    return TvFocusable(
+      id: id,
       onSelect: onSelect,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -462,21 +458,36 @@ class _TopBarIconButton extends StatelessWidget {
 
 /// 第二行分类 Tab 项
 class _CategoryTabItem extends ConsumerWidget {
+  final TvFocusId id;
   final String title;
   final String path;
+  final String currentPath;
   final FocusNode? focusNode;
-  final bool autofocus;
   final bool isSelected;
   final VoidCallback onSelect;
 
   const _CategoryTabItem({
+    required this.id,
     required this.title,
     required this.path,
+    required this.currentPath,
     this.focusNode,
-    this.autofocus = false,
     required this.isSelected,
     required this.onSelect,
   });
+
+  TvFocusId? _contentRegionForPath(String p) {
+    if (p == RoutePaths.home || p == RoutePaths.initial) {
+      return TvFocusId.regionHomeRail;
+    }
+    if (p == RoutePaths.popular) return TvFocusId.regionPopularRail;
+    if (p == RoutePaths.channel || p == RoutePaths.partition) {
+      return TvFocusId.regionChannelMain;
+    }
+    if (p == RoutePaths.live) return TvFocusId.regionLiveGrid;
+    if (p == RoutePaths.bangumi) return TvFocusId.regionBangumiGrid;
+    return null;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -484,10 +495,22 @@ class _CategoryTabItem extends ConsumerWidget {
       ref.read(navRailFocusServiceProvider).registerSelectedNode(focusNode);
     }
 
-    return DpadFocusable(
+    return TvFocusable(
+      id: id,
       focusNode: focusNode,
-      autofocus: autofocus,
       onSelect: onSelect,
+      onDirection: (direction) {
+        if (direction == TraversalDirection.down) {
+          final targetRegion = _contentRegionForPath(currentPath);
+          if (targetRegion != null &&
+              TvFocusCoordinator.instance.focusTo(targetRegion)) {
+            return true;
+          }
+          final handled = ref.read(navRailFocusServiceProvider).focusContent();
+          if (handled) return true;
+        }
+        return false;
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),

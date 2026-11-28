@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:dpad/dpad.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../models/video/play_url_model.dart';
@@ -164,10 +165,11 @@ class TvPlayerControls extends StatelessWidget {
                   const SizedBox(height: 18),
                 ],
 
-                // 核心控制按钮行 (独立 DpadRegion，左右键受限不跨区，上键交接给视频画面)
-                DpadRegion(
-                  horizontalEdge: DpadEdgeBehavior.stop,
-                  verticalEdge: DpadEdgeBehavior.leave,
+                // 核心控制按钮行 (独立 TvFocusGroup，左右键受限不跨区，上键交接给视频画面)
+                TvFocusGroup(
+                  id: TvFocusId.playerControls,
+                  horizontalEdge: TvEdgeBehavior.stop,
+                  verticalEdge: TvEdgeBehavior.leave,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 40),
                     child: Row(
@@ -221,14 +223,14 @@ class TvPlayerControls extends StatelessWidget {
                         if (effectiveHasEpisodes &&
                             effectiveOpenEpisodes != null) ...[
                           const SizedBox(width: 14),
-                          DpadFocusable(
+                          TvFocusable(
                             focusNode: effectiveEpisodeFocusNode,
+                            enableEffects: false,
                             onSelect: () {
                               onUserInteraction?.call();
                               effectiveOpenEpisodes();
                             },
-                            builder: (context, state, child) {
-                              final isFocused = state.focused;
+                            builder: (context, isFocused, child) {
                               return Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
@@ -287,14 +289,14 @@ class TvPlayerControls extends StatelessWidget {
                         const Spacer(),
 
                         // 画质选择入口按钮
-                        DpadFocusable(
+                        TvFocusable(
                           focusNode: qualityFocusNode,
+                          enableEffects: false,
                           onSelect: () {
                             onUserInteraction?.call();
                             onOpenQuality();
                           },
-                          builder: (context, state, child) {
-                            final isFocused = state.focused;
+                          builder: (context, isFocused, child) {
                             return Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -350,7 +352,8 @@ class TvPlayerControls extends StatelessWidget {
                         // 点赞操作按钮 (非直播)
                         if (!isLive && onToggleLike != null) ...[
                           const SizedBox(width: 12),
-                          DpadFocusable(
+                          TvFocusable(
+                            enableEffects: false,
                             onSelect: () {
                               onUserInteraction?.call();
                               onToggleLike!();
@@ -361,8 +364,7 @@ class TvPlayerControls extends StatelessWidget {
                                     onTriple!();
                                   }
                                 : null,
-                            builder: (context, state, child) {
-                              final isFocused = state.focused;
+                            builder: (context, isFocused, child) {
                               return Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
@@ -422,13 +424,13 @@ class TvPlayerControls extends StatelessWidget {
 
                         // 极客调试面板开关按钮
                         const SizedBox(width: 12),
-                        DpadFocusable(
+                        TvFocusable(
+                          enableEffects: false,
                           onSelect: () {
                             onUserInteraction?.call();
                             onToggleDebugOverlay();
                           },
-                          builder: (context, state, child) {
-                            final isFocused = state.focused;
+                          builder: (context, isFocused, child) {
                             return Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(

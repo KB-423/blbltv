@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../models/user/user_info_model.dart';
@@ -192,10 +193,10 @@ class TvUserHeader extends ConsumerWidget {
           ),
 
           // 退出登录按钮
-          DpadFocusable(
+          TvFocusable(
+            enableEffects: false,
             onSelect: () => _confirmLogout(context, ref),
-            builder: (context, state, child) {
-              final isFocused = state.focused;
+            builder: (context, isFocused, child) {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                 decoration: BoxDecoration(
@@ -253,7 +254,7 @@ class TvUserHeader extends ConsumerWidget {
           style: TextStyle(color: TvTheme.tvTextSecondary),
         ),
         actions: [
-          DpadFocusable(
+          TvFocusable(
             autofocus: true,
             onSelect: () => Navigator.of(ctx).pop(),
             child: Container(
@@ -266,7 +267,7 @@ class TvUserHeader extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 8),
-          DpadFocusable(
+          TvFocusable(
             onSelect: () {
               Navigator.of(ctx).pop();
               ref.read(authProvider.notifier).logout();

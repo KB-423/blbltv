@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/services/codec_capability_service.dart';
 import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/theme/tv_theme.dart';
@@ -108,23 +108,16 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
     final bool isLoggedIn = authState.isLoggedIn && authState.user != null;
     final bool isVip = authState.user?.vipStatus == 1;
 
-    return FocusScope(
-      autofocus: true,
-      child: Focus(
-        focusNode: _panelFocusNode,
-        onKeyEvent: (node, event) {
-          // 遥控器向左键、Esc 或返回键：退出画质面板并交接焦点回控制栏
-          if (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
-              event.logicalKey == LogicalKeyboardKey.escape ||
-              event.logicalKey == LogicalKeyboardKey.goBack) {
-            if (event is KeyDownEvent) {
-              widget.onClose();
-            }
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: Container(
+    return TvFocusGroup(
+      id: TvFocusId.playerQualityPanel,
+      enter: TvEnterBehavior.restore,
+      horizontalEdge: TvEdgeBehavior.stop,
+      onEdge: (direction) {
+        if (direction == TraversalDirection.left) {
+          widget.onClose();
+        }
+      },
+      child: Container(
           width: 360,
           height: double.infinity,
           color: TvTheme.tvSurface.withValues(alpha: 0.96),
@@ -144,7 +137,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  DpadFocusable(
+                  TvFocusable(
                     onSelect: widget.onClose,
                     child: Container(
                       padding: const EdgeInsets.all(6),
@@ -207,9 +200,9 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
 
               // 画质列表
               Expanded(
-                child: DpadRegion(
-                  verticalEdge: DpadEdgeBehavior.stop,
-                  horizontalEdge: DpadEdgeBehavior.stop,
+                child: TvFocusGroup(
+                  verticalEdge: TvEdgeBehavior.stop,
+                  horizontalEdge: TvEdgeBehavior.stop,
                   onEdge: (direction) {
                     // 当在画质列表内按左键触碰边缘时，顺畅退出面板并交接回控制栏
                     if (direction == TraversalDirection.left) {
@@ -274,9 +267,10 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                       final bool isAvailable =
                           isDeviceSupported && isAuthPermitted;
 
-                      return DpadFocusable(
+                      return TvFocusable(
                         focusNode: focusNode,
                         autofocus: isCurrent,
+                        isEntry: isCurrent,
                         onSelect: () {
                           if (!isAvailable) {
                             _showNotice(lockReason);
@@ -392,7 +386,6 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }

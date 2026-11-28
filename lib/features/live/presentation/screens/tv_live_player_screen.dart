@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_theme.dart';
-import '../../../../core/utils/back_navigation_debounce.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../models/video/play_url_model.dart';
 import '../../../../widgets/tv_status_view.dart';
+import '../../../../widgets/tv_video_viewport.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../../../player/presentation/widgets/tv_player_controls.dart';
 import '../../../player/presentation/widgets/tv_player_debug_overlay.dart';
@@ -50,6 +51,7 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _videoFocusNode.requestFocus();
@@ -62,8 +64,20 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
     });
   }
 
+  bool _handleHardwareKey(KeyEvent event) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.contextMenu ||
+            event.logicalKey == LogicalKeyboardKey.keyF)) {
+      ref.read(livePlayerProvider(widget.roomId).notifier).toggleControls();
+      return true;
+    }
+    return false;
+  }
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _videoFocusNode.dispose();
     _playPauseFocusNode.dispose();
@@ -79,31 +93,13 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
-      _playerNotifier?.player?.pause();
+      _playerNotifier?.pause();
     } else if (state == AppLifecycleState.resumed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _videoFocusNode.requestFocus();
         }
       });
-    }
-  }
-
-  void _handleBack(
-    BuildContext context,
-    LivePlayerState playerState,
-    LivePlayerNotifier notifier,
-  ) {
-    if (_isExiting) return;
-    if (!BackNavigationDebounce.shouldHandle()) return;
-
-    if (playerState.showControls) {
-      notifier.hideControls();
-    } else {
-      _isExiting = true;
-      // 退出确认：第 0 毫秒立即掐断音频，零延迟彻底静音
-      notifier.pauseAndStopAudio();
-      _safeNavigateBack(context, RoutePaths.live);
     }
   }
 
@@ -125,48 +121,6 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
     } catch (_) {}
   }
 
-  KeyEventResult _handleVideoKeyEvent(
-    KeyEvent event,
-    LivePlayerState state,
-    LivePlayerNotifier notifier,
-  ) {
-    if (event is KeyDownEvent &&
-        (event.logicalKey == LogicalKeyboardKey.keyD ||
-            event.logicalKey == LogicalKeyboardKey.digit0)) {
-      ref.read(playerDebugOverlayProvider.notifier).toggle();
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (event is KeyDownEvent) {
-        _handleBack(context, state, notifier);
-      }
-      return KeyEventResult.handled;
-    }
-
-    if (event is KeyDownEvent &&
-        (event.logicalKey == LogicalKeyboardKey.arrowDown ||
-            event.logicalKey == LogicalKeyboardKey.arrowUp)) {
-      notifier.showControlsTemporarily();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _playPauseFocusNode.requestFocus();
-        }
-      });
-      return KeyEventResult.handled;
-    }
-
-    if (event is KeyDownEvent &&
-        (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter)) {
-      notifier.togglePlay();
-      notifier.showControlsTemporarily();
-      return KeyEventResult.handled;
-    }
-
-    return KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context) {
     final playerState = ref.watch(livePlayerProvider(widget.roomId));
@@ -174,15 +128,26 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
     _playerNotifier = notifier;
 
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
-    final videoController = notifier.videoController;
+    final isKernelBound = ref.watch(
+      globalPlayerManagerProvider
+          .select((s) => s.activeOwnerId == 'live:${widget.roomId}'),
+    );
+    final hasKernelVideo = isKernelBound &&
+        ref.read(globalPlayerManagerProvider.notifier).hasVideoController;
 
-    // 焦点自愈：控制栏隐藏时将焦点安全归还视频画面
+    // 焦点自愈：控制栏隐藏时将焦点安全归还视频画面；呼出时聚焦控制按钮
     ref.listen(
       livePlayerProvider(widget.roomId).select((s) => s.showControls),
       (prev, show) {
         if (prev == true && !show) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _videoFocusNode.requestFocus();
+          });
+        } else if (prev == false && show) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _playPauseFocusNode.canRequestFocus) {
+              _playPauseFocusNode.requestFocus();
+            }
           });
         }
       },
@@ -196,23 +161,48 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
         ? '主播: ${playerState.uname}'
         : (widget.room?.uname != null ? '主播: ${widget.room!.uname}' : '');
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        _handleBack(context, playerState, notifier);
+    final isHdrSurfaceActive = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.isHdrSurfaceActive),
+    );
+
+    return TvBackRoot(
+      onNativePop: () {
+        if (!_isExiting) {
+          _isExiting = true;
+          notifier.pauseAndStopAudio();
+        }
       },
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 1. 直播画面与独立焦点组件
-            Focus(
-              focusNode: _videoFocusNode,
-              autofocus: true,
-              onKeyEvent: (node, event) =>
-                  _handleVideoKeyEvent(event, playerState, notifier),
+      child: TvBackHandler(
+        enabled: playerState.showControls,
+        onBack: notifier.hideControls,
+        child: Scaffold(
+          backgroundColor: isHdrSurfaceActive ? Colors.transparent : Colors.black,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. 直播画面与独立焦点组件
+              TvFocusable(
+                id: TvFocusId.playerCanvas,
+                focusNode: _videoFocusNode,
+                autofocus: true,
+                enableEffects: false,
+              onSelect: () {
+                notifier.togglePlay();
+                notifier.showControlsTemporarily();
+              },
+              onDirection: (direction) {
+                if (direction == TraversalDirection.down ||
+                    direction == TraversalDirection.up) {
+                  notifier.showControlsTemporarily();
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) {
+                      _playPauseFocusNode.requestFocus();
+                    }
+                  });
+                  return true;
+                }
+                return false;
+              },
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
@@ -220,10 +210,9 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
                   _videoFocusNode.requestFocus();
                 },
                 child: Center(
-                  child: videoController != null
-                      ? Video(
-                          controller: videoController,
-                          controls: NoVideoControls,
+                  child: hasKernelVideo
+                      ? const TvVideoViewport(
+                          fit: BoxFit.contain,
                         )
                       : const SizedBox.shrink(),
                 ),
@@ -251,7 +240,6 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
                 top: 20,
                 left: 20,
                 child: TvPlayerDebugOverlay(
-                  player: notifier.player,
                   title: '$title ($subtitle)',
                   qn: 10000,
                   cdnUrl: playerState.streamUrl,
@@ -300,6 +288,7 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
               ),
           ],
         ),
+      ),
       ),
     );
   }

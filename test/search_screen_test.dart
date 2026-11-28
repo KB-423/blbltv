@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
+import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/models/video/video_item_model.dart';
 import 'package:bili_tv/features/search/presentation/providers/search_provider.dart';
 import 'package:bili_tv/features/search/presentation/providers/search_state.dart';
@@ -66,7 +66,7 @@ void main() {
           searchProvider.overrideWith(() => fakeNotifier),
         ],
         child: MaterialApp(
-          builder: Dpad.wrap(),
+          builder: TvFocusRoot.wrap(),
           home: const TvSearchScreen(),
         ),
       ),

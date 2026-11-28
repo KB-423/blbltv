@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dpad/dpad.dart';
+
+import '../../../../core/tv_focus/tv_focus.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../widgets/tv_scaffold.dart';
+import '../../../../widgets/tv_section_paging_view.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/tv_bangumi_tab.dart';
@@ -24,6 +26,8 @@ class TvUserScreen extends ConsumerStatefulWidget {
 }
 
 class _TvUserScreenState extends ConsumerState<TvUserScreen> {
+  final GlobalKey<TvSectionPagingViewState> _pagingKey =
+      GlobalKey<TvSectionPagingViewState>();
   int _selectedTabIndex = 0;
 
   final List<({IconData icon, String label})> _tabs = const [
@@ -79,34 +83,93 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
 
     final user = authState.user!;
 
+    return TvSectionPagingView(
+      key: _pagingKey,
+      sections: [
+        // 区域 0 (默认展示): 用户信息概览与快捷入口
+        _buildUserOverviewSection(user),
+
+        // 区域 1 (向下触底时平滑上移进入): 个人资产列表 (历史记录、收藏、追番)
+        _buildUserAssetsSection(),
+      ],
+    );
+  }
+
+  Widget _buildUserOverviewSection(dynamic user) {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TvUserHeader(user: user),
+          const SizedBox(height: 20),
+          TvFocusable(
+            autofocus: true,
+            enableEffects: false,
+            onSelect: () {
+              _pagingKey.currentState?.nextSection();
+            },
+            builder: (context, isFocused, child) {
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                decoration: BoxDecoration(
+                  color: isFocused
+                      ? TvTheme.tvSurfaceElevated
+                      : Colors.white.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isFocused ? Colors.white : Colors.white12,
+                    width: isFocused ? 1.5 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.arrow_downward_rounded,
+                        color: TvTheme.biliPink, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        '观看历史 · 我的收藏 · 我的追番',
+                        style: TextStyle(
+                          color: isFocused ? Colors.white : Colors.white70,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+            child: const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUserAssetsSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 顶部用户信息栏
-        TvUserHeader(user: user),
-
-        const SizedBox(height: 14),
-
-        // 分类标签栏 (独立 DpadRegion，防止横向串焦逃逸到上下区域)
-        DpadRegion(
-          horizontalEdge: DpadEdgeBehavior.stop,
-          verticalEdge: DpadEdgeBehavior.leave,
-          child: Row(
-            children: List.generate(_tabs.length, (index) {
+        // 分类标签栏 (独立行)
+        Row(
+          children: List.generate(_tabs.length, (index) {
             final tab = _tabs[index];
             final isSelected = _selectedTabIndex == index;
 
             return Padding(
               padding: const EdgeInsets.only(right: 12),
-              child: DpadFocusable(
+              child: TvFocusable(
+                autofocus: index == 0,
+                enableEffects: false,
                 onSelect: () {
                   setState(() {
                     _selectedTabIndex = index;
                   });
                 },
-                builder: (context, state, child) {
-                  final isFocused = state.focused;
-
+                builder: (context, isFocused, child) {
                   Color? bgColor;
                   Gradient? bgGradient;
                   if (isFocused) {
@@ -187,11 +250,10 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
             );
           }),
         ),
-      ),
 
-        const SizedBox(height: 6),
+        const SizedBox(height: 12),
 
-        // 对应分类内容区域 (单 Tab 按需懒加载，彻底消灭同时加载 3 个 Tab 的严重卡顿)
+        // 对应分类内容区域
         Expanded(
           child: _buildCurrentTab(_selectedTabIndex),
         ),
