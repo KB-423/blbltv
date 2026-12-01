@@ -7,9 +7,11 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -40,19 +42,35 @@ import kotlin.math.roundToInt
  * 架构特性：
  * - 挂载于透明 FlutterView 正下方的原生 SurfaceView，天然支持 10-bit HDR / Dolby Vision 零拷贝直通；
  * - 使用 MergingMediaSource 原生合并 B 站分离 DASH 音视频流；
- * - 单实例原地热切换 MediaSource，避免反复销毁/重建 Surface 与解码器导致的黑屏、冻帧与静音残留。
+ * - 集成网络唤醒锁 (C.WAKE_MODE_NETWORK) 与屏幕常亮 (FLAG_KEEP_SCREEN_ON)；
+ * - 与 Activity 前后台生命周期 (onStart/onStop) 同步，切回前台自动重绑 Surface 并从断点续播，杜绝黑屏。
  */
 @UnstableApi
 class TvMedia3PlayerManager(
     private val activity: Activity,
     private val methodChannel: MethodChannel,
     private val eventChannel: EventChannel
-) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
+) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler, SurfaceHolder.Callback {
 
     companion object {
         private const val TAG = "TvMedia3Player"
         private const val TICK_INTERVAL_MS = 250L
     }
+
+    private data class MountParams(
+        val epoch: Int,
+        val videoUrl: String,
+        val audioUrl: String?,
+        val headers: Map<String, String>,
+        val startPositionMs: Long,
+        val autoPlay: Boolean,
+        val isLive: Boolean,
+        val volume: Double,
+        val rate: Double,
+        val fit: String,
+        val hintWidth: Int,
+        val hintHeight: Int
+    )
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val containerLayout: FrameLayout = FrameLayout(activity).apply {
@@ -65,6 +83,7 @@ class TvMedia3PlayerManager(
     private val surfaceView: SurfaceView = SurfaceView(activity).apply {
         isFocusable = false
         isFocusableInTouchMode = false
+        holder.addCallback(this@TvMedia3PlayerManager)
     }
 
     private var player: ExoPlayer? = null
@@ -75,9 +94,15 @@ class TvMedia3PlayerManager(
     private var currentEpoch: Int = 0
     private var firstFrameEmitted: Boolean = false
     private var isLiveStream: Boolean = false
+    private var hasActiveMedia: Boolean = false
+    private var isAppInBackground: Boolean = false
+    private var wasPlayingBeforeBackground: Boolean = false
+    private var backgroundResumePositionMs: Long = 0L
+    private var keepScreenOnActive: Boolean = false
+
     private var behindLiveWindowRetries: Int = 0
     private var decoderRetries: Int = 0
-    private var lastMountArgs: (() -> Unit)? = null
+    private var lastMountParams: MountParams? = null
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
     private var fitMode: String = "contain"
@@ -121,6 +146,37 @@ class TvMedia3PlayerManager(
         Log.i(TAG, "attachToActivity: attached behind FlutterView (children=${contentView.childCount})")
     }
 
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        if (hasActiveMedia && !isAppInBackground) {
+            player?.setVideoSurfaceView(surfaceView)
+        }
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (hasActiveMedia && !isAppInBackground && videoWidth > 0 && videoHeight > 0) {
+            updateSurfaceLayout()
+        }
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        player?.clearVideoSurfaceHolder(holder)
+    }
+
+    private fun updateKeepScreenOn() {
+        val shouldKeepOn = !isAppInBackground && hasActiveMedia
+        if (keepScreenOnActive == shouldKeepOn) return
+        keepScreenOnActive = shouldKeepOn
+        mainHandler.post {
+            if (shouldKeepOn) {
+                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                surfaceView.keepScreenOn = true
+            } else {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                surfaceView.keepScreenOn = false
+            }
+        }
+    }
+
     private fun ensurePlayer(): ExoPlayer {
         player?.let { return it }
 
@@ -150,6 +206,7 @@ class TvMedia3PlayerManager(
             .setRenderersFactory(renderersFactory)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .setSeekParameters(SeekParameters.DEFAULT)
             .build()
 
@@ -220,14 +277,16 @@ class TvMedia3PlayerManager(
                 if ((error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
                         error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) &&
                     decoderRetries < 1 &&
-                    lastMountArgs != null
+                    lastMountParams != null
                 ) {
                     decoderRetries++
                     Log.w(TAG, "Decoder failed (epoch=$currentEpoch), recreating ExoPlayer and retrying")
-                    val retryAction = lastMountArgs
+                    val retryParams = lastMountParams
                     player?.release()
                     player = null
-                    retryAction?.invoke()
+                    if (retryParams != null && currentEpoch == retryParams.epoch) {
+                        mountMediaInternal(retryParams)
+                    }
                     return
                 }
                 Log.e(
@@ -248,6 +307,65 @@ class TvMedia3PlayerManager(
 
         player = exo
         return exo
+    }
+
+    fun onAppBackground() {
+        mainHandler.post {
+            if (isAppInBackground) return@post
+            isAppInBackground = true
+            val p = player
+            if (hasActiveMedia && p != null) {
+                wasPlayingBeforeBackground = p.playWhenReady || p.isPlaying
+                if (!isLiveStream && p.currentPosition > 0L) {
+                    backgroundResumePositionMs = p.currentPosition
+                }
+                p.pause()
+            } else {
+                wasPlayingBeforeBackground = false
+            }
+            updateKeepScreenOn()
+            emitStateTick()
+        }
+    }
+
+    fun onAppForeground() {
+        mainHandler.post {
+            if (!isAppInBackground) return@post
+            isAppInBackground = false
+            updateKeepScreenOn()
+            val params = lastMountParams
+            if (hasActiveMedia && params != null && currentEpoch == params.epoch) {
+                setSurfaceVisible(true)
+                val p = player
+                if (p == null || p.playbackState == Player.STATE_IDLE || p.playerError != null) {
+                    val resumePos = if (!isLiveStream && backgroundResumePositionMs > 0L) {
+                        backgroundResumePositionMs
+                    } else {
+                        params.startPositionMs
+                    }
+                    mountMediaInternal(
+                        params.copy(
+                            startPositionMs = resumePos,
+                            autoPlay = wasPlayingBeforeBackground
+                        )
+                    )
+                } else {
+                    p.setVideoSurfaceView(surfaceView)
+                    if (wasPlayingBeforeBackground) {
+                        if (isLiveStream) {
+                            p.seekToDefaultPosition()
+                            p.prepare()
+                        } else if (backgroundResumePositionMs > 0L) {
+                            p.seekTo(backgroundResumePositionMs)
+                        }
+                        p.playWhenReady = true
+                        p.play()
+                    }
+                    scheduleTicker()
+                    emitStateTick()
+                }
+            }
+        }
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
@@ -281,18 +399,20 @@ class TvMedia3PlayerManager(
                 }
 
                 mountMedia(
-                    epoch = epoch,
-                    videoUrl = videoUrl,
-                    audioUrl = audioUrl,
-                    headers = headers,
-                    startPositionMs = startPositionMs,
-                    autoPlay = autoPlay,
-                    isLive = isLive,
-                    volume = volume,
-                    rate = rate,
-                    fit = fit,
-                    hintWidth = w,
-                    hintHeight = h
+                    MountParams(
+                        epoch = epoch,
+                        videoUrl = videoUrl,
+                        audioUrl = audioUrl,
+                        headers = headers,
+                        startPositionMs = startPositionMs,
+                        autoPlay = autoPlay,
+                        isLive = isLive,
+                        volume = volume,
+                        rate = rate,
+                        fit = fit,
+                        hintWidth = w,
+                        hintHeight = h
+                    )
                 )
                 result.success(true)
             }
@@ -372,113 +492,85 @@ class TvMedia3PlayerManager(
         }
     }
 
-    private fun mountMedia(
-        epoch: Int,
-        videoUrl: String,
-        audioUrl: String?,
-        headers: Map<String, String>,
-        startPositionMs: Long,
-        autoPlay: Boolean,
-        isLive: Boolean,
-        volume: Double,
-        rate: Double,
-        fit: String,
-        hintWidth: Int,
-        hintHeight: Int
-    ) {
+    private fun mountMedia(params: MountParams) {
         mainHandler.post {
             if (!isAttached) attachToActivity()
-            Log.i(TAG, "mountMedia epoch=$epoch isLive=$isLive startMs=$startPositionMs video=$videoUrl audio=$audioUrl")
-            currentEpoch = epoch
+            Log.i(TAG, "mountMedia epoch=${params.epoch} isLive=${params.isLive} startMs=${params.startPositionMs} video=${params.videoUrl}")
+            currentEpoch = params.epoch
             firstFrameEmitted = false
-            isLiveStream = isLive
+            isLiveStream = params.isLive
+            hasActiveMedia = true
+            backgroundResumePositionMs = params.startPositionMs
+            wasPlayingBeforeBackground = params.autoPlay
             behindLiveWindowRetries = 0
             decoderRetries = 0
-            lastMountArgs = {
-                if (currentEpoch == epoch) {
-                    mountMediaInternal(
-                        epoch = epoch,
-                        videoUrl = videoUrl,
-                        audioUrl = audioUrl,
-                        headers = headers,
-                        startPositionMs = startPositionMs,
-                        autoPlay = autoPlay,
-                        isLive = isLive,
-                        volume = volume,
-                        rate = rate,
-                        fit = fit,
-                        hintWidth = hintWidth,
-                        hintHeight = hintHeight
-                    )
-                }
-            }
-            lastMountArgs?.invoke()
+            lastMountParams = params
+            updateKeepScreenOn()
+            mountMediaInternal(params)
         }
     }
 
-    private fun mountMediaInternal(
-        epoch: Int,
-        videoUrl: String,
-        audioUrl: String?,
-        headers: Map<String, String>,
-        startPositionMs: Long,
-        autoPlay: Boolean,
-        isLive: Boolean,
-        volume: Double,
-        rate: Double,
-        fit: String,
-        hintWidth: Int,
-        hintHeight: Int
-    ) {
-            fitMode = fit
-            if (hintWidth > 0 && hintHeight > 0) {
-                videoWidth = hintWidth
-                videoHeight = hintHeight
-            }
-            setSurfaceVisible(true)
-            updateSurfaceLayout()
+    private fun mountMediaInternal(params: MountParams) {
+        firstFrameEmitted = false
+        fitMode = params.fit
+        if (params.hintWidth > 0 && params.hintHeight > 0) {
+            videoWidth = params.hintWidth
+            videoHeight = params.hintHeight
+        }
+        setSurfaceVisible(true)
+        updateSurfaceLayout()
 
-            val exo = ensurePlayer()
+        val exo = ensurePlayer()
+        exo.setVideoSurfaceView(surfaceView)
 
-            val mutableHeaders = headers.toMutableMap()
-            val uaKey = mutableHeaders.keys.find { it.equals("user-agent", ignoreCase = true) }
-            val userAgent = uaKey?.let { mutableHeaders.remove(it) } ?: "Mozilla/5.0"
+        val mutableHeaders = params.headers.toMutableMap()
+        val uaKey = mutableHeaders.keys.find { it.equals("user-agent", ignoreCase = true) }
+        val userAgent = uaKey?.let { mutableHeaders.remove(it) } ?: "Mozilla/5.0"
 
-            val httpFactory = DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(15_000)
-                .setReadTimeoutMs(15_000)
-                .setUserAgent(userAgent)
-                .setDefaultRequestProperties(mutableHeaders)
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(15_000)
+            .setUserAgent(userAgent)
+            .setDefaultRequestProperties(mutableHeaders)
 
-            val dataFactory = DefaultDataSource.Factory(activity, httpFactory)
-            val sourceFactory = DefaultMediaSourceFactory(dataFactory)
+        val dataFactory = DefaultDataSource.Factory(activity, httpFactory)
+        val sourceFactory = DefaultMediaSourceFactory(dataFactory)
 
-            val videoSource = sourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(videoUrl)))
-            val finalSource = if (!audioUrl.isNullOrBlank()) {
-                val audioSource = sourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(audioUrl)))
-                MergingMediaSource(videoSource, audioSource)
-            } else {
-                videoSource
-            }
+        val videoSource = sourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(params.videoUrl)))
+        val finalSource = if (!params.audioUrl.isNullOrBlank()) {
+            val audioSource = sourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(params.audioUrl)))
+            MergingMediaSource(videoSource, audioSource)
+        } else {
+            videoSource
+        }
 
-            exo.stop()
-            exo.clearMediaItems()
-            exo.volume = (volume / 100.0).toFloat().coerceIn(0f, 1f)
-            exo.setPlaybackSpeed(rate.toFloat().coerceIn(0.25f, 4.0f))
+        exo.stop()
+        exo.clearMediaItems()
+        exo.volume = (params.volume / 100.0).toFloat().coerceIn(0f, 1f)
+        exo.setPlaybackSpeed(params.rate.toFloat().coerceIn(0.25f, 4.0f))
 
-            val initialPos = if (!isLive && startPositionMs > 0L) startPositionMs else C.TIME_UNSET
-            exo.setMediaSource(finalSource, initialPos)
-            exo.playWhenReady = autoPlay
-            exo.prepare()
+        val initialPos = if (!params.isLive && params.startPositionMs > 0L) {
+            params.startPositionMs
+        } else {
+            C.TIME_UNSET
+        }
+        exo.setMediaSource(finalSource, initialPos)
+        exo.playWhenReady = params.autoPlay
+        exo.prepare()
 
-            scheduleTicker()
-            emitStateTick()
+        scheduleTicker()
+        emitStateTick()
     }
 
     private fun stopPlayback(hideSurface: Boolean) {
         mainHandler.removeCallbacks(tickRunnable)
         firstFrameEmitted = false
+        hasActiveMedia = false
+        wasPlayingBeforeBackground = false
+        backgroundResumePositionMs = 0L
+        lastMountParams = null
+        updateKeepScreenOn()
         player?.let { exo ->
             exo.playWhenReady = false
             exo.stop()
@@ -577,6 +669,10 @@ class TvMedia3PlayerManager(
 
     fun dispose() {
         mainHandler.removeCallbacks(tickRunnable)
+        hasActiveMedia = false
+        lastMountParams = null
+        updateKeepScreenOn()
+        surfaceView.holder.removeCallback(this)
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
         eventSink = null

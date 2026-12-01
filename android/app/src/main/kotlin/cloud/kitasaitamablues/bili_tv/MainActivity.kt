@@ -310,8 +310,17 @@ class MainActivity : FlutterActivity() {
         lifecycleChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LIFECYCLE_CHANNEL)
     }
 
+    override fun onStart() {
+        super.onStart()
+        media3PlayerManager?.onAppForeground()
+        try {
+            lifecycleChannel?.invokeMethod("onAppForeground", null)
+        } catch (_: Exception) {}
+    }
+
     override fun onStop() {
         if (!isChangingConfigurations) {
+            media3PlayerManager?.onAppBackground()
             try {
                 lifecycleChannel?.invokeMethod("onAppBackground", null)
             } catch (_: Exception) {}
