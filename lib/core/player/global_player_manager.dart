@@ -194,15 +194,25 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
 
     if (Platform.isAndroid && !debugDisableNativeChannel) {
       _lifecycleChannel.setMethodCallHandler((call) async {
-        if (call.method == 'onAppDestroy' ||
-            call.method == 'onAppBackground') {
-          await stopAndDisposeForExit();
+        switch (call.method) {
+          case 'onAppBackground':
+            await onAppBackground();
+            break;
+          case 'onAppForeground':
+            await onAppForeground();
+            break;
+          case 'onAppDestroy':
+            await stopAndDisposeForExit();
+            break;
         }
       });
     }
 
     ref.onDispose(() {
       _isDisposed = true;
+      if (Platform.isAndroid && !debugDisableNativeChannel) {
+        _lifecycleChannel.setMethodCallHandler(null);
+      }
       _disposeKernelSync();
     });
 
@@ -744,6 +754,35 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
       bitrate: 'DASH Auto',
       isPlaying: state.isPlaying,
     );
+  }
+
+  /// 应用退后台（Activity.onStop 且非配置变更）：保留活跃宿主与会话断点，仅同步暂停状态。
+  Future<void> onAppBackground() {
+    return _enqueue(() async {
+      if (_isDisposed || !ref.mounted) return;
+      if (state.activeOwnerId.isNotEmpty) {
+        _saveSnapshotForOwner(state.activeOwnerId);
+      }
+      if (state.isPlaying || state.isBuffering) {
+        state = state.copyWith(isPlaying: false, isBuffering: false);
+        if (!_playingBroadcast.isClosed) {
+          _playingBroadcast.add(false);
+        }
+        if (!_bufferingBroadcast.isClosed) {
+          _bufferingBroadcast.add(false);
+        }
+      }
+    });
+  }
+
+  /// 应用回前台（Activity.onStart）：保持当前宿主与 epoch 同步，等待原生 Media3 恢复渲染与播控事件。
+  Future<void> onAppForeground() {
+    return _enqueue(() async {
+      if (_isDisposed || !ref.mounted) return;
+      if (state.activeOwnerId.isNotEmpty && _hasLoadedMedia) {
+        state = state.copyWith(clearError: true);
+      }
+    });
   }
 
   Future<void> stopAndDisposeForExit() {
