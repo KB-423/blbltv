@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/tv_theme.dart';
+import '../core/theme/tv_design_system.dart';
 import '../core/tv_ui/tv_ui.dart';
 
-/// TV 加载中状态组件
+/// TV loading state with a quiet ambient surface.
 class TvLoadingView extends StatelessWidget {
   final String message;
 
@@ -11,33 +11,36 @@ class TvLoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(
-            width: 44,
-            height: 44,
-            child: CircularProgressIndicator(
-              strokeWidth: 3.5,
-              valueColor: AlwaysStoppedAnimation<Color>(TvTheme.biliPink),
+      child: Semantics(
+        liveRegion: true,
+        label: message,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                valueColor: AlwaysStoppedAnimation<Color>(tokens.accentCool),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            message,
-            style: const TextStyle(
-              color: TvTheme.tvTextSecondary,
-              fontSize: 16,
+            const SizedBox(height: 18),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: tokens.textSecondary, fontSize: 15),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// TV 错误重试状态组件
+/// TV error state with a measured surface and a single retry action.
 class TvErrorView extends StatelessWidget {
   final String error;
   final VoidCallback onRetry;
@@ -46,61 +49,26 @@ class TvErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: TvTheme.biliPink,
-            size: 56,
-          ),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 48),
-            child: Text(
-              error,
-              textAlign: TextAlign.center,
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: TvTheme.tvTextSecondary,
-                fontSize: 16,
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          TvButton(
-            stableKey: 'status.error.retry',
-            autofocus: true,
-            onClick: onRetry,
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.refresh_rounded,
-                  size: 20,
-                  color: TvTheme.tvTextPrimary,
-                ),
-                SizedBox(width: 8),
-                Text(
-                  '重新加载',
-                  style: TextStyle(
-                    color: TvTheme.tvTextPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      child: _StatusPanel(
+        icon: Icons.wifi_off_rounded,
+        iconColor: tokens.danger,
+        title: '内容暂时不可用',
+        message: error,
+        action: TvButton(
+          stableKey: 'status.error.retry',
+          autofocus: true,
+          onClick: onRetry,
+          leading: const Icon(Icons.refresh_rounded, size: 19),
+          child: const Text('重新加载'),
+        ),
       ),
     );
   }
 }
 
-/// TV 空内容状态组件
+/// TV empty state with an optional refresh action.
 class TvEmptyView extends StatelessWidget {
   final String message;
   final VoidCallback? onRefresh;
@@ -109,35 +77,94 @@ class TvEmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return Center(
+      child: _StatusPanel(
+        icon: Icons.video_library_outlined,
+        iconColor: tokens.textMuted,
+        title: message,
+        message: '这里还没有可展示的内容',
+        action: onRefresh == null
+            ? null
+            : TvButton(
+                stableKey: 'status.empty.refresh',
+                variant: TvButtonVariant.outlined,
+                autofocus: true,
+                onClick: onRefresh,
+                leading: const Icon(Icons.refresh_rounded, size: 18),
+                child: const Text('刷新'),
+              ),
+      ),
+    );
+  }
+}
+
+class _StatusPanel extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  const _StatusPanel({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 560),
+      padding: const EdgeInsetsDirectional.fromSTEB(34, 30, 34, 30),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          tokens.glassStrong,
+          tokens.canvas.withValues(alpha: 0.34),
+        ),
+        borderRadius: tokens.panelRadius,
+        border: Border.all(color: tokens.hairline),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.inbox_rounded,
-            size: 56,
-            color: TvTheme.tvTextDisabled,
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              color: Color.alphaBlend(
+                iconColor.withValues(alpha: 0.13),
+                tokens.glass,
+              ),
+              borderRadius: tokens.cardRadius,
+              border: Border.all(color: iconColor.withValues(alpha: 0.26)),
+            ),
+            child: Icon(icon, color: iconColor, size: 28),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 18),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: tokens.textPrimary,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 9),
           Text(
             message,
-            style: const TextStyle(
-              color: TvTheme.tvTextSecondary,
-              fontSize: 16,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: tokens.textSecondary,
+              fontSize: 14,
+              height: 1.45,
             ),
           ),
-          if (onRefresh != null) ...[
-            const SizedBox(height: 18),
-            TvButton(
-              stableKey: 'status.empty.refresh',
-              autofocus: true,
-              onClick: onRefresh,
-              child: const Text(
-                '刷新',
-                style: TextStyle(color: Colors.white, fontSize: 14),
-              ),
-            ),
-          ],
+          if (action != null) ...[const SizedBox(height: 22), action!],
         ],
       ),
     );

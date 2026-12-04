@@ -43,5 +43,16 @@ class Formatters {
     }
     return '看到 ${formatDuration(progress)}';
   }
-}
 
+  /// Formats a Unix timestamp for recent-history metadata without introducing
+  /// clock-dependent labels into the page model.
+  static String formatDateTime(int unixSeconds) {
+    if (unixSeconds <= 0) return '';
+    final time = DateTime.fromMillisecondsSinceEpoch(unixSeconds * 1000);
+    final month = time.month.toString().padLeft(2, '0');
+    final day = time.day.toString().padLeft(2, '0');
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$month-$day $hour:$minute';
+  }
+}

@@ -15,9 +15,10 @@
         android:required="false" />
 
     <application
-        android:label="bili_tv"
+        android:label="Bili for TV"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/tv_banner"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"

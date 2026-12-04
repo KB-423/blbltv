@@ -265,7 +265,7 @@ void main() {
 
         final primaryFocus = FocusManager.instance.primaryFocus;
         expect(primaryFocus, isNotNull);
-        expect(primaryFocus!.debugLabel, 'RecommendRailCard_10');
+        expect(primaryFocus!.debugLabel, 'RecommendRailCard_BVLong10');
 
         // 验证 ScrollController 已居中对齐至 index=10
         final listView = tester.widget<ListView>(find.byType(ListView));
@@ -273,7 +273,8 @@ void main() {
         final expectedOffset = TvCenterLockedScrollHelper.computeTargetOffset(
           controller: scrollController,
           index: 10,
-          itemExtent: 88.0,
+          itemExtent: 98.0,
+          additionalLeadingExtent: 4.0,
         );
         expect(expectedOffset, isNotNull);
         expect(

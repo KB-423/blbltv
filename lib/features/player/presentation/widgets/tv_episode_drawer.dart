@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/video/video_part_model.dart';
 
@@ -133,6 +133,7 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return TvFocusScope(
       stableKey: 'modal.player.episodeDrawer',
       modal: true,
@@ -149,8 +150,13 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
         child: Container(
           width: 420,
           height: double.infinity,
-          color: TvTheme.tvSurface.withValues(alpha: 0.96),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          decoration: BoxDecoration(
+            color: tokens.surfaceRaised.withValues(alpha: 0.96),
+            border: BorderDirectional(
+              start: BorderSide(color: tokens.hairline),
+            ),
+          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(24, 32, 24, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -162,8 +168,8 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                     children: [
                       Text(
                         widget.drawerTitle,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
@@ -171,8 +177,8 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                       const SizedBox(width: 8),
                       Text(
                         widget.countLabel ?? '(${widget.episodes.length})',
-                        style: const TextStyle(
-                          color: Colors.white54,
+                        style: TextStyle(
+                          color: tokens.textSecondary,
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
@@ -188,9 +194,9 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 '使用遥控器上下键浏览，按确定键切换',
-                style: TextStyle(color: TvTheme.tvTextSecondary, fontSize: 12),
+                style: TextStyle(color: tokens.textSecondary, fontSize: 12),
               ),
               const SizedBox(height: 16),
 
@@ -242,16 +248,16 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: isCurrent
-                                      ? TvTheme.biliPink
-                                      : Colors.white12,
-                                  borderRadius: BorderRadius.circular(4),
+                                      ? tokens.accent
+                                      : tokens.glass,
+                                  borderRadius: tokens.cardRadius,
                                 ),
                                 child: Text(
                                   item.title,
                                   style: TextStyle(
                                     color: isCurrent
-                                        ? Colors.white
-                                        : Colors.white70,
+                                        ? tokens.canvas
+                                        : tokens.textSecondary,
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -267,8 +273,8 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: isCurrent
-                                        ? TvTheme.biliPinkLight
-                                        : Colors.white,
+                                        ? tokens.accent
+                                        : tokens.textPrimary,
                                     fontSize: 14,
                                     fontWeight: isCurrent
                                         ? FontWeight.w600
@@ -287,19 +293,17 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: TvTheme.biliPink.withValues(
-                                      alpha: 0.2,
-                                    ),
-                                    borderRadius: BorderRadius.circular(4),
+                                    color: tokens.accent.withValues(alpha: 0.2),
+                                    borderRadius: tokens.cardRadius,
                                     border: Border.all(
-                                      color: TvTheme.biliPink,
+                                      color: tokens.accent,
                                       width: 0.8,
                                     ),
                                   ),
                                   child: Text(
                                     item.badge!,
-                                    style: const TextStyle(
-                                      color: TvTheme.biliPink,
+                                    style: TextStyle(
+                                      color: tokens.accent,
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -316,7 +320,7 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                                     item.durationSeconds!,
                                   ),
                                   style: TextStyle(
-                                    color: Colors.white38,
+                                    color: tokens.textMuted,
                                     fontSize: 12,
                                     fontFamily: 'monospace',
                                   ),

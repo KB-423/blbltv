@@ -19,18 +19,24 @@ abstract final class TvButtonDefaults {
         return TvMaterialInteractiveStyle(
           containerColor: scheme.primary,
           contentColor: scheme.onPrimary,
-          focusedContainerColor: scheme.focus,
-          focusedContentColor: scheme.surface,
-          pressedContainerColor: scheme.onPrimary,
-          pressedContentColor: scheme.primary,
+          focusedContainerColor: scheme.surfaceVariant,
+          focusedContentColor: scheme.onPrimary,
+          pressedContainerColor: Color.alphaBlend(
+            scheme.primary.withValues(alpha: 0.78),
+            scheme.surface,
+          ),
+          pressedContentColor: scheme.onPrimary,
           disabledContainerColor: scheme.disabledContainer,
           disabledContentColor: scheme.disabledContent,
           selectedContainerColor: scheme.primary,
           selectedContentColor: scheme.onPrimary,
-          border: BorderSide.none,
-          focusedBorder: BorderSide(color: scheme.focus, width: 2),
-          selectedBorder: BorderSide.none,
-          shape: theme.shapes.medium,
+          border: BorderSide(color: const Color(0x00000000), width: 1.3),
+          focusedBorder: BorderSide(color: scheme.focus, width: 1.3),
+          selectedBorder: BorderSide(
+            color: const Color(0x00000000),
+            width: 1.3,
+          ),
+          shape: theme.shapes.pill,
           focusScale: theme.focusScale,
           pressedScale: theme.pressedScale,
           glowBlur: theme.focusGlowBlur,
@@ -42,18 +48,21 @@ abstract final class TvButtonDefaults {
         return TvMaterialInteractiveStyle(
           containerColor: const Color(0x00000000),
           contentColor: scheme.onSurface,
-          focusedContainerColor: scheme.focus,
-          focusedContentColor: scheme.surface,
-          pressedContainerColor: scheme.primary,
+          focusedContainerColor: scheme.surfaceVariant,
+          focusedContentColor: scheme.onPrimary,
+          pressedContainerColor: scheme.surfaceVariant,
           pressedContentColor: scheme.onPrimary,
           disabledContainerColor: scheme.disabledContainer,
           disabledContentColor: scheme.disabledContent,
           selectedContainerColor: scheme.surfaceVariant,
-          selectedContentColor: scheme.primary,
-          border: BorderSide(color: scheme.outline),
-          focusedBorder: BorderSide(color: scheme.focus, width: 2),
-          selectedBorder: BorderSide(color: scheme.primary, width: 1.5),
-          shape: theme.shapes.medium,
+          selectedContentColor: scheme.onSurface,
+          border: BorderSide(color: scheme.outline, width: 1.3),
+          focusedBorder: BorderSide(color: scheme.focus, width: 1.3),
+          selectedBorder: BorderSide(
+            color: scheme.primary.withValues(alpha: 0.64),
+            width: 1.3,
+          ),
+          shape: theme.shapes.pill,
           focusScale: theme.focusScale,
           pressedScale: theme.pressedScale,
           glowBlur: theme.focusGlowBlur,
@@ -65,18 +74,24 @@ abstract final class TvButtonDefaults {
         return TvMaterialInteractiveStyle(
           containerColor: const Color(0x00000000),
           contentColor: scheme.onSurface,
-          focusedContainerColor: scheme.focus,
-          focusedContentColor: scheme.surface,
-          pressedContainerColor: scheme.primary,
+          focusedContainerColor: scheme.surfaceVariant,
+          focusedContentColor: scheme.onPrimary,
+          pressedContainerColor: scheme.surfaceVariant,
           pressedContentColor: scheme.onPrimary,
           disabledContainerColor: const Color(0x00000000),
           disabledContentColor: scheme.disabledContent,
-          selectedContainerColor: scheme.surfaceVariant,
-          selectedContentColor: scheme.primary,
-          border: BorderSide.none,
-          focusedBorder: BorderSide.none,
-          selectedBorder: BorderSide.none,
-          shape: theme.shapes.small,
+          selectedContainerColor: Color.alphaBlend(
+            scheme.primary.withValues(alpha: 0.08),
+            scheme.surface.withValues(alpha: 0.64),
+          ),
+          selectedContentColor: scheme.onSurface,
+          border: BorderSide(color: const Color(0x00000000), width: 1.2),
+          focusedBorder: BorderSide(color: scheme.focus, width: 1.2),
+          selectedBorder: BorderSide(
+            color: scheme.primary.withValues(alpha: 0.48),
+            width: 1.2,
+          ),
+          shape: theme.shapes.pill,
           focusScale: theme.focusScale,
           pressedScale: theme.pressedScale,
           glowBlur: theme.focusGlowBlur,
@@ -85,7 +100,37 @@ abstract final class TvButtonDefaults {
           curve: theme.animationCurve,
         );
       case TvButtonVariant.wide:
-        return base;
+        return TvMaterialInteractiveStyle(
+          containerColor: base.containerColor,
+          contentColor: base.contentColor,
+          focusedContainerColor: base.focusedContainerColor,
+          focusedContentColor: base.focusedContentColor,
+          pressedContainerColor: base.pressedContainerColor,
+          pressedContentColor: base.pressedContentColor,
+          disabledContainerColor: base.disabledContainerColor,
+          disabledContentColor: base.disabledContentColor,
+          selectedContainerColor: base.selectedContainerColor,
+          selectedContentColor: base.selectedContentColor,
+          border: BorderSide(
+            color: const Color(0x00000000),
+            width: base.focusedBorder.width,
+          ),
+          focusedBorder: BorderSide(
+            color: base.focusedBorder.color,
+            width: base.focusedBorder.width,
+          ),
+          selectedBorder: BorderSide(
+            color: const Color(0x00000000),
+            width: base.focusedBorder.width,
+          ),
+          shape: theme.shapes.pill,
+          focusScale: base.focusScale,
+          pressedScale: base.pressedScale,
+          glowBlur: base.glowBlur,
+          glowAlpha: base.glowAlpha,
+          duration: base.duration,
+          curve: base.curve,
+        );
     }
   }
 }
@@ -103,6 +148,7 @@ class TvButton extends StatelessWidget {
   final double? focusOrder;
   final VoidCallback? onClick;
   final VoidCallback? onLongClick;
+  final ValueChanged<bool>? onFocusChange;
   final TvDirectionCallback? onDirection;
   final Map<TraversalDirection, TvFocusRedirect> focusProperties;
   final String? semanticLabel;
@@ -125,6 +171,7 @@ class TvButton extends StatelessWidget {
     this.focusOrder,
     this.onClick,
     this.onLongClick,
+    this.onFocusChange,
     this.onDirection,
     this.focusProperties = const {},
     this.semanticLabel,
@@ -162,14 +209,15 @@ class TvButton extends StatelessWidget {
       focusOrder: focusOrder,
       onClick: onClick,
       onLongClick: onLongClick,
+      onFocusChange: onFocusChange,
       onDirection: onDirection,
       focusProperties: focusProperties,
       semanticLabel: semanticLabel,
       padding:
           padding ??
           EdgeInsets.symmetric(
-            horizontal: variant == TvButtonVariant.wide ? 28 : 20,
-            vertical: 12,
+            horizontal: variant == TvButtonVariant.wide ? 22 : 16,
+            vertical: 10,
           ),
       style: style,
       child: ConstrainedBox(
@@ -322,6 +370,7 @@ class TvIconButton extends StatelessWidget {
       onClick: onClick,
       onLongClick: onLongClick,
       semanticLabel: semanticLabel,
+      padding: const EdgeInsets.all(10),
       child: SizedBox.square(
         dimension: iconSize ?? 24,
         child: Center(child: icon),

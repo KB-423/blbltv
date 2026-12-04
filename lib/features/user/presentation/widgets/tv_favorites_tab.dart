@@ -129,8 +129,8 @@ class _TvFavoritesTabState extends ConsumerState<TvFavoritesTab> {
           itemCount: items.length,
           crossAxisCount: 3,
           childAspectRatio: 1.22,
-          crossAxisSpacing: 22,
-          mainAxisSpacing: 20,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 16,
           contentPadding: const EdgeInsets.symmetric(
             vertical: 14,
             horizontal: 6,

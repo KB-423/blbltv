@@ -27,6 +27,7 @@ dependencies:
   json_annotation: ^4.12.0
   crypto: ^3.0.8
   ffi: ^2.1.3
+  flutter_native_splash: ^2.4.8
   qr_flutter: ^4.1.0
 dev_dependencies:
   flutter_test:
@@ -40,6 +41,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/brand/bilibili_splash_2233.png
+    - assets/brand/bilibili_wordmark.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

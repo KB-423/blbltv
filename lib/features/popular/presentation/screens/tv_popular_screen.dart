@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/video/video_item_model.dart';
@@ -27,8 +28,9 @@ class TvPopularScreen extends ConsumerStatefulWidget {
 }
 
 class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
-  final FocusNode _playerFocusNode =
-      FocusNode(debugLabel: 'PopularScreenPlayerFocus');
+  final FocusNode _playerFocusNode = FocusNode(
+    debugLabel: 'PopularScreenPlayerFocus',
+  );
 
   bool _showChannelHUD = false;
   Timer? _channelHudTimer;
@@ -67,8 +69,16 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
     HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     _channelHudTimer?.cancel();
     _playerFocusNode.dispose();
-    // 切换离开热门页时保存会话快照并切断播放器音频
-    _playerNotifier?.pauseAndStopAudio();
+    // 离开页面时延后一拍停止播放，避免在组件卸载阶段修改 Riverpod 状态。
+    final notifier = _playerNotifier;
+    if (notifier != null) {
+      unawaited(
+        Future<void>.microtask(notifier.pauseAndStopAudio)
+            .catchError((Object error, StackTrace stack) {
+              debugPrint('[TvPopularScreen] 停止播放器失败: $error');
+            }),
+      );
+    }
     super.dispose();
   }
 
@@ -88,30 +98,37 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final feedState = ref.watch(popularFeedProvider);
-    final isPurePlayback = ref.watch(popularPlayerProvider.select((s) => s.isPurePlayback));
-    final currentVideo = ref.watch(popularPlayerProvider.select((s) => s.currentVideo));
+    final isPurePlayback = ref.watch(
+      popularPlayerProvider.select((s) => s.isPurePlayback),
+    );
+    final currentVideo = ref.watch(
+      popularPlayerProvider.select((s) => s.currentVideo),
+    );
     final currentIndex = ref.watch(popularCurrentIndexProvider);
-    final isPlaying = ref.watch(popularPlayerProvider.select((s) => s.isPlaying));
+    final isPlaying = ref.watch(
+      popularPlayerProvider.select((s) => s.isPlaying),
+    );
     final notifier = ref.read(popularPlayerProvider.notifier);
 
     // 焦点自愈机制 (按状态变化选择性响应，避免 60fps 刷新触发)
-    ref.listen(
-      popularPlayerProvider.select((s) => s.isPurePlayback),
-      (prev, nextPure) {
-        final prevPure = prev ?? false;
-        // 1. 进入纯享模式，焦点锚定到全屏播放器按键节点
-        if (nextPure) {
-          if (!prevPure) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _playerFocusNode.canRequestFocus) {
-                _playerFocusNode.requestFocus();
-              }
-            });
-          }
+    ref.listen(popularPlayerProvider.select((s) => s.isPurePlayback), (
+      prev,
+      nextPure,
+    ) {
+      final prevPure = prev ?? false;
+      // 1. 进入纯享模式，焦点锚定到全屏播放器按键节点
+      if (nextPure) {
+        if (!prevPure) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _playerFocusNode.canRequestFocus) {
+              _playerFocusNode.requestFocus();
+            }
+          });
         }
-      },
-    );
+      }
+    });
 
     if (feedState.isLoading && feedState.videos.isEmpty) {
       return const Scaffold(
@@ -182,11 +199,11 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
               bottom: 0,
               child: AnimatedSlide(
                 offset: isRailVisible ? Offset.zero : const Offset(-1.2, 0),
-                duration: const Duration(milliseconds: 320),
-                curve: Curves.easeOutCubic,
+                duration: resolveTvMotion(context, tokens.motionSlow),
+                curve: tokens.enterCurve,
                 child: AnimatedOpacity(
                   opacity: isRailVisible ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 260),
+                  duration: resolveTvMotion(context, tokens.motionMedium),
                   child: ExcludeFocus(
                     excluding: !isRailVisible,
                     child: const TvPopularRail(),
@@ -206,7 +223,9 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
     bool isPlaying,
     PopularState feedState,
   ) {
-    final current = currentVideo ??
+    final tokens = TvDesignSystem.of(context);
+    final current =
+        currentVideo ??
         (feedState.videos.isNotEmpty &&
                 currentIndex >= 0 &&
                 currentIndex < feedState.videos.length
@@ -219,26 +238,23 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
 
     return Positioned(
       key: const ValueKey('popular_channel_hud'),
-      left: 48,
+      left: tokens.pageInset - 8,
       bottom: 48,
       child: AnimatedOpacity(
         opacity: _showChannelHUD ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 250),
+        duration: resolveTvMotion(context, tokens.motionMedium),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          duration: resolveTvMotion(context, tokens.motionFast),
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 18, 11),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.88),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.16),
-              width: 1.0,
-            ),
+            color: tokens.surfaceRaised.withValues(alpha: 0.94),
+            borderRadius: tokens.panelRadius,
+            border: Border.all(color: tokens.hairline),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.65),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
+                color: tokens.shadow.withValues(alpha: 0.68),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
               ),
             ],
           ),
@@ -250,14 +266,14 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: rank <= 3
-                      ? const Color(0xFFFF6699)
-                      : Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
+                      ? tokens.accent.withValues(alpha: 0.18)
+                      : tokens.glass,
+                  borderRadius: tokens.cardRadius,
                 ),
                 child: Text(
                   'TOP $rank',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: rank <= 3 ? tokens.accent : tokens.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                   ),
@@ -266,11 +282,9 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
               const SizedBox(width: 12),
               // 播放状态图标
               Icon(
-                isPlaying
-                    ? Icons.play_arrow_rounded
-                    : Icons.pause_rounded,
+                isPlaying ? Icons.play_arrow_rounded : Icons.pause_rounded,
                 size: 20,
-                color: Colors.white70,
+                color: tokens.textSecondary,
               ),
               const SizedBox(width: 8),
               // 视频标题与 UP 主
@@ -284,8 +298,8 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
                       current.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -293,8 +307,8 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
                     const SizedBox(height: 3),
                     Text(
                       '${(current.owner?.name.isNotEmpty == true ? current.owner!.name : "UP主")} · ${Formatters.formatCount(current.stat?.view)}播放',
-                      style: const TextStyle(
-                        color: Colors.white54,
+                      style: TextStyle(
+                        color: tokens.textSecondary,
                         fontSize: 12,
                       ),
                     ),

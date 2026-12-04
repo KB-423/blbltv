@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/player/global_player_manager.dart';
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../models/video/play_url_model.dart';
@@ -26,22 +26,18 @@ class TvLivePlayerScreen extends ConsumerStatefulWidget {
   final int roomId;
   final LiveRoomItemModel? room;
 
-  const TvLivePlayerScreen({
-    super.key,
-    required this.roomId,
-    this.room,
-  });
+  const TvLivePlayerScreen({super.key, required this.roomId, this.room});
 
   @override
-  ConsumerState<TvLivePlayerScreen> createState() =>
-      _TvLivePlayerScreenState();
+  ConsumerState<TvLivePlayerScreen> createState() => _TvLivePlayerScreenState();
 }
 
 class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
     with WidgetsBindingObserver {
   final FocusNode _videoFocusNode = FocusNode(debugLabel: 'LiveVideoFocus');
-  final FocusNode _playPauseFocusNode =
-      FocusNode(debugLabel: 'LivePlayPauseBtn');
+  final FocusNode _playPauseFocusNode = FocusNode(
+    debugLabel: 'LivePlayPauseBtn',
+  );
 
   bool _isExiting = false;
   LivePlayerNotifier? _playerNotifier;
@@ -122,16 +118,19 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final playerState = ref.watch(livePlayerProvider(widget.roomId));
     final notifier = ref.read(livePlayerProvider(widget.roomId).notifier);
     _playerNotifier = notifier;
 
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
     final isKernelBound = ref.watch(
-      globalPlayerManagerProvider
-          .select((s) => s.activeOwnerId == 'live:${widget.roomId}'),
+      globalPlayerManagerProvider.select(
+        (s) => s.activeOwnerId == 'live:${widget.roomId}',
+      ),
     );
-    final hasKernelVideo = isKernelBound &&
+    final hasKernelVideo =
+        isKernelBound &&
         ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
 
     // 焦点自愈：控制栏隐藏时将焦点安全归还视频画面；呼出时聚焦控制按钮
@@ -175,7 +174,9 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
         enabled: playerState.showControls,
         onBack: notifier.hideControls,
         child: Scaffold(
-          backgroundColor: isHdrSurfaceActive ? Colors.transparent : Colors.black,
+          backgroundColor: isHdrSurfaceActive
+              ? Colors.transparent
+              : Colors.black,
           body: Stack(
             fit: StackFit.expand,
             children: [
@@ -185,109 +186,103 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
                 focusNode: _videoFocusNode,
                 autofocus: true,
                 enableEffects: false,
-              onSelect: () {
-                notifier.togglePlay();
-                notifier.showControlsTemporarily();
-              },
-              onDirection: (direction) {
-                if (direction == TraversalDirection.down ||
-                    direction == TraversalDirection.up) {
+                onSelect: () {
+                  notifier.togglePlay();
                   notifier.showControlsTemporarily();
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) {
-                      _playPauseFocusNode.requestFocus();
-                    }
-                  });
-                  return true;
-                }
-                return false;
-              },
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  notifier.toggleControls();
-                  _videoFocusNode.requestFocus();
                 },
-                child: Center(
-                  child: hasKernelVideo
-                      ? const TvVideoViewport(
-                          fit: BoxFit.contain,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ),
-
-            // 2. 缓冲动画
-            if (playerState.isLoading || playerState.isBuffering)
-              const Center(
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3.0,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      TvTheme.biliPink,
-                    ),
+                onDirection: (direction) {
+                  if (direction == TraversalDirection.down ||
+                      direction == TraversalDirection.up) {
+                    notifier.showControlsTemporarily();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) {
+                        _playPauseFocusNode.requestFocus();
+                      }
+                    });
+                    return true;
+                  }
+                  return false;
+                },
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    notifier.toggleControls();
+                    _videoFocusNode.requestFocus();
+                  },
+                  child: Center(
+                    child: hasKernelVideo
+                        ? const TvVideoViewport(fit: BoxFit.contain)
+                        : const SizedBox.shrink(),
                   ),
                 ),
               ),
 
-            // 3. 极客调试面板
-            if (showDebugOverlay)
-              Positioned(
-                top: 20,
-                left: 20,
-                child: TvPlayerDebugOverlay(
-                  title: '$title ($subtitle)',
-                  qn: 10000,
-                  cdnUrl: playerState.streamUrl,
+              // 2. 缓冲动画
+              if (playerState.isLoading || playerState.isBuffering)
+                Center(
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3.0,
+                      valueColor: AlwaysStoppedAnimation<Color>(tokens.accent),
+                    ),
+                  ),
                 ),
-              ),
 
-            // 4. 错误提示
-            if (playerState.error != null && !playerState.isLoading)
-              Center(
-                child: TvErrorView(
-                  error: playerState.error!,
-                  onRetry: () => notifier.retry(),
+              // 3. 极客调试面板
+              if (showDebugOverlay)
+                Positioned(
+                  top: 20,
+                  left: 20,
+                  child: TvPlayerDebugOverlay(
+                    title: '$title ($subtitle)',
+                    qn: 10000,
+                    cdnUrl: playerState.streamUrl,
+                  ),
                 ),
-              ),
 
-            // 5. 直播控制栏 (isLive: true)
-            if (playerState.showControls)
-              TvPlayerControls(
-                title: title,
-                subtitle: subtitle,
-                badgeText: '🔴 直播中',
-                badgeColor: Colors.redAccent,
-                onlineCount: playerState.onlineCount,
-                isLive: true,
-                isPlaying: playerState.isPlaying,
-                position: Duration.zero,
-                duration: Duration.zero,
-                currentQn: 10000,
-                qualities: const [
-                  VideoQualityItem(qn: 10000, desc: '原画'),
-                ],
-                showDebugOverlay: showDebugOverlay,
-                playPauseFocusNode: _playPauseFocusNode,
-                onFocusVideo: () => _videoFocusNode.requestFocus(),
-                onUserInteraction: notifier.showControlsTemporarily,
-                onToggleDebugOverlay: () =>
-                    ref.read(playerDebugOverlayProvider.notifier).toggle(),
-                onTogglePlay: notifier.togglePlay,
-                onSeekBackward: () {},
-                onSeekForward: () {},
-                onOpenQuality: () {},
-                onBack: () {
-                  notifier.pauseAndStopAudio();
-                  _safeNavigateBack(context, RoutePaths.live);
-                },
-              ),
-          ],
+              // 4. 错误提示
+              if (playerState.error != null && !playerState.isLoading)
+                Center(
+                  child: TvErrorView(
+                    error: playerState.error!,
+                    onRetry: () => notifier.retry(),
+                  ),
+                ),
+
+              // 5. 直播控制栏 (isLive: true)
+              if (playerState.showControls)
+                TvPlayerControls(
+                  title: title,
+                  subtitle: subtitle,
+                  badgeText: '🔴 直播中',
+                  badgeColor: Colors.redAccent,
+                  onlineCount: playerState.onlineCount,
+                  isLive: true,
+                  isPlaying: playerState.isPlaying,
+                  position: Duration.zero,
+                  duration: Duration.zero,
+                  currentQn: 10000,
+                  qualities: const [VideoQualityItem(qn: 10000, desc: '原画')],
+                  showDebugOverlay: showDebugOverlay,
+                  playPauseFocusNode: _playPauseFocusNode,
+                  onFocusVideo: () => _videoFocusNode.requestFocus(),
+                  onUserInteraction: notifier.showControlsTemporarily,
+                  onToggleDebugOverlay: () =>
+                      ref.read(playerDebugOverlayProvider.notifier).toggle(),
+                  onTogglePlay: notifier.togglePlay,
+                  onSeekBackward: () {},
+                  onSeekForward: () {},
+                  onOpenQuality: () {},
+                  onBack: () {
+                    notifier.pauseAndStopAudio();
+                    _safeNavigateBack(context, RoutePaths.live);
+                  },
+                ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

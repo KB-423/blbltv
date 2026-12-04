@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/storage/storage_service.dart';
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
+import '../../../../widgets/tv_page_header.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../user/presentation/providers/auth_provider.dart';
 
@@ -69,6 +70,7 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final storage = ref.watch(storageServiceProvider);
     final authState = ref.watch(authProvider);
     final displayCapability = ref.watch(displayCapabilityProvider);
@@ -82,8 +84,8 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
         icon: Icons.hdr_on_rounded,
         badge: displayCapability.isHdrSupported ? '支持 HDR' : '仅 SDR',
         badgeColor: displayCapability.isHdrSupported
-            ? Colors.greenAccent
-            : Colors.white38,
+            ? tokens.success
+            : tokens.textMuted,
         autofocus: true,
         onSelect: () {
           _showNotice(
@@ -102,8 +104,8 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
           icon: Icons.developer_mode_rounded,
           badge: storage.debugSimulateHdrSupport ? '模拟开启' : '真实状态',
           badgeColor: storage.debugSimulateHdrSupport
-              ? Colors.cyanAccent
-              : Colors.white38,
+              ? tokens.accentCool
+              : tokens.textMuted,
           onSelect: () async {
             final next = !storage.debugSimulateHdrSupport;
             await storage.setDebugSimulateHdrSupport(next);
@@ -121,7 +123,7 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
         subtitle: '当前：${_getQualityName(currentQn)}  (按确定键循环切换)',
         icon: Icons.high_quality_rounded,
         badge: _getQualityBadge(currentQn),
-        badgeColor: TvTheme.biliBlue,
+        badgeColor: tokens.accentCool,
         onSelect: () async {
           final currentIndex = _qualityOptions.indexOf(currentQn);
           final nextIndex = (currentIndex + 1) % _qualityOptions.length;
@@ -137,7 +139,7 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
         subtitle: '硬解优先 (自动调度 MediaCodec / D3D11VA / 系统硬件加速，降低发热与丢帧)',
         icon: Icons.memory_rounded,
         badge: '硬解优先',
-        badgeColor: Colors.tealAccent,
+        badgeColor: tokens.success,
         onSelect: () {
           _showNotice('当前已强制锁定系统硬件加速，遇到不支持规格时自动软解兜底');
         },
@@ -149,7 +151,7 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
               'UID: ${authState.user!.mid} | 状态: ${authState.user!.vipStatus == 1 ? "哔哩哔哩大会员" : "普通用户"} (按确定键退出登录)',
           icon: Icons.account_circle_outlined,
           badge: '退出登录',
-          badgeColor: Colors.orangeAccent,
+          badgeColor: tokens.warning,
           onSelect: () async {
             await ref.read(authProvider.notifier).logout();
             if (!mounted) return;
@@ -161,7 +163,7 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
         subtitle: '版本 v1.0.0 (仅供个人技术研究与大屏跨端架构学习交流，非商业运营)',
         icon: Icons.info_outline_rounded,
         badge: 'v1.0.0',
-        badgeColor: Colors.white38,
+        badgeColor: tokens.textMuted,
         onSelect: () {
           _showNotice('Bili for TV 大屏客户端 - 纯技术学习交流开源研究项目');
         },
@@ -169,15 +171,16 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
     ];
 
     return TvScaffold(
-      header: Row(
-        children: [
-          Text('系统与播放设置', style: Theme.of(context).textTheme.headlineMedium),
-        ],
+      header: const TvPageHeader(
+        eyebrow: '播放与系统',
+        title: '系统与播放设置',
+        description: '调整大屏画质、硬件解码与账号偏好',
       ),
       body: TvLazyColumn(
         state: _settingsListState,
         itemCount: settingsItems.length,
         spacing: 14,
+        contentPadding: const EdgeInsets.all(6),
         focusGroupKey: 'settings.list',
         memoryKey: 'settings.list',
         itemBuilder: (context, index) => settingsItems[index],
@@ -194,11 +197,21 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
     required VoidCallback onSelect,
     bool autofocus = false,
   }) {
+    final tokens = TvDesignSystem.of(context);
     return TvListItem(
       stableKey: 'settings.item.$title',
       autofocus: autofocus,
       onClick: onSelect,
-      leading: Icon(icon, size: 22),
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: tokens.glass,
+          borderRadius: tokens.cardRadius,
+          border: Border.all(color: tokens.hairline),
+        ),
+        child: Icon(icon, size: 21),
+      ),
       headline: Text(title),
       supportingText: Text(subtitle),
       trailing: Row(
@@ -207,16 +220,17 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(TvTheme.radiusPill),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+              color: Color.alphaBlend(
+                badgeColor.withValues(alpha: 0.10),
+                tokens.glass,
+              ),
+              borderRadius: tokens.pillRadius,
+              border: Border.all(color: badgeColor.withValues(alpha: 0.28)),
             ),
             child: Text(
               badge,
               style: TextStyle(
-                color: badgeColor == Colors.white38
-                    ? TvTheme.tvTextSecondary
-                    : Colors.white.withValues(alpha: 0.90),
+                color: badgeColor,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),

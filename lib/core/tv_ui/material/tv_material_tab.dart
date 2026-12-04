@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../theme/tv_design_system.dart';
 import '../../tv_focus/tv_focus.dart';
 import '../foundation/tv_foundation.dart';
 import 'tv_material_theme.dart';
@@ -53,9 +54,12 @@ class TvTab extends StatelessWidget {
       builder: (context, focused, child) {
         final color = !enabled
             ? theme.colorScheme.disabledContent
+            : focused
+            ? theme.colorScheme.onPrimary
             : selected
-            ? theme.colorScheme.primary
+            ? theme.colorScheme.onSurface
             : theme.colorScheme.onSurfaceVariant;
+        final duration = resolveTvMotion(context, theme.animationDuration);
         return Semantics(
           container: true,
           selected: selected,
@@ -65,30 +69,49 @@ class TvTab extends StatelessWidget {
           button: true,
           onTap: enabled ? onClick : null,
           child: AnimatedContainer(
-            duration: theme.animationDuration,
+            duration: duration,
             curve: theme.animationCurve,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               color: focused
-                  ? theme.colorScheme.focus
-                  : selected
                   ? theme.colorScheme.surfaceVariant
+                  : selected
+                  ? Color.alphaBlend(
+                      theme.colorScheme.primary.withValues(alpha: 0.08),
+                      theme.colorScheme.surface,
+                    )
                   : const Color(0x00000000),
-              borderRadius: theme.shapes.small,
+              borderRadius: theme.shapes.pill,
               border: Border.all(
-                color: selected
-                    ? theme.colorScheme.primary
-                    : focused
+                color: focused
                     ? theme.colorScheme.focus
+                    : selected
+                    ? theme.colorScheme.primary.withValues(alpha: 0.48)
                     : const Color(0x00000000),
-                width: selected || focused ? 1.5 : 0,
+                width: 1.2,
               ),
+              boxShadow: focused
+                  ? [
+                      BoxShadow(
+                        color: theme.colorScheme.focus.withValues(
+                          alpha: theme.focusGlowAlpha,
+                        ),
+                        blurRadius: theme.focusGlowBlur,
+                        spreadRadius: 1,
+                      ),
+                    ]
+                  : null,
             ),
-            child: DefaultTextStyle.merge(
-              style: theme.typography.labelLarge.copyWith(
-                color: focused ? theme.colorScheme.surface : color,
+            child: IconTheme.merge(
+              data: IconThemeData(color: color),
+              child: DefaultTextStyle.merge(
+                style: theme.typography.labelLarge.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
+                child: child,
               ),
-              child: child,
             ),
           ),
         );

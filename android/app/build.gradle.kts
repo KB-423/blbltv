@@ -4,6 +4,22 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val fixedSigningStoreFile = rootProject.file("keystore/bili_tv-release.jks")
+val fixedSigningPasswordFile = rootProject.file("keystore/.password")
+
+require(fixedSigningStoreFile.isFile) {
+    "缺少固定签名文件: ${fixedSigningStoreFile.absolutePath}"
+}
+require(fixedSigningPasswordFile.isFile) {
+    "缺少固定签名密码文件: ${fixedSigningPasswordFile.absolutePath}"
+}
+
+val fixedSigningPassword =
+    fixedSigningPasswordFile.readText(Charsets.UTF_8).trim()
+require(fixedSigningPassword.isNotEmpty()) {
+    "固定签名密码文件为空: ${fixedSigningPasswordFile.absolutePath}"
+}
+
 android {
     namespace = "cloud.kitasaitamablues.bili_tv"
     compileSdk = flutter.compileSdkVersion
@@ -29,11 +45,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = fixedSigningStoreFile
+            storePassword = fixedSigningPassword
+            keyAlias = "bili_tv_release"
+            keyPassword = fixedSigningPassword
+            enableV1Signing = true
+            enableV2Signing = true
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("release")
+        }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

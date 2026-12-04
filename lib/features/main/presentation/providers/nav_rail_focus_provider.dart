@@ -6,9 +6,9 @@ import '../../../../router/route_paths.dart';
 
 /// 顶部导航栏展示模式
 enum TopBarDisplayMode {
-  full, // 第一行（功能/账号）与第二行（分类）均完全可见
-  compact, // 第二行隐藏，第一行精简为极简图标
-  hidden, // 两行全部淡出隐藏（纯享播放模式）
+  full, // 品牌、辅助操作与主分类完整显示
+  compact, // 仅保留主分类、必要图标与时钟
+  hidden, // 命令栏淡出隐藏（纯享播放模式）
 }
 
 /// 控制 TV 顶部导航栏展示模式的 Notifier
@@ -31,6 +31,9 @@ final topBarDisplayModeProvider =
 /// 管理顶部分类栏与工具栏焦点，支持内容区通过向上键或返回键随时平滑切回
 class NavRailFocusService {
   // 持久化分类栏 FocusNodes（全局单例生命周期，杜绝折叠重建时的空指针与走焦失败）
+  final FocusNode searchFocusNode = FocusNode(debugLabel: 'TopSearchAction');
+  final FocusNode historyFocusNode = FocusNode(debugLabel: 'TopHistoryAction');
+  final FocusNode avatarFocusNode = FocusNode(debugLabel: 'TopAvatarAction');
   final FocusNode liveFocusNode = FocusNode(debugLabel: 'CategoryBarLiveTab');
   final FocusNode recommendFocusNode = FocusNode(
     debugLabel: 'CategoryBarRecommendTab',
@@ -49,7 +52,8 @@ class NavRailFocusService {
   TvFocusRequester? _selectedRequester;
   bool isNavRailFocused = false;
 
-  void Function()? _onContentFocusRequested;
+  bool Function()? _onContentFocusRequested;
+  Object? _contentFocusToken;
 
   /// 注册当前选中导航 Tab 的 FocusNode
   void registerSelectedNode(FocusNode? node) {
@@ -66,17 +70,23 @@ class NavRailFocusService {
   }
 
   /// 注册内容区域向下交接焦点回调 (从分类栏按向下键时精准恢复原卡片)
-  void registerContentFocusCallback(void Function()? callback) {
+  Object registerContentFocusCallback(bool Function()? callback) {
+    final token = Object();
+    _contentFocusToken = token;
     _onContentFocusRequested = callback;
+    return token;
+  }
+
+  /// 仅当前页面仍拥有内容交接回调时注销，避免旧页面销毁覆盖新页面回调。
+  void unregisterContentFocusCallback(Object token) {
+    if (!identical(_contentFocusToken, token)) return;
+    _contentFocusToken = null;
+    _onContentFocusRequested = null;
   }
 
   /// 向下键触发内容区焦点恢复
   bool focusContent() {
-    if (_onContentFocusRequested != null) {
-      _onContentFocusRequested!();
-      return true;
-    }
-    return false;
+    return _onContentFocusRequested?.call() ?? false;
   }
 
   /// 侧边栏/顶栏任意项焦点变更通知
@@ -86,6 +96,9 @@ class NavRailFocusService {
 
   /// 根据路由路径获取对应的分类 Tab FocusNode
   FocusNode getFocusNodeForPath(String path) {
+    if (path == RoutePaths.search) return searchFocusNode;
+    if (path == RoutePaths.user) return historyFocusNode;
+    if (path == RoutePaths.settings) return avatarFocusNode;
     if (path == RoutePaths.live) return liveFocusNode;
     if (path == RoutePaths.popular) return popularFocusNode;
     if (path == RoutePaths.channel || path == RoutePaths.partition) {
@@ -97,6 +110,14 @@ class NavRailFocusService {
 
   /// 将遥控器焦点平滑切换回顶部导轨当前选中的项（优先指定路径/当前选中，否则落焦推荐）
   bool focusSelected([String? currentPath]) {
+    if (currentPath != null) {
+      final pathNode = getFocusNodeForPath(currentPath);
+      if (pathNode.canRequestFocus) {
+        pathNode.requestFocus();
+        isNavRailFocused = true;
+        return true;
+      }
+    }
     final requester = _selectedRequester;
     if (requester != null &&
         requester.requestFocusNow(reason: TvFocusReason.routeReturn)) {
@@ -126,6 +147,9 @@ class NavRailFocusService {
   }
 
   void dispose() {
+    searchFocusNode.dispose();
+    historyFocusNode.dispose();
+    avatarFocusNode.dispose();
     liveFocusNode.dispose();
     recommendFocusNode.dispose();
     popularFocusNode.dispose();

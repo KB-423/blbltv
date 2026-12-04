@@ -113,10 +113,26 @@ TvFocusGroup(
   * `Opacity` 显隐过渡一律使用 **`AnimatedOpacity`**；
   * `Padding` 边距动态伸缩一律使用 **`AnimatedPadding`**；
   * `Positioned` 绝对位置流转一律使用 **`AnimatedPositioned`**；
-  * 区域高度/宽度折叠展开（如顶部第二行隐藏不再占用高度、合集抽屉伸缩）一律使用 **`AnimatedSize`** 或 **`AnimatedCrossFade`**；
+  * 区域高度/宽度折叠展开（如合集抽屉伸缩）优先使用 **`AnimatedSize`** 或 **`AnimatedCrossFade`**；但顶栏、焦点边界等会因焦点变化而触发布局的容器，禁止直接对内在高度使用 `AnimatedSize`，必须改用固定高度 `AnimatedContainer`、`AnimatedSwitcher` 或 `Offstage + ExcludeFocus`，避免 `RenderAnimatedSize was mutated in its own performLayout`；
   * 画面与抽屉滑移一律使用 **`AnimatedSlide`**；
   * 字体样式或颜色变更一律使用 **`AnimatedDefaultTextStyle`**；
   * 组件内容切换一律使用 **`AnimatedSwitcher`**。
+* **内容切换与显隐是强制动效场景**：只要状态变化会新增、移除、替换或显示/隐藏用户可见组件，
+  就必须使用 Animated 组件，不允许通过裸 `if`、三元表达式或直接插入/移除子组件完成硬切：
+  * 同一个位置切换不同内容（加载/错误/空状态、登录/游客信息、不同图标或文案、菜单内容等）
+    一律使用 **`AnimatedSwitcher`**，默认使用 `FadeTransition`；需要方向语义时使用
+    淡入淡出配合短距离 `SlideTransition` 或 `ScaleTransition`，禁止使用突兀位移；
+  * 布尔显隐区域优先使用 **`TvAnimatedVisibility` / `AnimatedSwitcher`**；仅改变透明度时使用
+    **`AnimatedOpacity`**；浮层、控制栏和抽屉必须使用 **`AnimatedOpacity + AnimatedSlide`**；
+  * 退出也必须动画化。不得让父组件立即 unmount 正在消失的内容；`AnimatedSwitcher` 必须通过
+    替换后的子组件保留旧 child 到退出动画结束，抽屉/浮层必须在隐藏动画完成后再卸载；
+  * 隐藏或正在退出的交互内容必须同步 `ExcludeFocus`、禁止点击或移出焦点树；焦点只能回到明确
+    宿主，不得因显隐动画抢焦或产生焦点闪烁；
+  * 直接 `Visibility`、`Offstage` 或“只返回 `SizedBox.shrink()`”不能作为用户可见显隐的最终实现；
+    它们只能作为 Animated 切换内部的布局/焦点实现细节；
+  * 每次内容切换或显隐都必须声明合适的简单动效：常规淡入淡出使用 `motionFast` 或
+    `motionMedium`，大面积面板切换使用 `motionMedium`，全屏/抽屉转场使用 `motionSlow`；
+    reduced-motion 下由 `resolveTvMotion` 归零，但最终状态、可读性与焦点归属必须保持正确。
 * **参数配置**：所有动效默认时长建议控制在 200ms ~ 320ms，曲线统一优先采用 `Curves.easeOutCubic` 或 `Curves.easeInOutCubic`，保证丝滑跟随遥控器操作且无拖沓。
 
 ---
@@ -317,6 +333,70 @@ lib/
 * **遇红线必修正**：在阅读或修改代码过程中，一旦发现违反上述红线的存量文案、日志或假数据兜底代码，**必须主动一并修正**。
 * **每次修改必留存本地 Plan 记录**：每次修改代码或文档时，必须在本地 `docs/plans/` 目录下生成对应的 Plan 记录文件（命名规范：`PLAN_YYYYMMDD_<TOPIC>.md`），清晰记录 **“修改了什么”** 与 **“为什么修改”**；且文件开头必须采用类似 Skill 的 YAML Frontmatter（包含 `name` 与 `description` 字段），在开头简明概括该文件的大概内容。
 
+### 6.7 顶栏—内容双向焦点交接与平级返回规范 (Top Bar ↔ Content Focus Contract)
+
+以下规则来自真实 TV 遥控器回归问题，属于强制实现契约。任何页面不得依赖“再按一次方向键”或“先按返回键兜底”来掩盖焦点错误。
+
+#### 6.7.1 顶栏向下：同步提交，禁止假消费
+
+1. 顶栏分类项按向下键时，必须**优先同步进入当前路由的内容 Group 或已挂载的内容焦点记忆节点**。
+2. 只有同步焦点请求已经被接受时，`onDirection` 才能返回 `true`。不得先启动异步恢复回调并立即返回 `true`，否则按键已被消费但焦点尚未提交，用户会感到第一次向下键无效。
+3. 内容焦点恢复回调必须返回 `bool`：成功同步落焦返回 `true`；节点未挂载、需要异步滚动或不可聚焦时返回 `false`，再回退到 `TvFocusCoordinator` 的内容 Group。
+4. `TvMainShell` 的命令栏 `full / compact` 必须共用同一外部高度。内容卡片获焦时不得修改顶栏展示模式；只有焦点真正进入顶栏时才允许展开。
+
+#### 6.7.2 内容向上：每个页面必须有明确出口
+
+1. 所有纵向列表、纵向网格的首行首项按上键必须离开内容 Group 并进入对应顶栏入口。
+2. 页面页眉中的刷新、顶部、搜索等可聚焦操作按钮也必须显式处理向上键回顶栏，不得形成“页眉死角”。
+3. `TvLazyColumn` / `TvLazyVerticalGrid` 的默认边界应为：
+   - 主滚动方向 `verticalEdge: TvEdgeBehavior.leave`；
+   - 交叉方向 `horizontalEdge: TvEdgeBehavior.stop`。
+   `TvLazyRow` / `TvLazyHorizontalGrid` 必须允许上下离开，不得四边全部 `stop`。
+4. 页面必须为边界项配置显式 `onDirection(up)` 或等效 Group 出口；禁止假设 Flutter 默认遍历会自动跨 Group 找到顶栏。
+5. 纵向分类菜单中只有第 0 项允许把向上键交接给顶栏；第 1 项及之后的向上键必须返回 `false`，交由运行时移动到上一项，严禁每个菜单项都直接跳顶栏。
+
+#### 6.7.3 返回键：内容区直接回顶栏
+
+1. 频道等左右分栏页面中，一级菜单、二级菜单和内容网格是**平级区域**；左右键负责区域切换，返回键必须从任意区域直接回当前顶栏分类。
+2. 禁止使用返回键逐级执行“网格 → 细分菜单 → 一级菜单 → 顶栏”的隐式层级。
+3. 只有播放器控制层、画质面板、选集抽屉等真正的模态层级可以使用多级返回。
+
+#### 6.7.4 内容焦点记忆：回到用户刚才的位置
+
+1. 列表/网格中的每一项都必须使用稳定、逐项持有的 `FocusNode`；不得只给首项创建节点。
+2. 页面必须记录最后聚焦的内容区域与项目索引；焦点返回顶栏后，下一次向下必须优先恢复：
+   - 最后所在区域；
+   - 最后聚焦的具体卡片；
+   - 对应的滚动位置。
+3. 频道页返回顶栏后再向下必须精确回到原视频卡，不得回落到首张卡或左侧一级分类。
+4. 页面卸载时必须注销内容焦点恢复回调并释放全部逐项 `FocusNode`，杜绝旧页面继续抢焦。
+
+#### 6.7.5 焦点回归验证方法
+
+1. 必须使用 `KeyDownEvent` 验证首次按键，不得只在 `sendKeyEvent` 后延迟多帧掩盖时序问题。
+2. 必须覆盖以下真实序列，并在焦点动画结束后再次断言 `primaryFocus`：
+   - 顶栏向下 → 内容首项；
+   - 内容首项向上 → 顶栏；
+   - 顶栏再次向下 → 原内容项；
+   - 频道第二张卡 → 上键顶栏 → 下键 → 同一张卡；
+   - 频道第二张卡 → 返回顶栏 → 下键 → 同一张卡。
+3. `AnimatedSize` 相关修改必须检查真机日志中不存在 `RenderAnimatedSize was mutated in its own performLayout`。
+4. 焦点修复必须在**完整停止并重新启动应用**后复测；热重载会保留旧 `FocusNode`、顶栏模式和页面状态，不能作为最终验收依据。
+
+### 6.8 真机调试后的 Release 安装规则 (Release Install After Device Verification)
+
+1. 只要本机检测到已连接的真实 Android 设备，完成 Debug 版本调试和验证后，**必须继续构建并安装 Release 版本到该设备**，不得只停留在 Debug 安装状态。
+2. 推荐执行顺序：
+   ```bash
+   flutter devices
+   flutter build apk --release
+   flutter install --release -d <device-id>
+   ```
+3. Release 安装完成后必须确认目标设备上的应用已启动或可正常启动，至少验证首屏、主导航或本次改动路径没有被 Release 编译、混淆或签名差异破坏。
+4. Release 必须使用仓库既定的正式签名配置。若签名缺失、证书不匹配、安装被设备拒绝或 Release 构建失败，必须明确报告阻塞原因；**严禁用 Debug APK 冒充 Release 交付**。
+5. 若同一设备上存在不同签名的旧版本，导致升级安装失败，应先向用户说明签名冲突，不得擅自卸载会清除应用数据的旧包。
+6. 本规则适用于本轮任务结束时仍连接真机的情况；调试完成后不得只保留 Flutter `flutter run` 的 Debug 会话。
+
 ---
 
 ## 7. Agent 编码质量与自检清单 (Verification Checklist)
@@ -330,6 +410,13 @@ Agent 在每次提交代码变更或完成任务前，必须执行以下自检�
 - [ ] **列表 FocusNode 不变性**：是否彻底杜绝了 `isPlaying ? activeNode : null` 动态换节点反模式？选片起播后焦点是否稳如泰山？
 - [ ] **测试覆盖焦点断言**：是否编写了真实的 `primaryFocus` 按键模拟测试，防止焦点退化与跳动？
 - [ ] **统一使用自研 Compose for TV 焦点框架**：是否全部采用 `core/tv_focus`（`TvFocusable`、`TvFocusGroup`、`TvFocusRoot`、`TvFocusCoordinator`）？
+- [ ] **顶栏向下首次提交**：顶栏向下是否同步进入当前内容 Group 或内容记忆节点？是否杜绝了“异步恢复但立即返回 true”的假消费？
+- [ ] **顶栏尺寸稳定**：`full / compact` 是否共用固定外部高度？内容卡片获焦是否不再修改顶栏模式？
+- [ ] **内容向上出口**：所有列表/网格首行首项及页眉操作按钮是否都有明确的上键回顶栏路径？公共 Lazy 容器是否不再四边 `stop`？
+- [ ] **平级返回层级**：左右分栏页面返回键是否直接从任意内容区域回顶栏，而不是逐级回左侧菜单？
+- [ ] **内容焦点记忆**：列表每项是否有稳定 FocusNode？返回顶栏后再向下是否能恢复最后区域、卡片与滚动位置？
+- [ ] **焦点回弹真机验证**：是否完整重启应用后，用真实遥控器或 KeyDown 序列验证过“首卡片 ↔ 顶栏”和“视频卡记忆恢复”？
+- [ ] **真机 Release 安装**：连接真机完成 Debug 验证后，是否已构建 Release 并安装到该设备，且确认本次改动路径在 Release 构建中可正常启动？
 - [ ] **TvFocusGroup 嵌套与边界隔离**：各内容区域是否包裹 `TvFocusGroup` 并配置 `memoryKey` 与边界行为，杜绝左右键意外串焦？
 - [ ] **初始焦点默认定向**：水平方向是否默认最左为首焦，垂直方向默认最上为首焦，播放器进入是否默认以视频画面为首焦？
 - [ ] **浮层焦点自愈**：播放器控制栏或弹窗浮层收起后，是否已通过 `ref.listen` 或 `TvFocusCoordinator.popOrigin()` 及时将焦点抓回根节点，杜绝焦点丢失？
@@ -338,7 +425,7 @@ Agent 在每次提交代码变更或完成任务前，必须执行以下自检�
 - [ ] **声明式返回栈不卡死**：是否统一使用 `TvBackRoot` + `TvBackHandler(enabled, onBack)` 替代分散的 `PopScope(canPop: false)`，确保无启用处理器时原生 `canPop == true` 可顺畅退出？
 - [ ] **软键盘 TV 适配**：文本输入框是否采用 `TvFocusable(excludeChildFocus: false)`，并支持遥控器 `Select` / `Enter` 键唤起输入法？
 - [ ] **严格零 Mock**：生产代码（`lib/`）中是否彻底杜绝了任何 Mock/Fake/兜底假数据？错误是否真实传播至 UI？临时测试数据是否已全部清理？
-- [ ] **全量 Animated 组件规范**：所有涉及过渡、状态变化、显隐或尺寸伸缩的组件，是否已全部采用对应的 Animated 变体（如 AnimatedContainer, AnimatedOpacity, AnimatedSize, AnimatedSlide, AnimatedPositioned 等）？
+- [ ] **全量 Animated 组件规范**：所有涉及过渡、状态变化、内容替换、显隐或尺寸伸缩的组件，是否已采用对应的 Animated 变体？是否存在裸 `if` / 三元表达式直接插入或移除可见组件、直接 `Visibility` / `Offstage` 硬切、退出内容立即 unmount、显隐过程未处理焦点等违规？同时确认顶栏/焦点边界等会因焦点变化触发重排的容器没有直接对内在高度使用 `AnimatedSize`，而是采用固定高度 `AnimatedContainer`、`AnimatedSwitcher` 或等效安全方案。
 - [ ] **代码生成校验**：是否运行了 `dart run build_runner build` 并确保所有生成文件（`generated/*.freezed.dart`, `generated/*.g.dart`）正常同步。
 - [ ] **静态分析无报错**：运行 `flutter analyze` 或确认无严重警告与编译错误。
 - [ ] **音画同步与硬件解码**：播放器配置是否开启了 `video-sync=audio`？画质选择是否优先调度了 HEVC 硬解流？

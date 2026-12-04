@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
+import '../../../../widgets/tv_page_header.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_section_paging_view.dart';
 import '../../../../widgets/tv_status_view.dart';
+import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/tv_bangumi_tab.dart';
 import '../widgets/tv_favorites_tab.dart';
@@ -24,6 +27,17 @@ class TvUserScreen extends ConsumerStatefulWidget {
 class _TvUserScreenState extends ConsumerState<TvUserScreen> {
   final GlobalKey<TvSectionPagingViewState> _pagingKey =
       GlobalKey<TvSectionPagingViewState>();
+  final TvFocusMemoryController _contentFocusMemory = TvFocusMemoryController(
+    debugLabel: 'UserContentFocusMemory',
+  );
+  final FocusNode _loginRefreshFocusNode = FocusNode(
+    debugLabel: 'UserLoginRefresh',
+  );
+  final FocusNode _assetsEntryFocusNode = FocusNode(
+    debugLabel: 'UserAssetsEntry',
+  );
+  NavRailFocusService? _navFocusService;
+  Object? _contentFocusRegistration;
   int _selectedTabIndex = 0;
 
   final List<({IconData icon, String label})> _tabs = const [
@@ -33,38 +47,91 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        final service = ref.read(navRailFocusServiceProvider);
+        _navFocusService = service;
+        _contentFocusRegistration = service.registerContentFocusCallback(
+          _restoreContentFocus,
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    final registration = _contentFocusRegistration;
+    if (registration != null) {
+      _navFocusService?.unregisterContentFocusCallback(registration);
+    }
+    _contentFocusMemory.dispose();
+    _loginRefreshFocusNode.dispose();
+    _assetsEntryFocusNode.dispose();
+    super.dispose();
+  }
+
+  bool _restoreContentFocus() {
+    if (_contentFocusMemory.restore()) return true;
+    final fallback = ref.read(authProvider).isLoggedIn
+        ? _assetsEntryFocusNode
+        : _loginRefreshFocusNode;
+    if (!fallback.canRequestFocus) return false;
+    fallback.requestFocus();
+    return true;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+    final tokens = TvDesignSystem.of(context);
 
-    return TvScaffold(
-      header: Row(
-        children: [
-          Text('个人中心', style: Theme.of(context).textTheme.headlineMedium),
-          if (authState.isLoggedIn && authState.user != null) ...[
-            const SizedBox(width: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(TvTheme.radiusPill),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  width: 0.8,
-                ),
-              ),
-              child: Text(
-                '已登录 · ${authState.user!.uname}',
-                style: const TextStyle(
-                  color: TvTheme.tvTextSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
+    return TvFocusMemoryBoundary(
+      controller: _contentFocusMemory,
+      child: TvScaffold(
+        header: TvPageHeader(
+          eyebrow: '我的空间',
+          title: '个人中心',
+          description: authState.isLoggedIn && authState.user != null
+              ? '已登录 · ${authState.user!.uname}'
+              : '登录后同步历史、收藏与追番',
+          trailing: DecoratedBox(
+            decoration: BoxDecoration(
+              color: tokens.glass,
+              borderRadius: tokens.pillRadius,
+              border: Border.all(color: tokens.hairline),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    authState.isLoggedIn
+                        ? Icons.verified_user_rounded
+                        : Icons.person_outline_rounded,
+                    size: 15,
+                    color: authState.isLoggedIn
+                        ? tokens.success
+                        : tokens.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    authState.isLoggedIn ? '账号已连接' : '游客模式',
+                    style: TextStyle(
+                      color: tokens.textSecondary,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ],
+          ),
+        ),
+        body: _buildBody(authState),
       ),
-      body: _buildBody(authState),
     );
   }
 
@@ -74,7 +141,7 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
     }
 
     if (!authState.isLoggedIn || authState.user == null) {
-      return const TvLoginPanel();
+      return TvLoginPanel(refreshFocusNode: _loginRefreshFocusNode);
     }
 
     final user = authState.user!;
@@ -96,6 +163,7 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
             stableKey: 'user.assets.enter',
             variant: TvButtonVariant.outlined,
             autofocus: true,
+            focusNode: _assetsEntryFocusNode,
             onClick: () {
               _pagingKey.currentState?.nextSection();
             },

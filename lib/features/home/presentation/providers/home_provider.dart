@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../data/repositories/home_repository.dart';
 import 'home_state.dart';
 
@@ -29,10 +30,7 @@ class HomeFeedNotifier extends Notifier<HomeFeedState> {
         error: null,
       );
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: '加载失败: $e',
-      );
+      state = state.copyWith(isLoading: false, error: '加载失败: $e');
     }
   }
 
@@ -56,19 +54,22 @@ class HomeFeedNotifier extends Notifier<HomeFeedState> {
         error: null,
       );
     } catch (e) {
-      state = state.copyWith(
-        isRefreshing: false,
-        error: '刷新失败: $e',
-      );
+      state = state.copyWith(isRefreshing: false, error: '刷新失败: $e');
     }
   }
 
   /// 推荐视频队列默认保留上限（超出后从头部截断以节省大屏内存与性能）
   static const int maxQueueSize = 100;
 
+  /// 截断后回落到较低水位，避免每次分页都重排同一份队列。
+  static const int retainedQueueSize = 80;
+
   /// 遥控器触底自动追加加载 (TV Infinite Scroll)
   Future<void> loadMore() async {
-    if (state.isLoadingMore || state.isRefreshing || state.isLoading || !state.hasMore) {
+    if (state.isLoadingMore ||
+        state.isRefreshing ||
+        state.isLoading ||
+        !state.hasMore) {
       return;
     }
 
@@ -82,20 +83,18 @@ class HomeFeedNotifier extends Notifier<HomeFeedState> {
       );
 
       if (nextVideos.isEmpty) {
-        state = state.copyWith(
-          isLoadingMore: false,
-          hasMore: false,
-        );
+        state = state.copyWith(isLoadingMore: false, hasMore: false);
       } else {
         // 对新增视频基于 bvid 去重
         final existingBvids = state.videos.map((v) => v.bvid).toSet();
-        final uniqueNew =
-            nextVideos.where((v) => !existingBvids.contains(v.bvid)).toList();
+        final uniqueNew = nextVideos
+            .where((v) => !existingBvids.contains(v.bvid))
+            .toList();
 
         var combined = [...state.videos, ...uniqueNew];
         if (combined.length > maxQueueSize) {
-          // 超过 100 个后，从头部截断超出部分，保证队列默认保留 100 个
-          final truncateCount = combined.length - maxQueueSize;
+          // 一次腾出足够头部空间，避免接近上限后每次加载都触发截断与列表重排。
+          final truncateCount = combined.length - retainedQueueSize;
           combined = combined.sublist(truncateCount);
         }
 
@@ -107,10 +106,7 @@ class HomeFeedNotifier extends Notifier<HomeFeedState> {
         );
       }
     } catch (e) {
-      state = state.copyWith(
-        isLoadingMore: false,
-        error: '加载更多失败: $e',
-      );
+      state = state.copyWith(isLoadingMore: false, error: '加载更多失败: $e');
     }
   }
 
@@ -124,7 +120,6 @@ class HomeFeedNotifier extends Notifier<HomeFeedState> {
   }
 }
 
-final homeFeedProvider =
-    NotifierProvider<HomeFeedNotifier, HomeFeedState>(
+final homeFeedProvider = NotifierProvider<HomeFeedNotifier, HomeFeedState>(
   HomeFeedNotifier.new,
 );

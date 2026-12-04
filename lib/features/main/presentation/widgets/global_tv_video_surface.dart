@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/player/playback_session.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_video_viewport.dart';
 
@@ -20,6 +21,7 @@ class GlobalTvVideoSurface extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tokens = TvDesignSystem.of(context);
     final manager = ref.read(globalPlayerManagerProvider.notifier);
     final activeSession = ref.watch(
       globalPlayerManagerProvider.select((s) => s.activeSession),
@@ -75,6 +77,22 @@ class GlobalTvVideoSurface extends ConsumerWidget {
               activeOwnerId,
               kernelSnapshotBytes,
               pendingCoverUrl,
+            ),
+          ),
+        ),
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
+                colors: [
+                  tokens.canvas.withValues(alpha: 0.68),
+                  tokens.canvas.withValues(alpha: 0.18),
+                  Colors.transparent,
+                ],
+                stops: const [0.0, 0.38, 0.72],
+              ),
             ),
           ),
         ),

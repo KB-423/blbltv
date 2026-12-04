@@ -4,9 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_image.dart';
+import '../../../../widgets/tv_page_header.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
@@ -88,52 +89,57 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
     final feedState = ref.watch(bangumiFeedProvider);
 
     return TvScaffold(
-      header: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text('追番 / 影视', style: Theme.of(context).textTheme.headlineMedium),
-          TvFocusGroup(
-            horizontalEdge: TvEdgeBehavior.stop,
-            verticalEdge: TvEdgeBehavior.leave,
-            child: Row(
-              children: [
-                TvButton(
-                  stableKey: 'bangumi.refresh',
-                  variant: TvButtonVariant.outlined,
-                  onDirection: (direction) {
-                    if (direction == TraversalDirection.left) {
-                      return TvFocusCoordinator.instance.focusTo(
-                        TvFocusId.navBangumi,
-                      );
-                    }
-                    return false;
-                  },
-                  onClick: () =>
-                      ref.read(bangumiFeedProvider.notifier).refresh(),
-                  leading: feedState.isRefreshing
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh_rounded, size: 17),
-                  child: Text(feedState.isRefreshing ? '正在刷新...' : '刷新'),
-                ),
-                const SizedBox(width: 12),
-                TvButton(
-                  stableKey: 'bangumi.scrollTop',
-                  variant: TvButtonVariant.outlined,
-                  onClick: _scrollToTop,
-                  leading: const Icon(
-                    Icons.vertical_align_top_rounded,
-                    size: 17,
-                  ),
-                  child: const Text('顶部'),
-                ),
-              ],
-            ),
+      header: TvPageHeader(
+        eyebrow: '番剧与影视',
+        title: '追番 / 影视',
+        description: '新番连载与电影片单',
+        trailing: TvFocusGroup(
+          horizontalEdge: TvEdgeBehavior.stop,
+          verticalEdge: TvEdgeBehavior.leave,
+          child: Row(
+            children: [
+              TvButton(
+                stableKey: 'bangumi.refresh',
+                variant: TvButtonVariant.text,
+                onDirection: (direction) {
+                  if (direction == TraversalDirection.left ||
+                      direction == TraversalDirection.up) {
+                    return TvFocusCoordinator.instance.focusTo(
+                      TvFocusId.navBangumi,
+                    );
+                  }
+                  return false;
+                },
+                onClick: () => ref.read(bangumiFeedProvider.notifier).refresh(),
+                leading: feedState.isRefreshing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 17),
+                child: Text(feedState.isRefreshing ? '正在刷新...' : '刷新'),
+              ),
+              const SizedBox(width: 8),
+              TvButton(
+                stableKey: 'bangumi.scrollTop',
+                variant: TvButtonVariant.text,
+                onClick: _scrollToTop,
+                onDirection: (direction) {
+                  if (direction == TraversalDirection.left ||
+                      direction == TraversalDirection.up) {
+                    return TvFocusCoordinator.instance.focusTo(
+                      TvFocusId.navBangumi,
+                    );
+                  }
+                  return false;
+                },
+                leading: const Icon(Icons.vertical_align_top_rounded, size: 17),
+                child: const Text('顶部'),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
       body: _buildBody(feedState),
     );
@@ -156,13 +162,14 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final double width = constraints.maxWidth;
+        final bool isShortViewport = constraints.maxHeight < 650;
         const double spacing = 16.0;
 
         int crossAxisCount = 5;
         if (width < 900) {
-          crossAxisCount = 3;
+          crossAxisCount = isShortViewport ? 5 : 3;
         } else if (width < 1250) {
-          crossAxisCount = 4;
+          crossAxisCount = isShortViewport ? 5 : 4;
         }
 
         final double totalHorizontalPadding = spacing * (crossAxisCount - 1);
@@ -195,25 +202,26 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
               mainAxisSpacing: spacing,
               childAspectRatio: childAspectRatio,
               cacheExtent: 720,
-              contentPadding: const EdgeInsets.only(bottom: 40),
+              contentPadding: const EdgeInsets.fromLTRB(6, 6, 6, 40),
               itemCount:
                   seasons.length +
                   (feedState.isLoadingMore ? crossAxisCount : 0),
               itemBuilder: (context, index) {
                 if (index >= seasons.length) {
+                  final tokens = TvDesignSystem.of(context);
                   return Container(
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(TvTheme.radiusCard),
+                      color: tokens.glass,
+                      borderRadius: tokens.cardRadius,
                     ),
-                    child: const Center(
+                    child: Center(
                       child: SizedBox(
                         width: 24,
                         height: 24,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white38,
+                            tokens.textMuted,
                           ),
                         ),
                       ),
@@ -224,6 +232,7 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
                 final season = seasons[index];
                 final isFirstCard = index == 0;
                 final isLeftCol = (index % crossAxisCount) == 0;
+                final isTopRow = index < crossAxisCount;
                 final isLastRow = index >= (seasons.length - crossAxisCount);
 
                 return _TvBangumiCard(
@@ -231,6 +240,12 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
                   autofocus: isFirstCard,
                   focusNode: isFirstCard ? _firstCardFocusNode : null,
                   onDirection: (direction) {
+                    if (isTopRow && direction == TraversalDirection.up) {
+                      ref.read(topBarDisplayModeProvider.notifier).showFull();
+                      return TvFocusCoordinator.instance.focusTo(
+                        TvFocusId.navBangumi,
+                      );
+                    }
                     if (isLeftCol && direction == TraversalDirection.left) {
                       return TvFocusCoordinator.instance.focusTo(
                         TvFocusId.navBangumi,
@@ -287,116 +302,118 @@ class _TvBangumiCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = TvMaterialTheme.of(context);
-    return ClipRRect(
-      borderRadius: TvCardDefaults.style(theme).shape,
-      child: TvMaterialInteractiveSurface(
-        stableKey: 'bangumi.card.${season.seasonId}',
-        focusNode: focusNode,
-        autofocus: autofocus,
-        isEntry: autofocus,
-        onClick: () => _handlePlayBangumi(context, ref),
-        onDirection: onDirection,
-        onFocusChange: onFocusChange,
-        semanticLabel: season.title,
-        style: TvCardDefaults.style(theme),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 竖版纯净无边框影院海报图
-            AspectRatio(
-              aspectRatio: 3 / 4,
-              child: Container(
-                decoration: BoxDecoration(borderRadius: theme.shapes.large),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    TvNetworkImage(imageUrl: season.cover),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              Colors.black.withValues(alpha: 0.78),
-                            ],
-                            stops: const [0.58, 1.0],
-                          ),
+    final tokens = TvDesignSystem.of(context);
+    return TvMaterialInteractiveSurface(
+      stableKey: 'bangumi.card.${season.seasonId}',
+      focusNode: focusNode,
+      autofocus: autofocus,
+      isEntry: autofocus,
+      onClick: () => _handlePlayBangumi(context, ref),
+      onDirection: onDirection,
+      onFocusChange: onFocusChange,
+      semanticLabel: season.title,
+      style: TvCardDefaults.style(theme),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 竖版纯净无边框影院海报图
+          AspectRatio(
+            aspectRatio: 3 / 4,
+            child: Container(
+              decoration: BoxDecoration(borderRadius: theme.shapes.large),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  TvNetworkImage(imageUrl: season.cover),
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            tokens.canvas.withValues(alpha: 0.82),
+                          ],
+                          stops: const [0.58, 1.0],
                         ),
                       ),
                     ),
-                    if (season.score.isNotEmpty)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.62),
-                            borderRadius: BorderRadius.circular(
-                              TvTheme.radiusPill,
-                            ),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              width: 0.6,
-                            ),
-                          ),
-                          child: Text(
-                            '${season.score}分',
-                            style: const TextStyle(
-                              color: TvTheme.vipGold,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    Positioned(
-                      left: 10,
-                      right: 10,
-                      bottom: 8,
-                      child: Text(
-                        season.indexShow.isNotEmpty
-                            ? season.indexShow
-                            : season.order,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            // 下方无边框标题
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Text(
-                  season.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.28,
                   ),
-                ),
+                  if (season.score.isNotEmpty)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.canvas.withValues(alpha: 0.82),
+                          borderRadius: tokens.pillRadius,
+                          border: Border.all(color: tokens.hairline),
+                        ),
+                        child: Text(
+                          '${season.score}分',
+                          style: TextStyle(
+                            color: tokens.warning,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: 8,
+                    child: Text(
+                      season.indexShow.isNotEmpty
+                          ? season.indexShow
+                          : season.order,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: tokens.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          // 下方无边框标题
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Builder(
+                builder: (context) {
+                  final titleColor = TvInteractiveContent.color(
+                    context,
+                    idle: tokens.textPrimary,
+                    focused: tokens.canvas,
+                    selected: tokens.textPrimary,
+                  );
+                  return Text(
+                    season.title,
+                    maxLines: 2,
+                    style: TextStyle(
+                      color: titleColor,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.28,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

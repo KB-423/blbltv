@@ -48,6 +48,7 @@ class _TvTargetRecord {
   final TvFocusGroupController? parentGroup;
   final TvFocusScopeController? ownerScope;
   final Map<TraversalDirection, TvFocusRedirect> focusProperties;
+  final TvFocusScrollPolicy scrollPolicy;
   final bool Function() enabled;
 
   _TvTargetRecord({
@@ -59,6 +60,7 @@ class _TvTargetRecord {
     required this.parentGroup,
     required this.ownerScope,
     required this.focusProperties,
+    required this.scrollPolicy,
     required this.enabled,
   });
 
@@ -266,6 +268,7 @@ class TvFocusRuntime
     required TvFocusGroupController? parentGroup,
     required TvFocusScopeController? ownerScope,
     required Map<TraversalDirection, TvFocusRedirect> focusProperties,
+    required TvFocusScrollPolicy scrollPolicy,
     required bool Function() enabled,
   }) {
     if (!_active || !_nodeMounted(node)) return;
@@ -278,6 +281,7 @@ class TvFocusRuntime
       parentGroup: parentGroup,
       ownerScope: ownerScope,
       focusProperties: Map.unmodifiable(focusProperties),
+      scrollPolicy: scrollPolicy,
       enabled: enabled,
     );
     _targetsByToken[token] = record;
@@ -301,6 +305,7 @@ class TvFocusRuntime
     Object token, {
     Map<TraversalDirection, TvFocusRedirect>? focusProperties,
     double? focusOrder,
+    TvFocusScrollPolicy? scrollPolicy,
     bool Function()? enabled,
   }) {
     final old = _targetsByToken[token];
@@ -314,6 +319,7 @@ class TvFocusRuntime
       parentGroup: old.parentGroup,
       ownerScope: old.ownerScope,
       focusProperties: Map.unmodifiable(focusProperties ?? old.focusProperties),
+      scrollPolicy: scrollPolicy ?? old.scrollPolicy,
       enabled: enabled ?? old.enabled,
     );
     _targetsByToken[token] = record;
@@ -929,7 +935,9 @@ class TvFocusRuntime
     if (!_canRequest(target.node)) return false;
     _pendingReason = reason;
     target.node.requestFocus();
-    _ensureNodeVisible(target.node);
+    if (target.scrollPolicy == TvFocusScrollPolicy.ensureVisible) {
+      _ensureNodeVisible(target.node);
+    }
     return true;
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../theme/tv_design_system.dart';
 import '../../tv_focus/tv_focus.dart';
 import 'tv_material_theme.dart';
 
@@ -61,19 +62,25 @@ abstract final class TvSurfaceDefaults {
   static TvMaterialInteractiveStyle colors(TvMaterialThemeData theme) {
     final scheme = theme.colorScheme;
     return TvMaterialInteractiveStyle(
-      containerColor: scheme.surface,
+      containerColor: const Color(0x00000000),
       contentColor: scheme.onSurface,
       focusedContainerColor: scheme.surfaceVariant,
-      focusedContentColor: scheme.onSurface,
-      pressedContainerColor: scheme.primary,
+      focusedContentColor: scheme.onPrimary,
+      pressedContainerColor: scheme.surfaceVariant,
       pressedContentColor: scheme.onPrimary,
       disabledContainerColor: scheme.disabledContainer,
       disabledContentColor: scheme.disabledContent,
-      selectedContainerColor: scheme.surfaceVariant,
-      selectedContentColor: scheme.primary,
-      border: BorderSide(color: scheme.outline),
-      focusedBorder: BorderSide(color: scheme.focus, width: 2),
-      selectedBorder: BorderSide(color: scheme.primary, width: 1.5),
+      selectedContainerColor: Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.10),
+        scheme.surface.withValues(alpha: 0.72),
+      ),
+      selectedContentColor: scheme.onSurface,
+      border: BorderSide.none,
+      focusedBorder: BorderSide(color: scheme.focus, width: 1.3),
+      selectedBorder: BorderSide(
+        color: scheme.primary.withValues(alpha: 0.62),
+        width: 1.1,
+      ),
       shape: theme.shapes.medium,
       focusScale: theme.focusScale,
       pressedScale: theme.pressedScale,
@@ -93,6 +100,7 @@ class TvMaterialInteractiveSurface extends StatefulWidget {
   final bool enabled;
   final bool autofocus;
   final bool isEntry;
+  final bool ensureVisibleOnFocus;
   final double? focusOrder;
   final bool? selected;
   final bool? checked;
@@ -116,6 +124,7 @@ class TvMaterialInteractiveSurface extends StatefulWidget {
     this.enabled = true,
     this.autofocus = false,
     this.isEntry = false,
+    this.ensureVisibleOnFocus = true,
     this.focusOrder,
     this.selected,
     this.checked,
@@ -144,6 +153,7 @@ class _TvMaterialInteractiveSurfaceState
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
+    final duration = resolveTvMotion(context, style.duration);
     final selected = widget.selected == true;
     final Color containerColor;
     final Color contentColor;
@@ -181,12 +191,13 @@ class _TvMaterialInteractiveSurfaceState
 
     Widget surface = AnimatedScale(
       scale: scale,
-      duration: style.duration,
+      duration: duration,
       curve: style.curve,
       child: AnimatedContainer(
-        duration: style.duration,
+        duration: duration,
         curve: style.curve,
         padding: widget.padding,
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: containerColor,
           borderRadius: style.shape,
@@ -207,7 +218,13 @@ class _TvMaterialInteractiveSurfaceState
           data: IconThemeData(color: contentColor),
           child: DefaultTextStyle.merge(
             style: TextStyle(color: contentColor),
-            child: widget.child,
+            child: TvMaterialInteraction(
+              focused: _focused,
+              pressed: _pressed,
+              enabled: widget.enabled,
+              selected: selected,
+              child: widget.child,
+            ),
           ),
         ),
       ),
@@ -241,6 +258,9 @@ class _TvMaterialInteractiveSurfaceState
       isEntry: widget.isEntry,
       includeSemantics: false,
       enableEffects: false,
+      scrollPolicy: widget.ensureVisibleOnFocus
+          ? TvFocusScrollPolicy.ensureVisible
+          : TvFocusScrollPolicy.none,
       onFocusChange: (focused) {
         if (_focused != focused) setState(() => _focused = focused);
         widget.onFocusChange?.call(focused);
@@ -254,6 +274,63 @@ class _TvMaterialInteractiveSurfaceState
       focusProperties: widget.focusProperties,
       child: surface,
     );
+  }
+}
+
+/// Exposes the resolved interaction state to descendants that need to adapt
+/// their own text, thumbnails, or status indicators to the shared focus surface.
+class TvMaterialInteraction extends InheritedWidget {
+  const TvMaterialInteraction({
+    super.key,
+    required this.focused,
+    required this.pressed,
+    required this.enabled,
+    required this.selected,
+    required super.child,
+  });
+
+  final bool focused;
+  final bool pressed;
+  final bool enabled;
+  final bool selected;
+
+  static TvMaterialInteraction? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<TvMaterialInteraction>();
+  }
+
+  @override
+  bool updateShouldNotify(TvMaterialInteraction oldWidget) {
+    return focused != oldWidget.focused ||
+        pressed != oldWidget.pressed ||
+        enabled != oldWidget.enabled ||
+        selected != oldWidget.selected;
+  }
+}
+
+/// Resolves semantic content colors for arbitrary descendants of a shared
+/// interactive surface, including those that previously used local colors.
+abstract final class TvInteractiveContent {
+  static bool isFocused(BuildContext context) {
+    return TvMaterialInteraction.maybeOf(context)?.focused ?? false;
+  }
+
+  static bool isSelected(BuildContext context) {
+    return TvMaterialInteraction.maybeOf(context)?.selected ?? false;
+  }
+
+  static Color color(
+    BuildContext context, {
+    required Color idle,
+    required Color focused,
+    Color? pressed,
+    Color? selected,
+  }) {
+    final state = TvMaterialInteraction.maybeOf(context);
+    if (state == null) return idle;
+    if (state.pressed) return pressed ?? focused;
+    if (state.focused) return focused;
+    if (state.selected) return selected ?? idle;
+    return idle;
   }
 }
 
@@ -286,8 +363,9 @@ class TvSurface extends StatelessWidget {
     final theme = TvMaterialTheme.of(context);
     final resolvedStyle = style ?? TvSurfaceDefaults.colors(theme);
     if (onClick == null && onLongClick == null) {
+      final duration = resolveTvMotion(context, resolvedStyle.duration);
       return AnimatedContainer(
-        duration: resolvedStyle.duration,
+        duration: duration,
         curve: resolvedStyle.curve,
         padding: padding,
         decoration: BoxDecoration(

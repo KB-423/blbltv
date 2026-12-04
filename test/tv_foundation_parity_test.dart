@@ -169,6 +169,53 @@ void main() {
       expect(state.pixels, greaterThan(0));
     });
 
+    testWidgets('LazyColumn 首项按上键可离开列表进入顶部区域', (tester) async {
+      final state = TvLazyListState(estimatedItemExtent: 60);
+      final topNode = FocusNode(debugLabel: 'lazy.top.exit');
+      final firstNode = FocusNode(debugLabel: 'lazy.first');
+      addTearDown(state.dispose);
+      addTearDown(topNode.dispose);
+      addTearDown(firstNode.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: TvFocusRoot.wrap(),
+          home: Scaffold(
+            body: Column(
+              children: [
+                TvFocusable(
+                  stableKey: 'lazy.top.exit',
+                  focusNode: topNode,
+                  child: const SizedBox(width: 320, height: 60),
+                ),
+                Expanded(
+                  child: TvLazyColumn(
+                    state: state,
+                    focusGroupKey: 'foundation.lazy.vertical.exit',
+                    itemCount: 5,
+                    itemBuilder: (context, index) => TvClickable(
+                      stableKey: 'lazy.exit.item.$index',
+                      focusNode: index == 0 ? firstNode : null,
+                      autofocus: index == 0,
+                      child: SizedBox(height: 60, child: Text('Item $index')),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(firstNode.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+
+      expect(topNode.hasFocus, isTrue);
+      expect(firstNode.hasFocus, isFalse);
+    });
+
     testWidgets('LazyListState scrollToItem 可立即定位且取消 token 生效', (tester) async {
       final state = TvLazyListState(estimatedItemExtent: 40);
       addTearDown(state.dispose);

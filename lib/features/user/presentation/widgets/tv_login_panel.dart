@@ -4,7 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../core/tv_ui/tv_ui.dart';
 
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../providers/auth_provider.dart';
 
 /// TV 扫码登录面板
@@ -12,7 +12,9 @@ import '../providers/auth_provider.dart';
 /// 1. 仅当用户真正进入此登录界面时才发起二维码请求，退出界面时自动注销轮询
 /// 2. 深度自适应电视屏幕比例，使用紧凑弹性布局避免文字组件挤压溢出
 class TvLoginPanel extends ConsumerStatefulWidget {
-  const TvLoginPanel({super.key});
+  final FocusNode? refreshFocusNode;
+
+  const TvLoginPanel({super.key, this.refreshFocusNode});
 
   @override
   ConsumerState<TvLoginPanel> createState() => _TvLoginPanelState();
@@ -43,6 +45,7 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final authState = ref.watch(authProvider);
     final size = MediaQuery.of(context).size;
     final bool isCompact = size.height <= 650;
@@ -62,9 +65,23 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                 vertical: isCompact ? 16 : 22,
               ),
               decoration: BoxDecoration(
-                color: TvTheme.tvSurface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: TvTheme.tvDivider),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    tokens.surfaceRaised.withValues(alpha: 0.94),
+                    tokens.surface.withValues(alpha: 0.88),
+                  ],
+                ),
+                borderRadius: tokens.panelRadius,
+                border: Border.all(color: tokens.hairline),
+                boxShadow: [
+                  BoxShadow(
+                    color: tokens.shadow.withValues(alpha: 0.42),
+                    blurRadius: 34,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -74,18 +91,18 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                     width: qrBoxSize,
                     height: qrBoxSize,
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
+                      color: const Color(0xFFF8F9FC),
+                      borderRadius: tokens.cardRadius,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.3),
+                          color: tokens.shadow.withValues(alpha: 0.35),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
                       ],
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: tokens.cardRadius,
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
@@ -98,14 +115,12 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                               backgroundColor: Colors.white,
                             )
                           else
-                            const CircularProgressIndicator(
-                              color: TvTheme.biliPink,
-                            ),
+                            CircularProgressIndicator(color: tokens.accentCool),
 
                           // 二维码过期遮罩
                           if (authState.isQrExpired)
                             Container(
-                              color: Colors.black.withValues(alpha: 0.78),
+                              color: tokens.canvas.withValues(alpha: 0.82),
                               child: const Center(
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -113,7 +128,7 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                                     Icon(
                                       Icons.refresh_rounded,
                                       size: 36,
-                                      color: Colors.white,
+                                      color: Color(0xFFF8F9FC),
                                     ),
                                     SizedBox(height: 6),
                                     Text(
@@ -142,8 +157,8 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: authState.isQrExpired
-                          ? Colors.amberAccent
-                          : TvTheme.tvTextPrimary,
+                          ? tokens.warning
+                          : tokens.textPrimary,
                       fontSize: isCompact ? 13.5 : 15,
                       fontWeight: FontWeight.w600,
                     ),
@@ -153,7 +168,7 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                     '打开哔哩哔哩手机客户端，点击右上角扫一扫',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: TvTheme.tvTextSecondary,
+                      color: tokens.textSecondary,
                       fontSize: isCompact ? 11.5 : 12.5,
                     ),
                   ),
@@ -162,6 +177,8 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                   // 刷新二维码按键
                   TvButton(
                     stableKey: 'user.login.refreshQr',
+                    focusNode: widget.refreshFocusNode,
+                    variant: TvButtonVariant.text,
                     autofocus: true,
                     onClick: () =>
                         ref.read(authProvider.notifier).startQrLogin(),
@@ -184,7 +201,7 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                 Text(
                   '登录畅享完整大屏体验',
                   style: TextStyle(
-                    color: TvTheme.tvTextPrimary,
+                    color: tokens.textPrimary,
                     fontSize: isCompact ? 17 : 19,
                     fontWeight: FontWeight.bold,
                   ),
@@ -231,11 +248,13 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
     required String desc,
     required bool isCompact,
   }) {
+    final tokens = TvDesignSystem.of(context);
     return Container(
       padding: EdgeInsets.all(isCompact ? 11 : 14),
       decoration: BoxDecoration(
-        color: TvTheme.tvSurface,
-        borderRadius: BorderRadius.circular(10),
+        color: tokens.glass,
+        borderRadius: tokens.cardRadius,
+        border: Border.all(color: tokens.hairline),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,10 +262,10 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: TvTheme.biliPink.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
+              color: tokens.accent.withValues(alpha: 0.13),
+              borderRadius: tokens.cardRadius,
             ),
-            child: Icon(icon, color: TvTheme.biliPink, size: 20),
+            child: Icon(icon, color: tokens.accent, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -256,7 +275,7 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                 Text(
                   title,
                   style: TextStyle(
-                    color: TvTheme.tvTextPrimary,
+                    color: tokens.textPrimary,
                     fontSize: isCompact ? 13.5 : 14.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -265,7 +284,7 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                 Text(
                   desc,
                   style: TextStyle(
-                    color: TvTheme.tvTextSecondary,
+                    color: tokens.textSecondary,
                     fontSize: isCompact ? 11.5 : 12,
                     height: 1.3,
                   ),

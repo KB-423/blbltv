@@ -59,6 +59,7 @@ android/local.properties
 android/key.properties
 *.jks
 *.keystore
+/android/keystore/.password
 
 # iOS
 ios/Flutter/Flutter.framework

@@ -46,8 +46,8 @@ class _TvBangumiTabState extends ConsumerState<TvBangumiTab> {
           itemCount: items.length,
           crossAxisCount: 4,
           childAspectRatio: 0.65,
-          crossAxisSpacing: 24,
-          mainAxisSpacing: 22,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 16,
           contentPadding: const EdgeInsets.symmetric(
             vertical: 14,
             horizontal: 6,

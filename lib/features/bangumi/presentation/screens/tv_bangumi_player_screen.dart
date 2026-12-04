@@ -1,11 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/player/global_player_manager.dart';
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_status_view.dart';
@@ -29,11 +30,7 @@ class TvBangumiPlayerScreen extends ConsumerStatefulWidget {
   final int seasonId;
   final int? epId;
 
-  const TvBangumiPlayerScreen({
-    super.key,
-    required this.seasonId,
-    this.epId,
-  });
+  const TvBangumiPlayerScreen({super.key, required this.seasonId, this.epId});
 
   @override
   ConsumerState<TvBangumiPlayerScreen> createState() =>
@@ -43,11 +40,15 @@ class TvBangumiPlayerScreen extends ConsumerStatefulWidget {
 class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
     with WidgetsBindingObserver {
   final FocusNode _videoFocusNode = FocusNode(debugLabel: 'BangumiVideoFocus');
-  final FocusNode _playPauseFocusNode =
-      FocusNode(debugLabel: 'BangumiPlayPauseBtn');
-  final FocusNode _qualityFocusNode = FocusNode(debugLabel: 'BangumiQualityBtn');
-  final FocusNode _episodeBtnFocusNode =
-      FocusNode(debugLabel: 'BangumiEpisodeBtn');
+  final FocusNode _playPauseFocusNode = FocusNode(
+    debugLabel: 'BangumiPlayPauseBtn',
+  );
+  final FocusNode _qualityFocusNode = FocusNode(
+    debugLabel: 'BangumiQualityBtn',
+  );
+  final FocusNode _episodeBtnFocusNode = FocusNode(
+    debugLabel: 'BangumiEpisodeBtn',
+  );
 
   // 长按快进/快退状态机
   bool _isSeekingLongPress = false;
@@ -77,7 +78,9 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.contextMenu ||
             event.logicalKey == LogicalKeyboardKey.keyF)) {
-      ref.read(bangumiPlayerProvider(widget.seasonId).notifier).toggleControls();
+      ref
+          .read(bangumiPlayerProvider(widget.seasonId).notifier)
+          .toggleControls();
       return true;
     }
     return false;
@@ -150,15 +153,17 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
         _isSeekingLongPress = true;
       });
 
-      _longPressSeekTimer =
-          Timer.periodic(const Duration(milliseconds: 150), (timer) {
+      _longPressSeekTimer = Timer.periodic(const Duration(milliseconds: 150), (
+        timer,
+      ) {
         if (!mounted) {
           timer.cancel();
           return;
         }
 
-        final elapsed =
-            DateTime.now().difference(_seekStartTime!).inMilliseconds;
+        final elapsed = DateTime.now()
+            .difference(_seekStartTime!)
+            .inMilliseconds;
         final int step = elapsed > 2500 ? 30 : (elapsed > 1200 ? 20 : 10);
         final int delta = _isSeekForward ? step : -step;
         _accumulatedSeekSeconds += delta;
@@ -168,8 +173,8 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
         _currentSeekTarget = newTarget < Duration.zero
             ? Duration.zero
             : (maxDur > Duration.zero && newTarget > maxDur
-                ? maxDur
-                : newTarget);
+                  ? maxDur
+                  : newTarget);
 
         setState(() {});
       });
@@ -198,20 +203,23 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final playerState = ref.watch(bangumiPlayerProvider(widget.seasonId));
-    final notifier =
-        ref.read(bangumiPlayerProvider(widget.seasonId).notifier);
+    final notifier = ref.read(bangumiPlayerProvider(widget.seasonId).notifier);
     _playerNotifier = notifier;
 
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
     final isKernelBound = ref.watch(
-      globalPlayerManagerProvider
-          .select((s) => s.activeOwnerId == 'bangumi:${widget.seasonId}'),
+      globalPlayerManagerProvider.select(
+        (s) => s.activeOwnerId == 'bangumi:${widget.seasonId}',
+      ),
     );
-    final hasKernelVideo = isKernelBound &&
+    final hasKernelVideo =
+        isKernelBound &&
         ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
 
-    final curEp = playerState.episodes.isNotEmpty &&
+    final curEp =
+        playerState.episodes.isNotEmpty &&
             playerState.currentEpIndex < playerState.episodes.length
         ? playerState.episodes[playerState.currentEpIndex]
         : null;
@@ -249,7 +257,9 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
         if (prev == true && !show) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
-              if (ref.read(bangumiPlayerProvider(widget.seasonId)).showControls) {
+              if (ref
+                  .read(bangumiPlayerProvider(widget.seasonId))
+                  .showControls) {
                 _qualityFocusNode.requestFocus();
               } else {
                 _videoFocusNode.requestFocus();
@@ -267,7 +277,9 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
         if (prev == true && !show) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
-              if (ref.read(bangumiPlayerProvider(widget.seasonId)).showControls) {
+              if (ref
+                  .read(bangumiPlayerProvider(widget.seasonId))
+                  .showControls) {
                 _episodeBtnFocusNode.requestFocus();
               } else {
                 _videoFocusNode.requestFocus();
@@ -303,7 +315,8 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
         }
       },
       child: TvBackHandler(
-        enabled: playerState.showEpisodeDrawer ||
+        enabled:
+            playerState.showEpisodeDrawer ||
             playerState.showQualityPanel ||
             playerState.showControls,
         onBack: () {
@@ -316,7 +329,9 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
           }
         },
         child: Scaffold(
-          backgroundColor: isHdrSurfaceActive ? Colors.transparent : Colors.black,
+          backgroundColor: isHdrSurfaceActive
+              ? Colors.transparent
+              : Colors.black,
           body: Stack(
             fit: StackFit.expand,
             children: [
@@ -326,174 +341,170 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                 focusNode: _videoFocusNode,
                 autofocus: true,
                 enableEffects: false,
-              onSelect: () {
-                notifier.togglePlay();
-                notifier.showControlsTemporarily();
-              },
-              onDirection: (direction) {
-                if (direction == TraversalDirection.down) {
+                onSelect: () {
+                  notifier.togglePlay();
                   notifier.showControlsTemporarily();
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) {
-                      _playPauseFocusNode.requestFocus();
-                    }
-                  });
-                  return true;
-                } else if (direction == TraversalDirection.left) {
-                  _startLongPressSeek(false, playerState, notifier);
-                  _finishLongPressSeek(notifier);
-                  return true;
-                } else if (direction == TraversalDirection.right) {
-                  _startLongPressSeek(true, playerState, notifier);
-                  _finishLongPressSeek(notifier);
-                  return true;
-                } else if (direction == TraversalDirection.up) {
-                  notifier.showControlsTemporarily();
-                  return true;
-                }
-                return false;
-              },
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  notifier.toggleControls();
-                  _videoFocusNode.requestFocus();
                 },
-                child: Center(
-                  child: (hasKernelVideo || isHdrSurfaceActive)
-                      ? const TvVideoViewport(
-                          fit: BoxFit.contain,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ),
-
-            // 2. 缓冲动画
-            if (playerState.isLoading || playerState.isBuffering)
-              const Center(
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3.0,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      TvTheme.biliPink,
-                    ),
+                onDirection: (direction) {
+                  if (direction == TraversalDirection.down) {
+                    notifier.showControlsTemporarily();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) {
+                        _playPauseFocusNode.requestFocus();
+                      }
+                    });
+                    return true;
+                  } else if (direction == TraversalDirection.left) {
+                    _startLongPressSeek(false, playerState, notifier);
+                    _finishLongPressSeek(notifier);
+                    return true;
+                  } else if (direction == TraversalDirection.right) {
+                    _startLongPressSeek(true, playerState, notifier);
+                    _finishLongPressSeek(notifier);
+                    return true;
+                  } else if (direction == TraversalDirection.up) {
+                    notifier.showControlsTemporarily();
+                    return true;
+                  }
+                  return false;
+                },
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    notifier.toggleControls();
+                    _videoFocusNode.requestFocus();
+                  },
+                  child: Center(
+                    child: (hasKernelVideo || isHdrSurfaceActive)
+                        ? const TvVideoViewport(fit: BoxFit.contain)
+                        : const SizedBox.shrink(),
                   ),
                 ),
               ),
 
-            // 3. 极客调试面板
-            if (showDebugOverlay)
-              Positioned(
-                top: 20,
-                left: 20,
-                child: TvPlayerDebugOverlay(
-                  title: '${playerState.seasonTitle} $episodeSubtitle',
-                  qn: playerState.currentQn,
-                  cdnUrl: playerState.currentPlayUrl,
+              // 2. 缓冲动画
+              if (playerState.isLoading || playerState.isBuffering)
+                Center(
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3.0,
+                      valueColor: AlwaysStoppedAnimation<Color>(tokens.accent),
+                    ),
+                  ),
                 ),
-              ),
 
-            // 4. 长按快进快退 HUD
-            if (_isSeekingLongPress)
-              TvSeekHUD(
-                isForward: _isSeekForward,
-                targetPosition: _currentSeekTarget,
-                duration: playerState.duration,
-                accumulatedSeconds: _accumulatedSeekSeconds,
-              ),
-
-            // 5. 错误提示
-            if (playerState.error != null && !playerState.isLoading)
-              Center(
-                child: TvErrorView(
-                  error: playerState.error!,
-                  onRetry: () => notifier.retry(),
+              // 3. 极客调试面板
+              if (showDebugOverlay)
+                Positioned(
+                  top: 20,
+                  left: 20,
+                  child: TvPlayerDebugOverlay(
+                    title: '${playerState.seasonTitle} $episodeSubtitle',
+                    qn: playerState.currentQn,
+                    cdnUrl: playerState.currentPlayUrl,
+                  ),
                 ),
-              ),
 
-            // 6. 播放器控制栏浮层
-            if (playerState.showControls)
-              TvPlayerControls(
-                title: playerState.seasonTitle.isNotEmpty
-                    ? playerState.seasonTitle
-                    : '加载中...',
-                subtitle: episodeSubtitle,
-                badgeText: '番剧',
-                badgeColor: TvTheme.biliPink,
-                isPlaying: playerState.isPlaying,
-                position: playerState.position,
-                duration: playerState.duration,
-                currentQn: playerState.currentQn,
-                qualities: playerState.qualities,
-                showDebugOverlay: showDebugOverlay,
-                hasEpisodes: playerState.episodes.length > 1,
-                episodeButtonLabel:
-                    '选集 (${curEp?.title ?? "${playerState.currentEpIndex + 1}"})',
-                playPauseFocusNode: _playPauseFocusNode,
-                qualityFocusNode: _qualityFocusNode,
-                episodeBtnFocusNode: _episodeBtnFocusNode,
-                onFocusVideo: () => _videoFocusNode.requestFocus(),
-                onUserInteraction: notifier.showControlsTemporarily,
-                onToggleDebugOverlay: () =>
-                    ref.read(playerDebugOverlayProvider.notifier).toggle(),
-                onTogglePlay: notifier.togglePlay,
-                onSeekBackward: () => notifier.seekBackward(seconds: 10),
-                onSeekForward: () => notifier.seekForward(seconds: 10),
-                onLongSeekBackward: () => notifier.seekBackward(seconds: 30),
-                onLongSeekForward: () => notifier.seekForward(seconds: 30),
-                onOpenQuality: notifier.openQualityPanel,
-                onOpenEpisodes: notifier.openEpisodeDrawer,
-                onBack: () {
-                  notifier.pauseAndStopAudio();
-                  _safeNavigateBack(context, RoutePaths.bangumi);
-                },
-              ),
+              // 4. 长按快进快退 HUD
+              if (_isSeekingLongPress)
+                TvSeekHUD(
+                  isForward: _isSeekForward,
+                  targetPosition: _currentSeekTarget,
+                  duration: playerState.duration,
+                  accumulatedSeconds: _accumulatedSeekSeconds,
+                ),
 
-            // 7. 画质选择面板
-            if (playerState.showQualityPanel) ...[
-              GestureDetector(
-                onTap: notifier.closeQualityPanel,
-                child: Container(color: Colors.black45),
-              ),
-              Positioned(
-                top: 0,
-                right: 0,
-                bottom: 0,
-                child: TvQualityPanel(
-                  qualities: playerState.qualities,
+              // 5. 错误提示
+              if (playerState.error != null && !playerState.isLoading)
+                Center(
+                  child: TvErrorView(
+                    error: playerState.error!,
+                    onRetry: () => notifier.retry(),
+                  ),
+                ),
+
+              // 6. 播放器控制栏浮层
+              if (playerState.showControls)
+                TvPlayerControls(
+                  title: playerState.seasonTitle.isNotEmpty
+                      ? playerState.seasonTitle
+                      : '加载中...',
+                  subtitle: episodeSubtitle,
+                  badgeText: '番剧',
+                  badgeColor: tokens.accent,
+                  isPlaying: playerState.isPlaying,
+                  position: playerState.position,
+                  duration: playerState.duration,
                   currentQn: playerState.currentQn,
-                  onSelectQuality: (qn) => notifier.changeQuality(qn),
-                  onClose: notifier.closeQualityPanel,
+                  qualities: playerState.qualities,
+                  showDebugOverlay: showDebugOverlay,
+                  hasEpisodes: playerState.episodes.length > 1,
+                  episodeButtonLabel:
+                      '选集 (${curEp?.title ?? "${playerState.currentEpIndex + 1}"})',
+                  playPauseFocusNode: _playPauseFocusNode,
+                  qualityFocusNode: _qualityFocusNode,
+                  episodeBtnFocusNode: _episodeBtnFocusNode,
+                  onFocusVideo: () => _videoFocusNode.requestFocus(),
+                  onUserInteraction: notifier.showControlsTemporarily,
+                  onToggleDebugOverlay: () =>
+                      ref.read(playerDebugOverlayProvider.notifier).toggle(),
+                  onTogglePlay: notifier.togglePlay,
+                  onSeekBackward: () => notifier.seekBackward(seconds: 10),
+                  onSeekForward: () => notifier.seekForward(seconds: 10),
+                  onLongSeekBackward: () => notifier.seekBackward(seconds: 30),
+                  onLongSeekForward: () => notifier.seekForward(seconds: 30),
+                  onOpenQuality: notifier.openQualityPanel,
+                  onOpenEpisodes: notifier.openEpisodeDrawer,
+                  onBack: () {
+                    notifier.pauseAndStopAudio();
+                    _safeNavigateBack(context, RoutePaths.bangumi);
+                  },
                 ),
-              ),
-            ],
 
-            // 8. 番剧选集抽屉
-            if (playerState.showEpisodeDrawer) ...[
-              GestureDetector(
-                onTap: notifier.closeEpisodeDrawer,
-                child: Container(color: Colors.black45),
-              ),
-              Positioned(
-                top: 0,
-                right: 0,
-                bottom: 0,
-                child: TvEpisodeDrawer(
-                  drawerTitle: '剧集列表',
-                  countLabel: '共${playerState.episodes.length}集',
-                  episodes: episodesList,
-                  currentIndex: playerState.currentEpIndex,
-                  onSelectEpisode: notifier.changeEpisode,
-                  onClose: notifier.closeEpisodeDrawer,
+              // 7. 画质选择面板
+              if (playerState.showQualityPanel) ...[
+                GestureDetector(
+                  onTap: notifier.closeQualityPanel,
+                  child: Container(color: Colors.black45),
                 ),
-              ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: TvQualityPanel(
+                    qualities: playerState.qualities,
+                    currentQn: playerState.currentQn,
+                    onSelectQuality: (qn) => notifier.changeQuality(qn),
+                    onClose: notifier.closeQualityPanel,
+                  ),
+                ),
+              ],
+
+              // 8. 番剧选集抽屉
+              if (playerState.showEpisodeDrawer) ...[
+                GestureDetector(
+                  onTap: notifier.closeEpisodeDrawer,
+                  child: Container(color: Colors.black45),
+                ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: TvEpisodeDrawer(
+                    drawerTitle: '剧集列表',
+                    countLabel: '共${playerState.episodes.length}集',
+                    episodes: episodesList,
+                    currentIndex: playerState.currentEpIndex,
+                    onSelectEpisode: notifier.changeEpisode,
+                    onClose: notifier.closeEpisodeDrawer,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
       ),
     );
   }

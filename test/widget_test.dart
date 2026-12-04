@@ -10,10 +10,7 @@ import 'package:bili_tv/main.dart';
 class _FakeHomeFeedNotifier extends HomeFeedNotifier {
   @override
   HomeFeedState build() {
-    return const HomeFeedState(
-      isLoading: false,
-      videos: [],
-    );
+    return const HomeFeedState(isLoading: false, videos: []);
   }
 }
 
@@ -40,12 +37,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // 顶部双层悬浮导航栏分类 Tab 与会员状态检查
+    // 单一命令栏的主分类与游客状态检查。
     expect(find.text('推荐'), findsOneWidget);
     expect(find.text('直播'), findsOneWidget);
     expect(find.text('热门'), findsOneWidget);
-    expect(find.text('番剧'), findsOneWidget);
-    expect(find.text('未登录'), findsNWidgets(2));
+    expect(find.text('追番'), findsOneWidget);
+    expect(find.text('未登录'), findsOneWidget);
+    expect(find.text('游客'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();

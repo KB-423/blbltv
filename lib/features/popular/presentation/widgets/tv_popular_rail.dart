@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player/rail_video_binding.dart';
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/utils/formatters.dart';
@@ -24,21 +24,27 @@ class TvPopularRail extends ConsumerStatefulWidget {
 }
 
 class _TvPopularRailState extends ConsumerState<TvPopularRail> {
-  static const double _popularItemExtent = 90.0; // 卡片高 80 + 分隔间距 10
+  static const double _popularItemPitch = 86.0; // 卡片高 76 + 分隔间距 10
+  static const double _railOverscan = 8;
+  static const double _railVerticalOverscan = 4;
+
   final ScrollController _scrollController = ScrollController();
   late final TvLazyListState _railListState = TvLazyListState(
     controller: _scrollController,
     ownsController: false,
-    estimatedItemExtent: _popularItemExtent,
+    estimatedItemExtent: _popularItemPitch,
   );
-  final Map<int, FocusNode> _cardFocusNodes = {};
+  final Map<String, FocusNode> _cardFocusNodes = {};
   bool _isRestoringFocus = false;
   int _restoreGeneration = 0;
+  int _navigationGeneration = 0;
+  String? _focusedBvid;
+  Object? _contentFocusRegistration;
 
-  FocusNode _getCardFocusNode(int index) {
+  FocusNode _getCardFocusNode(VideoItemModel video) {
     return _cardFocusNodes.putIfAbsent(
-      index,
-      () => FocusNode(debugLabel: 'PopularRailCard_$index'),
+      video.bvid,
+      () => FocusNode(debugLabel: 'PopularRailCard_${video.bvid}'),
     );
   }
 
@@ -48,29 +54,47 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        ref
+        _contentFocusRegistration = ref
             .read(navRailFocusServiceProvider)
-            .registerContentFocusCallback(
-              () => _focusCurrentCard(jumpFirst: false),
-            );
+            .registerContentFocusCallback(_restoreLastFocusedCard);
       }
     });
   }
 
-  void _focusCurrentCard({bool jumpFirst = false}) {
-    if (!mounted) return;
+  bool _focusCurrentCard({bool jumpFirst = false}) {
+    if (!mounted) return false;
     final videos = ref.read(popularFeedProvider).videos;
-    if (videos.isEmpty) return;
+    if (videos.isEmpty) return false;
     final resolved = ref.read(popularCurrentIndexProvider);
     final targetIdx = resolved >= 0 ? resolved : 0;
+    final targetVideo = videos[targetIdx];
+    final immediateNode = _getCardFocusNode(targetVideo);
+    if (immediateNode.context?.mounted == true &&
+        immediateNode.canRequestFocus) {
+      immediateNode.requestFocus();
+      TvCenterLockedScrollHelper.scrollToFocusedItem(
+        controller: _scrollController,
+        index: targetIdx,
+        itemExtent: _popularItemPitch,
+        additionalLeadingExtent: _railVerticalOverscan,
+      );
+      return true;
+    }
     final gen = ++_restoreGeneration;
     _isRestoringFocus = true;
     RailVideoBinding.syncScrollAndFocus(
       scrollController: _scrollController,
-      nodeForIndex: _getCardFocusNode,
+      nodeForIndex: (index) {
+        final currentVideos = ref.read(popularFeedProvider).videos;
+        if (index >= 0 && index < currentVideos.length) {
+          return _getCardFocusNode(currentVideos[index]);
+        }
+        return immediateNode;
+      },
       targetIndex: targetIdx,
       isMounted: () => mounted && gen == _restoreGeneration,
-      itemExtent: _popularItemExtent,
+      itemExtent: _popularItemPitch,
+      additionalLeadingExtent: _railVerticalOverscan,
       jumpFirst: jumpFirst,
       onSettled: () {
         if (mounted && gen == _restoreGeneration) {
@@ -78,6 +102,122 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
         }
       },
     );
+    return false;
+  }
+
+  bool _restoreLastFocusedCard() {
+    final bvid = _focusedBvid;
+    if (bvid == null) return _focusCurrentCard(jumpFirst: false);
+    final videos = ref.read(popularFeedProvider).videos;
+    final index = videos.indexWhere((video) => video.bvid == bvid);
+    if (index < 0) return _focusCurrentCard(jumpFirst: false);
+
+    final targetVideo = videos[index];
+    final targetNode = _getCardFocusNode(targetVideo);
+    if (targetNode.context?.mounted == true && targetNode.canRequestFocus) {
+      targetNode.requestFocus();
+      return true;
+    }
+
+    TvCenterLockedScrollHelper.scrollToFocusedItem(
+      controller: _scrollController,
+      index: index,
+      itemExtent: _popularItemPitch,
+      additionalLeadingExtent: _railVerticalOverscan,
+      animate: false,
+    );
+    final generation = ++_navigationGeneration;
+    void attemptFocus(int attempt) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || generation != _navigationGeneration) return;
+        final latestVideos = ref.read(popularFeedProvider).videos;
+        final latestIndex = latestVideos.indexWhere(
+          (video) => video.bvid == targetVideo.bvid,
+        );
+        if (latestIndex < 0) return;
+        final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
+        if (latestNode.context?.mounted != true ||
+            !latestNode.canRequestFocus) {
+          if (attempt < 6) {
+            attemptFocus(attempt + 1);
+          }
+          return;
+        }
+        latestNode.requestFocus();
+      });
+    }
+
+    attemptFocus(0);
+    return true;
+  }
+
+  bool _moveCardFocus(int fallbackIndex, TraversalDirection direction) {
+    if (direction != TraversalDirection.up &&
+        direction != TraversalDirection.down) {
+      return false;
+    }
+    ref.read(popularPlayerProvider.notifier).resetIdleTimer();
+    final videos = ref.read(popularFeedProvider).videos;
+    if (videos.isEmpty) return true;
+    final focusedIndex = _focusedBvid == null
+        ? fallbackIndex
+        : videos.indexWhere((video) => video.bvid == _focusedBvid);
+    final currentIndex = focusedIndex < 0 ? fallbackIndex : focusedIndex;
+    final targetIndex =
+        currentIndex + (direction == TraversalDirection.down ? 1 : -1);
+
+    if (targetIndex < 0) return false;
+    if (targetIndex >= videos.length) {
+      ref.read(popularFeedProvider.notifier).loadMore();
+      return true;
+    }
+
+    final targetVideo = videos[targetIndex];
+    final targetNode = _getCardFocusNode(targetVideo);
+    if (targetNode.context?.mounted == true && targetNode.canRequestFocus) {
+      _focusedBvid = targetVideo.bvid;
+      targetNode.requestFocus();
+      return true;
+    }
+
+    TvCenterLockedScrollHelper.scrollToFocusedItem(
+      controller: _scrollController,
+      index: targetIndex,
+      itemExtent: _popularItemPitch,
+      additionalLeadingExtent: _railVerticalOverscan,
+      animate: false,
+    );
+    final generation = ++_navigationGeneration;
+    void attemptFocus(int attempt) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || generation != _navigationGeneration) return;
+        final latestVideos = ref.read(popularFeedProvider).videos;
+        final latestIndex = latestVideos.indexWhere(
+          (video) => video.bvid == targetVideo.bvid,
+        );
+        if (latestIndex < 0) return;
+        final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
+        if (latestNode.context?.mounted != true ||
+            !latestNode.canRequestFocus) {
+          if (attempt < 6) {
+            attemptFocus(attempt + 1);
+          }
+          return;
+        }
+        TvCenterLockedScrollHelper.scrollToFocusedItem(
+          controller: _scrollController,
+          index: latestIndex,
+          itemExtent: _popularItemPitch,
+          additionalLeadingExtent: _railVerticalOverscan,
+          animate: false,
+        );
+        _focusedBvid = targetVideo.bvid;
+        latestNode.requestFocus();
+      });
+    }
+
+    attemptFocus(0);
+    return true;
   }
 
   void _onScroll() {
@@ -101,7 +241,12 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
   @override
   void dispose() {
     try {
-      ref.read(navRailFocusServiceProvider).registerContentFocusCallback(null);
+      final registration = _contentFocusRegistration;
+      if (registration != null) {
+        ref
+            .read(navRailFocusServiceProvider)
+            .unregisterContentFocusCallback(registration);
+      }
     } catch (_) {}
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
@@ -113,6 +258,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final feedState = ref.watch(popularFeedProvider);
     final currentIndex = ref.watch(popularCurrentIndexProvider);
     final currentVideo = ref.watch(
@@ -143,7 +289,8 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
           TvCenterLockedScrollHelper.scrollToFocusedItem(
             controller: _scrollController,
             index: nextIdx,
-            itemExtent: _popularItemExtent,
+            itemExtent: _popularItemPitch,
+            additionalLeadingExtent: _railVerticalOverscan,
             animate: false,
           );
         }
@@ -170,77 +317,19 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
       horizontalEdge: TvEdgeBehavior.stop,
       verticalEdge: TvEdgeBehavior.leave,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
+        key: const ValueKey('popular.rail.surface'),
+        duration: resolveTvMotion(context, tokens.motionMedium),
+        curve: tokens.enterCurve,
         width: 344,
-        margin: const EdgeInsets.only(left: 52, top: 10, bottom: 28),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.48),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.12),
-            width: 0.8,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.55),
-              blurRadius: 32,
-              offset: const Offset(0, 12),
-            ),
-          ],
+        margin: EdgeInsetsDirectional.only(
+          start: tokens.pageInset - 12,
+          top: 4,
+          bottom: 20,
         ),
+        padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 顶栏微小标题指示
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: TvTheme.vipGold,
-                      boxShadow: [
-                        BoxShadow(
-                          color: TvTheme.vipGold.withValues(alpha: 0.6),
-                          blurRadius: 8,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    '全站热门榜',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    RailVideoBinding.formatCounter(
-                      videos,
-                      activeVideo: currentVideo,
-                      currentIndex: currentIndex,
-                    ),
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.45),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-
             // 卡片纵向列表
             Expanded(
               child: TvLazyColumn(
@@ -249,6 +338,18 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                 memoryKey: 'popular.list',
                 itemCount: videos.length,
                 spacing: 10,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: _railOverscan,
+                  vertical: _railVerticalOverscan,
+                ),
+                findItemIndexCallback: (key) {
+                  if (key is! ValueKey<String>) return null;
+                  final currentVideos = ref.read(popularFeedProvider).videos;
+                  final index = currentVideos.indexWhere(
+                    (video) => video.bvid == key.value,
+                  );
+                  return index < 0 ? null : index;
+                },
                 itemBuilder: (context, index) {
                   final video = videos[index];
                   final isCurrentPlaying = RailVideoBinding.isCardPlaying(
@@ -263,9 +364,10 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                     rank: index + 1,
                     autofocus: false,
                     isPlaying: isCurrentPlaying,
-                    focusNode: _getCardFocusNode(index),
+                    focusNode: _getCardFocusNode(video),
                     onFocusChange: (focused) {
                       if (focused) {
+                        _focusedBvid = video.bvid;
                         if (_isRestoringFocus && index != currentIndex) {
                           return;
                         }
@@ -275,18 +377,9 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                         TvCenterLockedScrollHelper.scrollToFocusedItem(
                           controller: _scrollController,
                           index: index,
-                          itemExtent: _popularItemExtent,
+                          itemExtent: _popularItemPitch,
+                          additionalLeadingExtent: _railVerticalOverscan,
                         );
-                        // 当焦点向下移出第 0 项 (进入第 2 个及以后) 时，通知顶部栏精简为图标模式
-                        if (index > 0) {
-                          ref
-                              .read(topBarDisplayModeProvider.notifier)
-                              .showCompact();
-                        } else {
-                          ref
-                              .read(topBarDisplayModeProvider.notifier)
-                              .showFull();
-                        }
                       } else {
                         // [SPEC-001] 移开该卡片时立即取消悬停切播
                         notifier.cancelHoverPlay();
@@ -296,26 +389,23 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                       // 在第 0 项按上方向键或左键，命名焦点转移回顶部「热门」Tab
                       if (direction == TraversalDirection.up && index == 0) {
                         notifier.cancelAllTimers();
-                        TvFocusCoordinator.instance.focusTo(
+                        return TvFocusCoordinator.instance.focusTo(
                           TvFocusId.navPopular,
-                          waitNextFrame: true,
                           beforeFocus: () => ref
                               .read(topBarDisplayModeProvider.notifier)
                               .showFull(),
                         );
-                        return true;
                       }
                       if (direction == TraversalDirection.left) {
                         notifier.cancelAllTimers();
                         return TvFocusCoordinator.instance.focusTo(
                           TvFocusId.navPopular,
-                          waitNextFrame: true,
                           beforeFocus: () => ref
                               .read(topBarDisplayModeProvider.notifier)
                               .showFull(),
                         );
                       }
-                      return false;
+                      return _moveCardFocus(index, direction);
                     },
                     onSelect: () {
                       notifier.cancelHoverPlay();
@@ -358,25 +448,14 @@ class _PopularRailCard extends ConsumerWidget {
     this.onDirection,
   });
 
-  Color _getRankColor() {
-    if (rank == 1) return const Color(0xFFFFD700); // 金牌
-    if (rank == 2) return const Color(0xFFC0C0C0); // 银牌
-    if (rank == 3) return const Color(0xFFCD7F32); // 铜牌
-    return Colors.white54;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ownerName = video.owner?.name.isNotEmpty == true
-        ? video.owner!.name
-        : 'UP主';
-    final viewCount = video.stat?.view ?? 0;
-
     final theme = TvMaterialTheme.of(context);
     return TvMaterialInteractiveSurface(
       stableKey: 'popular.card.${video.bvid}',
       focusNode: focusNode,
       autofocus: autofocus,
+      ensureVisibleOnFocus: false,
       isEntry: rank == 1,
       focusOrder: (rank - 1).toDouble(),
       selected: isPlaying,
@@ -391,122 +470,166 @@ class _PopularRailCard extends ConsumerWidget {
             return false;
           },
       semanticLabel: video.title,
-      padding: const EdgeInsets.all(8),
-      style: TvSurfaceDefaults.colors(theme),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 缩略图与时长 + 排名徽章
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: SizedBox(
-                  width: 104,
-                  height: 64,
-                  child: video.pic.isNotEmpty
-                      ? TvImage(imageUrl: video.pic, fit: BoxFit.cover)
-                      : Container(color: Colors.white10),
+      padding: const EdgeInsets.all(6),
+      style: TvCardDefaults.style(theme),
+      child: _PopularRailCardContent(
+        video: video,
+        rank: rank,
+        isPlaying: isPlaying,
+      ),
+    );
+  }
+}
+
+class _PopularRailCardContent extends StatelessWidget {
+  const _PopularRailCardContent({
+    required this.video,
+    required this.rank,
+    required this.isPlaying,
+  });
+
+  final VideoItemModel video;
+  final int rank;
+  final bool isPlaying;
+
+  Color _rankColor(TvDesignSystem tokens) {
+    if (rank == 1) return tokens.warning;
+    if (rank == 2) return tokens.textPrimary;
+    if (rank == 3) return tokens.accent;
+    return tokens.textMuted;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TvMaterialTheme.of(context);
+    final tokens = TvDesignSystem.of(context);
+    final ownerName = video.owner?.name.isNotEmpty == true
+        ? video.owner!.name
+        : 'UP主';
+    final viewCount = video.stat?.view ?? 0;
+    final titleColor = TvInteractiveContent.color(
+      context,
+      idle: isPlaying ? tokens.accent : tokens.textPrimary,
+      focused: tokens.canvas,
+      selected: isPlaying ? tokens.accent : tokens.textPrimary,
+    );
+    final metaColor = TvInteractiveContent.color(
+      context,
+      idle: tokens.textMuted,
+      focused: Color.alphaBlend(
+        tokens.textMuted.withValues(alpha: 0.56),
+        tokens.canvas,
+      ),
+      selected: tokens.textMuted,
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 缩略图与时长 + 排名徽章
+        Stack(
+          children: [
+            ClipRRect(
+              borderRadius: theme.shapes.small,
+              child: SizedBox(
+                width: 104,
+                height: 64,
+                child: video.pic.isNotEmpty
+                    ? TvImage(imageUrl: video.pic, fit: BoxFit.cover)
+                    : ColoredBox(color: tokens.glass),
+              ),
+            ),
+            Positioned(
+              left: 5,
+              top: 5,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.canvas.withValues(alpha: 0.84),
+                  borderRadius: tokens.pillRadius,
+                ),
+                child: Text(
+                  'TOP $rank',
+                  style: TextStyle(
+                    color: _rankColor(tokens),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
+            ),
+            if (video.duration > 0)
               Positioned(
-                left: 5,
-                top: 5,
+                right: 4,
+                bottom: 4,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
+                    horizontal: 5,
                     vertical: 1.5,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.72),
-                    borderRadius: BorderRadius.circular(TvTheme.radiusPill),
+                    color: tokens.canvas.withValues(alpha: 0.84),
+                    borderRadius: tokens.pillRadius,
                   ),
                   child: Text(
-                    'TOP $rank',
+                    Formatters.formatDuration(video.duration),
                     style: TextStyle(
-                      color: _getRankColor(),
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
+                      color: tokens.textPrimary,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ),
-              if (video.duration > 0)
-                Positioned(
-                  right: 4,
-                  bottom: 4,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.66),
-                      borderRadius: BorderRadius.circular(TvTheme.radiusPill),
-                    ),
-                    child: Text(
-                      Formatters.formatDuration(video.duration),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 10),
+          ],
+        ),
+        const SizedBox(width: 10),
 
-          // 视频信息
-          Expanded(
-            child: SizedBox(
-              height: 64,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    video.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: isPlaying
-                          ? const Color(0xFFFF85AD)
-                          : Colors.white.withValues(alpha: 0.88),
-                      fontSize: 12.5,
-                      fontWeight: isPlaying ? FontWeight.w600 : FontWeight.w400,
-                      height: 1.25,
-                    ),
+        // 视频信息
+        Expanded(
+          child: SizedBox(
+            height: 64,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  video.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: titleColor,
+                    fontSize: 12.5,
+                    fontWeight: isPlaying ? FontWeight.w600 : FontWeight.w400,
+                    height: 1.25,
                   ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          ownerName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Colors.white38, fontSize: 11),
-                        ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        ownerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: metaColor, fontSize: 11),
                       ),
-                      if (viewCount > 0) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          Formatters.formatCount(viewCount),
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ],
+                    ),
+                    if (viewCount > 0) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        Formatters.formatCount(viewCount),
+                        style: TextStyle(color: metaColor, fontSize: 10),
+                      ),
                     ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

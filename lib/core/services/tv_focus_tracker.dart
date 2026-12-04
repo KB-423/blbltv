@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:collection';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:logging/logging.dart';
@@ -17,7 +19,8 @@ class TvActionSnapshot {
 
   @override
   String toString() {
-    final t = '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}:${timestamp.second.toString().padLeft(2, '0')}.${timestamp.millisecond.toString().padLeft(3, '0')}';
+    final t =
+        '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}:${timestamp.second.toString().padLeft(2, '0')}.${timestamp.millisecond.toString().padLeft(3, '0')}';
     return '[$t] [$actionType] $details';
   }
 }
@@ -37,6 +40,7 @@ class TvFocusTracker {
 
   static FocusNode? _lastFocusedNode;
   static bool _isListening = false;
+  static Timer? _lostFocusRecoveryTimer;
 
   /// 全局失焦自愈回调 (当 primaryFocus == null 时按任意键触发自愈)
   static VoidCallback? lostFocusRecoverCallback;
@@ -68,6 +72,8 @@ class TvFocusTracker {
     if (!_isListening) return;
     FocusManager.instance.removeListener(_onGlobalFocusChanged);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
+    _lostFocusRecoveryTimer?.cancel();
+    _lostFocusRecoveryTimer = null;
     _isListening = false;
     _lastFocusedNode = null;
     _actionTrail.clear();
@@ -81,6 +87,21 @@ class TvFocusTracker {
   static void _onGlobalFocusChanged() {
     final primary = FocusManager.instance.primaryFocus;
     logFocus(primary);
+    if (primary == null) {
+      _scheduleLostFocusRecovery();
+    } else {
+      _lostFocusRecoveryTimer?.cancel();
+      _lostFocusRecoveryTimer = null;
+    }
+  }
+
+  static void _scheduleLostFocusRecovery() {
+    if (_lostFocusRecoveryTimer?.isActive ?? false) return;
+    _lostFocusRecoveryTimer = Timer(const Duration(milliseconds: 60), () {
+      _lostFocusRecoveryTimer = null;
+      if (FocusManager.instance.primaryFocus != null) return;
+      lostFocusRecoverCallback?.call();
+    });
   }
 
   static bool _onKeyEvent(KeyEvent event) {
@@ -88,6 +109,8 @@ class TvFocusTracker {
       logKey(event);
       if (FocusManager.instance.primaryFocus == null) {
         // [失焦自愈] 页面无任何活动焦点时按任意键，立即执行自愈恢复，绝不卡死
+        _lostFocusRecoveryTimer?.cancel();
+        _lostFocusRecoveryTimer = null;
         if (lostFocusRecoverCallback != null) {
           lostFocusRecoverCallback!();
         } else {

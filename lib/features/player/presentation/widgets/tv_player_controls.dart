@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 
@@ -107,6 +108,7 @@ class TvPlayerControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final String? effectiveSubtitle =
         subtitle ?? (bvid != null && bvid!.isNotEmpty ? bvid : null);
     final bool effectiveHasEpisodes = hasEpisodes || hasParts;
@@ -133,8 +135,7 @@ class TvPlayerControls extends StatelessWidget {
               title: title,
               subtitle: effectiveSubtitle,
               badgeText: badgeText ?? (isLive ? '直播中' : null),
-              badgeColor:
-                  badgeColor ?? (isLive ? const Color(0xFFFF4D4F) : null),
+              badgeColor: badgeColor ?? (isLive ? tokens.danger : null),
               onlineCount: onlineCount,
               onBack: onBack,
             ),
@@ -146,14 +147,14 @@ class TvPlayerControls extends StatelessWidget {
             right: 0,
             bottom: 0,
             child: Container(
-              padding: const EdgeInsets.only(top: 56, bottom: 32),
+              padding: const EdgeInsetsDirectional.only(top: 56, bottom: 32),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
                   end: Alignment.topCenter,
                   colors: [
-                    Colors.black.withValues(alpha: 0.92),
-                    Colors.black.withValues(alpha: 0.56),
+                    tokens.canvas.withValues(alpha: 0.92),
+                    tokens.canvas.withValues(alpha: 0.56),
                     Colors.transparent,
                   ],
                   stops: const [0.0, 0.58, 1.0],
@@ -176,7 +177,9 @@ class TvPlayerControls extends StatelessWidget {
                     horizontalEdge: TvEdgeBehavior.stop,
                     verticalEdge: TvEdgeBehavior.leave,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 56),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.pageInset,
+                      ),
                       child: Row(
                         children: [
                           // 播放 / 暂停按钮
@@ -230,7 +233,7 @@ class TvPlayerControls extends StatelessWidget {
                             const SizedBox(width: 14),
                             TvButton(
                               stableKey: 'player.controls.episodes',
-                              variant: TvButtonVariant.outlined,
+                              variant: TvButtonVariant.text,
                               focusNode: effectiveEpisodeFocusNode,
                               onClick: () {
                                 onUserInteraction?.call();
@@ -249,7 +252,7 @@ class TvPlayerControls extends StatelessWidget {
                           // 画质选择入口按钮
                           TvButton(
                             stableKey: 'player.controls.quality',
-                            variant: TvButtonVariant.outlined,
+                            variant: TvButtonVariant.text,
                             focusNode: qualityFocusNode,
                             onClick: () {
                               onUserInteraction?.call();
@@ -267,7 +270,7 @@ class TvPlayerControls extends StatelessWidget {
                             const SizedBox(width: 12),
                             TvButton(
                               stableKey: 'player.controls.like',
-                              variant: TvButtonVariant.outlined,
+                              variant: TvButtonVariant.text,
                               selected: isLiked,
                               onClick: () {
                                 onUserInteraction?.call();

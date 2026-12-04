@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_status_view.dart';
@@ -29,7 +30,9 @@ class TvHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
-  final FocusNode _playerFocusNode = FocusNode(debugLabel: 'HomeScreenPlayerFocus');
+  final FocusNode _playerFocusNode = FocusNode(
+    debugLabel: 'HomeScreenPlayerFocus',
+  );
 
   bool _showChannelHUD = false;
   Timer? _channelHudTimer;
@@ -68,8 +71,16 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
     HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     _channelHudTimer?.cancel();
     _playerFocusNode.dispose();
-    // 切换离开推荐页时切断播放器音频
-    _playerNotifier?.pauseAndStopAudio();
+    // 离开页面时延后一拍停止播放，避免在组件卸载阶段修改 Riverpod 状态。
+    final notifier = _playerNotifier;
+    if (notifier != null) {
+      unawaited(
+        Future<void>.microtask(notifier.pauseAndStopAudio)
+            .catchError((Object error, StackTrace stack) {
+              debugPrint('[TvHomeScreen] 停止播放器失败: $error');
+            }),
+      );
+    }
     super.dispose();
   }
 
@@ -89,10 +100,17 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final feedState = ref.watch(homeFeedProvider);
-    final isPurePlayback = ref.watch(recommendPlayerProvider.select((s) => s.isPurePlayback));
-    final showControls = ref.watch(recommendPlayerProvider.select((s) => s.showControls));
-    final currentVideo = ref.watch(recommendPlayerProvider.select((s) => s.currentVideo));
+    final isPurePlayback = ref.watch(
+      recommendPlayerProvider.select((s) => s.isPurePlayback),
+    );
+    final showControls = ref.watch(
+      recommendPlayerProvider.select((s) => s.showControls),
+    );
+    final currentVideo = ref.watch(
+      recommendPlayerProvider.select((s) => s.currentVideo),
+    );
     final currentIndex = ref.watch(recommendCurrentIndexProvider);
     final notifier = ref.read(recommendPlayerProvider.notifier);
 
@@ -186,11 +204,11 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
               bottom: 0,
               child: AnimatedSlide(
                 offset: isRailVisible ? Offset.zero : const Offset(-1.2, 0),
-                duration: const Duration(milliseconds: 320),
-                curve: Curves.easeOutCubic,
+                duration: resolveTvMotion(context, tokens.motionSlow),
+                curve: tokens.enterCurve,
                 child: AnimatedOpacity(
                   opacity: isRailVisible ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 260),
+                  duration: resolveTvMotion(context, tokens.motionMedium),
                   child: ExcludeFocus(
                     excluding: !isRailVisible,
                     child: const TvRecommendRail(),
@@ -216,7 +234,12 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
     );
   }
 
-  Widget _buildChannelHUD(VideoItemModel? currentVideo, int currentIndex, HomeFeedState feedState) {
+  Widget _buildChannelHUD(
+    VideoItemModel? currentVideo,
+    int currentIndex,
+    HomeFeedState feedState,
+  ) {
+    final tokens = TvDesignSystem.of(context);
     final current =
         currentVideo ??
         (feedState.videos.isNotEmpty &&
@@ -229,44 +252,82 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
 
     return Positioned(
       key: const ValueKey('home_channel_hud'),
-      left: 56,
+      left: tokens.pageInset,
       bottom: 48,
       child: AnimatedOpacity(
         opacity: _showChannelHUD ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 250),
+        duration: resolveTvMotion(context, tokens.motionMedium),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+          duration: resolveTvMotion(context, tokens.motionFast),
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 18, 10),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.16),
-              width: 0.8,
-            ),
+            color: tokens.surfaceRaised.withValues(alpha: 0.90),
+            borderRadius: tokens.panelRadius,
+            border: Border.all(color: tokens.hairline),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.55),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
+                color: tokens.shadow.withValues(alpha: 0.64),
+                blurRadius: 30,
+                offset: const Offset(0, 12),
               ),
             ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Text(
-                  current.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  borderRadius: tokens.cardRadius,
+                  color: tokens.accent.withValues(alpha: 0.14),
                 ),
+                child: Icon(
+                  Icons.play_arrow_rounded,
+                  color: tokens.accent,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 11),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      current.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'CHANNEL ${currentIndex + 1}',
+                      style: TextStyle(
+                        color: tokens.accentCool,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Icon(
+                Icons.keyboard_double_arrow_up_rounded,
+                color: tokens.textMuted,
+                size: 16,
+              ),
+              Icon(
+                Icons.keyboard_double_arrow_down_rounded,
+                color: tokens.textMuted,
+                size: 16,
               ),
             ],
           ),

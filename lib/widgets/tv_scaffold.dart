@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/tv_design_system.dart';
+
 /// TV 页面脚手架容器，保证 Overscan 防切边安全边距
 /// 注意：
 /// 1. 外层 TvMainShell 已提供根 Scaffold，此处采用 Container 避免嵌套 Scaffold 造成的焦点作用域孤立隔离
@@ -20,22 +22,24 @@ class TvScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final tokens = TvDesignSystem.of(context);
+    final size = MediaQuery.sizeOf(context);
     final bool isCompact = size.height <= 650;
 
-    final double horizontalPadding = isCompact ? 40.0 : 56.0;
-    final responsivePadding = padding ??
-        EdgeInsets.fromLTRB(
+    final double horizontalPadding = isCompact
+        ? tokens.pageInset - 16
+        : tokens.pageInset;
+    final responsivePadding =
+        padding ??
+        EdgeInsetsDirectional.fromSTEB(
           horizontalPadding,
-          isCompact ? 10.0 : 14.0,
+          isCompact ? 10.0 : 18.0,
           horizontalPadding,
           isCompact ? 18.0 : 28.0,
         );
 
     return Container(
-      decoration: BoxDecoration(
-        color: backgroundColor ?? Colors.transparent,
-      ),
+      decoration: BoxDecoration(color: backgroundColor ?? Colors.transparent),
       child: Material(
         color: Colors.transparent,
         child: SafeArea(
@@ -46,7 +50,7 @@ class TvScaffold extends StatelessWidget {
               children: [
                 if (header != null) ...[
                   header!,
-                  SizedBox(height: isCompact ? 10.0 : 16.0),
+                  SizedBox(height: isCompact ? 12.0 : tokens.sectionGap),
                 ],
                 Expanded(child: body),
               ],

@@ -140,7 +140,7 @@ void main() {
       container.dispose();
     });
 
-    testWidgets('条款3: 个人中心 SectionPagingView 跨区域平滑切换与历史记录网格焦点无死锁贯通',
+    testWidgets('条款3: 个人中心 SectionPagingView 跨区域平滑切换与历史节目行焦点无死锁贯通',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();

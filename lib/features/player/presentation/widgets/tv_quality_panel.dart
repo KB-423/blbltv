@@ -7,7 +7,7 @@ import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/services/codec_capability_service.dart';
 import '../../../../core/services/display_capability_service.dart';
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../models/video/play_url_model.dart';
 import '../../../user/presentation/providers/auth_provider.dart';
 
@@ -108,6 +108,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final authState = ref.watch(authProvider);
     final displayCapability = ref.watch(displayCapabilityProvider);
     final codecCapability = ref.watch(codecCapabilityProvider);
@@ -131,8 +132,13 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
         child: Container(
           width: 360,
           height: double.infinity,
-          color: TvTheme.tvSurface.withValues(alpha: 0.96),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          decoration: BoxDecoration(
+            color: tokens.surfaceRaised.withValues(alpha: 0.96),
+            border: BorderDirectional(
+              start: BorderSide(color: tokens.hairline),
+            ),
+          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(24, 32, 24, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -140,10 +146,10 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     '画质选择',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: tokens.textPrimary,
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
@@ -157,9 +163,9 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 '使用遥控器上下键选择，按确定键切换',
-                style: TextStyle(color: TvTheme.tvTextSecondary, fontSize: 12),
+                style: TextStyle(color: tokens.textSecondary, fontSize: 12),
               ),
               const SizedBox(height: 12),
 
@@ -172,23 +178,23 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.amber.shade900.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.amber.shade700, width: 1),
+                    color: tokens.warning.withValues(alpha: 0.14),
+                    borderRadius: tokens.cardRadius,
+                    border: Border.all(color: tokens.warning),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.info_outline_rounded,
-                        color: Colors.amber,
+                        color: tokens.warning,
                         size: 16,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _hintMessage!,
-                          style: const TextStyle(
-                            color: Colors.amber,
+                          style: TextStyle(
+                            color: tokens.warning,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
@@ -287,7 +293,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         style: TvSurfaceDefaults.colors(theme),
                         child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 200),
+                          duration: resolveTvMotion(context, tokens.motionFast),
                           opacity: isAvailable ? 1.0 : 0.45,
                           child: SizedBox(
                             height: 52,
@@ -304,10 +310,10 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                                                   .radio_button_unchecked_rounded),
                                   size: 18,
                                   color: !isAvailable
-                                      ? TvTheme.tvTextDisabled
+                                      ? tokens.textMuted
                                       : (isCurrent
-                                            ? TvTheme.biliPink
-                                            : TvTheme.tvTextDisabled),
+                                            ? tokens.accent
+                                            : tokens.textMuted),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -315,10 +321,10 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                                     item.desc,
                                     style: TextStyle(
                                       color: !isAvailable
-                                          ? TvTheme.tvTextDisabled
+                                          ? tokens.textMuted
                                           : (isCurrent
-                                                ? Colors.white
-                                                : TvTheme.tvTextPrimary),
+                                                ? tokens.textPrimary
+                                                : tokens.textPrimary),
                                       fontSize: 15,
                                       fontWeight: isCurrent
                                           ? FontWeight.bold
@@ -333,13 +339,13 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: TvTheme.biliPink,
-                                      borderRadius: BorderRadius.circular(4),
+                                      color: tokens.accent,
+                                      borderRadius: tokens.cardRadius,
                                     ),
-                                    child: const Text(
+                                    child: Text(
                                       '当前',
                                       style: TextStyle(
-                                        color: Colors.white,
+                                        color: tokens.canvas,
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -354,15 +360,15 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                                     decoration: BoxDecoration(
                                       color: isDeviceSupported
                                           ? (item.qn > 80 && isLoggedIn
-                                                ? const Color(0xFFF1659C)
-                                                : Colors.amber.shade800)
-                                          : Colors.grey.shade700,
-                                      borderRadius: BorderRadius.circular(4),
+                                                ? tokens.accent
+                                                : tokens.warning)
+                                          : tokens.textMuted,
+                                      borderRadius: tokens.cardRadius,
                                     ),
                                     child: Text(
                                       lockBadge,
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: tokens.canvas,
                                         fontSize: 10,
                                         fontWeight: FontWeight.bold,
                                       ),

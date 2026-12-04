@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../models/user/user_info_model.dart';
@@ -17,10 +17,32 @@ class TvUserHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isVip = user.vipStatus == 1;
+    final tokens = TvDesignSystem.of(context);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
-      decoration: TvTheme.cinemaGlassPanelDecoration(isFocused: false),
+      padding: const EdgeInsetsDirectional.fromSTEB(26, 22, 26, 22),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(
+              tokens.accent.withValues(alpha: 0.10),
+              tokens.surfaceRaised,
+            ),
+            tokens.surface.withValues(alpha: 0.92),
+          ],
+        ),
+        borderRadius: tokens.panelRadius,
+        border: Border.all(color: tokens.hairline),
+        boxShadow: [
+          BoxShadow(
+            color: tokens.shadow.withValues(alpha: 0.42),
+            blurRadius: 34,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
       child: Row(
         children: [
           // 柔和微光头像环
@@ -30,13 +52,13 @@ class TvUserHeader extends ConsumerWidget {
               shape: BoxShape.circle,
               border: Border.all(
                 color: isVip
-                    ? TvTheme.vipGold.withValues(alpha: 0.65)
-                    : Colors.white.withValues(alpha: 0.28),
+                    ? tokens.warning.withValues(alpha: 0.72)
+                    : tokens.accentCool.withValues(alpha: 0.50),
                 width: 1.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.45),
+                  color: tokens.shadow.withValues(alpha: 0.45),
                   blurRadius: 16,
                   offset: const Offset(0, 6),
                 ),
@@ -49,10 +71,10 @@ class TvUserHeader extends ConsumerWidget {
                 child: user.face.isNotEmpty
                     ? TvImage(imageUrl: user.face, fit: BoxFit.cover)
                     : Container(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        child: const Icon(
+                        color: tokens.glass,
+                        child: Icon(
                           Icons.person_rounded,
-                          color: Colors.white70,
+                          color: tokens.textSecondary,
                           size: 32,
                         ),
                       ),
@@ -71,8 +93,8 @@ class TvUserHeader extends ConsumerWidget {
                   children: [
                     Text(
                       user.uname.isNotEmpty ? user.uname : '哔哩哔哩用户',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.2,
@@ -85,17 +107,14 @@ class TvUserHeader extends ConsumerWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(TvTheme.radiusPill),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          width: 0.8,
-                        ),
+                        color: tokens.glass,
+                        borderRadius: tokens.pillRadius,
+                        border: Border.all(color: tokens.hairline),
                       ),
                       child: Text(
                         'LV${user.currentLevel}',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: tokens.textSecondary,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -109,12 +128,10 @@ class TvUserHeader extends ConsumerWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(
-                            TvTheme.radiusPill,
-                          ),
+                          color: tokens.warning.withValues(alpha: 0.12),
+                          borderRadius: tokens.pillRadius,
                           border: Border.all(
-                            color: TvTheme.vipGold.withValues(alpha: 0.45),
+                            color: tokens.warning.withValues(alpha: 0.45),
                             width: 0.8,
                           ),
                         ),
@@ -122,8 +139,8 @@ class TvUserHeader extends ConsumerWidget {
                           user.vipLabelText.isNotEmpty
                               ? user.vipLabelText
                               : '年度大会员',
-                          style: const TextStyle(
-                            color: TvTheme.vipGold,
+                          style: TextStyle(
+                            color: tokens.warning,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -137,22 +154,22 @@ class TvUserHeader extends ConsumerWidget {
                   children: [
                     Text(
                       'UID: ${user.mid}',
-                      style: const TextStyle(
-                        color: TvTheme.tvTextSecondary,
+                      style: TextStyle(
+                        color: tokens.textSecondary,
                         fontSize: 12.5,
                       ),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Text(
                         '·',
-                        style: TextStyle(color: TvTheme.tvTextTertiary),
+                        style: TextStyle(color: tokens.textMuted),
                       ),
                     ),
                     Text(
                       '硬币: ${user.money.toStringAsFixed(1)}',
-                      style: const TextStyle(
-                        color: TvTheme.tvTextSecondary,
+                      style: TextStyle(
+                        color: tokens.textSecondary,
                         fontSize: 12.5,
                       ),
                     ),
@@ -181,6 +198,7 @@ class TvUserHeader extends ConsumerWidget {
   }
 
   void _confirmLogout(BuildContext context, WidgetRef ref) {
+    final tokens = TvDesignSystem.of(context);
     showDialog(
       context: context,
       builder: (ctx) => TvFocusScope(
@@ -188,18 +206,15 @@ class TvUserHeader extends ConsumerWidget {
         modal: true,
         capturesFocus: true,
         child: AlertDialog(
-          backgroundColor: TvTheme.tvSurface,
+          backgroundColor: tokens.surfaceRaised,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(TvTheme.radiusCard),
-            side: BorderSide(
-              color: Colors.white.withValues(alpha: 0.14),
-              width: 1.0,
-            ),
+            borderRadius: tokens.panelRadius,
+            side: BorderSide(color: tokens.hairline),
           ),
-          title: const Text('退出登录', style: TextStyle(color: Colors.white)),
-          content: const Text(
+          title: Text('退出登录', style: TextStyle(color: tokens.textPrimary)),
+          content: Text(
             '确定要退出当前哔哩哔哩账号登录吗？退出后将切回游客模式。',
-            style: TextStyle(color: TvTheme.tvTextSecondary),
+            style: TextStyle(color: tokens.textSecondary),
           ),
           actions: [
             TvButton(

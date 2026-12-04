@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
@@ -7,6 +8,10 @@ import 'package:bili_tv/features/search/presentation/providers/search_provider.d
 import 'package:bili_tv/features/search/presentation/providers/search_state.dart';
 import 'package:bili_tv/features/search/presentation/screens/tv_search_screen.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
+import 'package:bili_tv/features/main/presentation/widgets/tv_top_bar.dart';
+import 'package:bili_tv/features/user/presentation/providers/auth_provider.dart';
+import 'package:bili_tv/features/user/presentation/providers/auth_state.dart';
+import 'package:bili_tv/router/route_paths.dart';
 
 class _FakeSearchNotifier extends SearchNotifier {
   final SearchState initialState;
@@ -46,6 +51,11 @@ class _FakeSearchNotifier extends SearchNotifier {
   Future<void> loadMore() async {
     loadMoreCount++;
   }
+}
+
+class _StaticAuthNotifier extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(isCheckingLogin: false);
 }
 
 void main() {
@@ -104,5 +114,72 @@ void main() {
 
     expect(fakeNotifier.searchCallCount, 2);
     expect(fakeNotifier.lastQuery, 'Flutter大屏');
+  });
+
+  testWidgets('search hot words return to input and top bar restores content', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final fakeNotifier = _FakeSearchNotifier(
+      const SearchState(hotWords: ['黑神话悟空', '2026新番']),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          searchProvider.overrideWith(() => fakeNotifier),
+          authProvider.overrideWith(_StaticAuthNotifier.new),
+        ],
+        child: MaterialApp(
+          builder: TvFocusRoot.wrap(),
+          home: Scaffold(
+            body: Column(
+              children: [
+                const TvTopHeader(currentPath: RoutePaths.search),
+                const Expanded(child: TvSearchScreen()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final textField = tester.widget<TextField>(find.byType(TextField));
+    textField.focusNode!.requestFocus();
+    await tester.pump();
+
+    await tester.tap(find.text('黑神话悟空'));
+    await tester.pump();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchTextField');
+
+    TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
+    await tester.pump();
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'TopSearchAction');
+
+    final beforeDown = FocusManager.instance.primaryFocus;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus, isNot(same(beforeDown)));
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchTextField');
+
+    TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
+    await tester.pump();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchTextField');
   });
 }

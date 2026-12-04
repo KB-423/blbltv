@@ -109,6 +109,7 @@ class RailVideoBinding {
     required int targetIndex,
     required bool Function() isMounted,
     double itemExtent = 88.0,
+    double additionalLeadingExtent = 0.0,
     bool jumpFirst = false,
     VoidCallback? onSettled,
   }) {
@@ -121,6 +122,7 @@ class RailVideoBinding {
       controller: scrollController,
       index: targetIndex,
       itemExtent: itemExtent,
+      additionalLeadingExtent: additionalLeadingExtent,
       animate: !jumpFirst,
     );
 
@@ -134,6 +136,7 @@ class RailVideoBinding {
             controller: scrollController,
             index: targetIndex,
             itemExtent: itemExtent,
+            additionalLeadingExtent: additionalLeadingExtent,
             animate: false,
           );
         }
@@ -149,6 +152,7 @@ class RailVideoBinding {
             controller: scrollController,
             index: targetIndex,
             itemExtent: itemExtent,
+            additionalLeadingExtent: additionalLeadingExtent,
             animate: !jumpFirst,
           );
           onSettled?.call();

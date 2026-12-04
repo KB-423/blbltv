@@ -75,42 +75,82 @@ class TvListItem extends StatelessWidget {
         vertical: dense ? 8 : 12,
       ),
       style: TvListItemDefaults.style(theme),
-      child: TvRow(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (leading != null) ...[
-            leading!,
-            TvSpacer.horizontal(dense ? 8 : 12),
-          ],
-          Expanded(
-            child: TvColumn(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DefaultTextStyle.merge(
-                  style: dense
-                      ? theme.typography.bodyMedium
-                      : theme.typography.bodyLarge,
+      child: _TvListItemContent(
+        dense: dense,
+        leading: leading,
+        headline: headline,
+        supportingText: supportingText,
+        trailing: trailing,
+      ),
+    );
+  }
+}
+
+class _TvListItemContent extends StatelessWidget {
+  const _TvListItemContent({
+    required this.dense,
+    required this.headline,
+    this.leading,
+    this.supportingText,
+    this.trailing,
+  });
+
+  final bool dense;
+  final Widget? leading;
+  final Widget headline;
+  final Widget? supportingText;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TvMaterialTheme.of(context);
+    final contentColor = TvInteractiveContent.color(
+      context,
+      idle: theme.colorScheme.onSurface,
+      focused: theme.colorScheme.onPrimary,
+      selected: theme.colorScheme.onSurface,
+    );
+    final supportingColor = TvInteractiveContent.color(
+      context,
+      idle: theme.colorScheme.onSurfaceVariant,
+      focused: theme.colorScheme.onPrimary,
+      selected: theme.colorScheme.onSurfaceVariant,
+    );
+    return TvRow(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        if (leading != null) ...[leading!, TvSpacer.horizontal(dense ? 8 : 12)],
+        Expanded(
+          child: TvColumn(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DefaultTextStyle.merge(
+                style: dense
+                    ? theme.typography.bodyMedium
+                    : theme.typography.bodyLarge,
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(color: contentColor),
                   child: headline,
                 ),
-                if (supportingText != null) ...[
-                  TvSpacer.vertical(dense ? 2 : 4),
-                  DefaultTextStyle.merge(
-                    style: theme.typography.bodyMedium.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    child: supportingText!,
+              ),
+              if (supportingText != null) ...[
+                TvSpacer.vertical(dense ? 2 : 4),
+                DefaultTextStyle.merge(
+                  style: theme.typography.bodyMedium.copyWith(
+                    color: supportingColor,
                   ),
-                ],
+                  child: supportingText!,
+                ),
               ],
-            ),
+            ],
           ),
-          if (trailing != null) ...[
-            TvSpacer.horizontal(dense ? 8 : 12),
-            trailing!,
-          ],
+        ),
+        if (trailing != null) ...[
+          TvSpacer.horizontal(dense ? 8 : 12),
+          trailing!,
         ],
-      ),
+      ],
     );
   }
 }

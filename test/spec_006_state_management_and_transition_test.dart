@@ -27,14 +27,17 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('com.alexmercerind/media_kit_video'),
-      (call) async {
-        if (call.method == 'VideoOutputManager.Create') {
-          return {'id': 0, 'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0}};
-        }
-        return null;
-      },
-    );
+          const MethodChannel('com.alexmercerind/media_kit_video'),
+          (call) async {
+            if (call.method == 'VideoOutputManager.Create') {
+              return {
+                'id': 0,
+                'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0},
+              };
+            }
+            return null;
+          },
+        );
   });
 
   group('SPEC-006: 状态管理严密闭环与换台平滑衔接契约测试', () {
@@ -79,7 +82,7 @@ void main() {
       // 验证冷启动后 Card 0 获得焦点
       expect(
         FocusManager.instance.primaryFocus?.debugLabel,
-        contains('RecommendRailCard_0'),
+        contains('RecommendRailCard_BV001'),
       );
       expect(
         container.read(recommendPlayerProvider).hasCompletedColdBootFocus,
@@ -100,7 +103,7 @@ void main() {
       // 验证退出纯享模式后，焦点精准回到 RecommendRailCard_1，绝不回跳到 Card 0！
       expect(
         FocusManager.instance.primaryFocus?.debugLabel,
-        contains('RecommendRailCard_1'),
+        contains('RecommendRailCard_BV002'),
       );
 
       await tester.pumpWidget(const SizedBox());
@@ -164,7 +167,7 @@ void main() {
       // 验证焦点已顺畅交接回当前内容卡片 RecommendRailCard_0
       expect(
         FocusManager.instance.primaryFocus?.debugLabel,
-        contains('RecommendRailCard_0'),
+        contains('RecommendRailCard_BV001'),
       );
 
       await tester.pumpWidget(const SizedBox());
@@ -181,7 +184,10 @@ void main() {
       );
 
       final kernelState = container.read(globalPlayerManagerProvider);
-      expect(kernelState.pendingCoverUrl, 'https://i0.hdslb.com/bfs/archive/test_cover.jpg');
+      expect(
+        kernelState.pendingCoverUrl,
+        'https://i0.hdslb.com/bfs/archive/test_cover.jpg',
+      );
       expect(kernelState.isFirstFrameRendered, isFalse);
 
       container.dispose();

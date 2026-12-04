@@ -161,3 +161,5 @@ class TvFocusDiagnosticsSnapshot {
 abstract final class TvFocusMarks {
   static final Expando<bool> isEntry = Expando<bool>('tv.focus.entry');
 }
+
+enum TvFocusScrollPolicy { ensureVisible, none }

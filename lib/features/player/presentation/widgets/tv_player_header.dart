@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
-
-import '../../../../core/theme/tv_theme.dart';
 
 /// TV 播放器顶部信息栏组件
 /// - 返回按钮 (支持遥控器落焦与轻触)
@@ -65,20 +64,15 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 28),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.black.withValues(alpha: 0.84),
-            Colors.black.withValues(alpha: 0.35),
-            Colors.transparent,
-          ],
-          stops: const [0.0, 0.55, 1.0],
-        ),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        tokens.pageInset,
+        26,
+        tokens.pageInset,
+        28,
       ),
+      decoration: BoxDecoration(gradient: tokens.navigationScrim),
       child: Row(
         children: [
           // 遥控器可聚焦返回胶囊按钮
@@ -109,18 +103,18 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
                         ),
                         margin: const EdgeInsets.only(right: 8),
                         decoration: BoxDecoration(
-                          color: (widget.badgeColor ?? TvTheme.biliPink)
-                              .withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(4),
+                          color: (widget.badgeColor ?? tokens.accent)
+                              .withValues(alpha: 0.18),
+                          borderRadius: tokens.cardRadius,
                           border: Border.all(
-                            color: widget.badgeColor ?? TvTheme.biliPink,
+                            color: widget.badgeColor ?? tokens.accent,
                             width: 0.8,
                           ),
                         ),
                         child: Text(
                           widget.badgeText!,
                           style: TextStyle(
-                            color: widget.badgeColor ?? TvTheme.biliPink,
+                            color: widget.badgeColor ?? tokens.accent,
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                           ),
@@ -132,8 +126,8 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
                         widget.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -147,7 +141,7 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
                     widget.subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    style: TextStyle(color: tokens.textSecondary, fontSize: 13),
                   ),
                 ],
               ],
@@ -160,23 +154,23 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white12),
+                color: tokens.glass,
+                borderRadius: tokens.pillRadius,
+                border: Border.all(color: tokens.hairline),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.visibility_rounded,
                     size: 13,
-                    color: Colors.white70,
+                    color: tokens.textSecondary,
                   ),
                   const SizedBox(width: 5),
                   Text(
                     '${widget.onlineCount} 人在看',
-                    style: const TextStyle(
-                      color: Colors.white70,
+                    style: TextStyle(
+                      color: tokens.textSecondary,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
@@ -190,8 +184,8 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
           // 实时时钟
           Text(
             _currentTimeString,
-            style: const TextStyle(
-              color: Colors.white70,
+            style: TextStyle(
+              color: tokens.textSecondary,
               fontSize: 14,
               fontWeight: FontWeight.w600,
               fontFamily: 'monospace',

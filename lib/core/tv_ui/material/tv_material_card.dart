@@ -64,22 +64,19 @@ class TvCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TvMaterialTheme.of(context);
-    return ClipRRect(
-      borderRadius: theme.shapes.large,
-      child: TvMaterialInteractiveSurface(
-        stableKey: stableKey,
-        focusNode: focusNode,
-        requester: requester,
-        enabled: enabled,
-        autofocus: autofocus,
-        focusOrder: focusOrder,
-        onClick: onClick,
-        onLongClick: onLongClick,
-        onFocusChange: onFocusChange,
-        semanticLabel: semanticLabel,
-        style: TvCardDefaults.style(theme),
-        child: child,
-      ),
+    return TvMaterialInteractiveSurface(
+      stableKey: stableKey,
+      focusNode: focusNode,
+      requester: requester,
+      enabled: enabled,
+      autofocus: autofocus,
+      focusOrder: focusOrder,
+      onClick: onClick,
+      onLongClick: onLongClick,
+      onFocusChange: onFocusChange,
+      semanticLabel: semanticLabel,
+      style: TvCardDefaults.style(theme),
+      child: child,
     );
   }
 }

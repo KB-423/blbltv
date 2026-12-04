@@ -27,29 +27,29 @@ class TvMaterialColorScheme {
   });
 
   static const dark = TvMaterialColorScheme(
-    primary: Color(0xFFFB7299),
-    onPrimary: Color(0xFFFFFFFF),
-    surface: Color(0xFF171922),
-    onSurface: Color(0xFFFFFFFF),
-    surfaceVariant: Color(0xFF252836),
-    onSurfaceVariant: Color(0xFFC9CCD8),
-    outline: Color(0x66FFFFFF),
-    focus: Color(0xFFFFFFFF),
-    disabledContainer: Color(0xFF242631),
-    disabledContent: Color(0x66FFFFFF),
+    primary: Color(0xFFFF6688),
+    onPrimary: Color(0xFF171210),
+    surface: Color(0xFF11110E),
+    onSurface: Color(0xFFF4F2EC),
+    surfaceVariant: Color(0xFFF4F2EC),
+    onSurfaceVariant: Color(0xFFC4BDB0),
+    outline: Color(0x38F4F2EC),
+    focus: Color(0xFFF4F2EC),
+    disabledContainer: Color(0xFF1D1C18),
+    disabledContent: Color(0xFF928B7F),
   );
 
   static const light = TvMaterialColorScheme(
-    primary: Color(0xFFB21D58),
+    primary: Color(0xFFD93F65),
     onPrimary: Color(0xFFFFFFFF),
-    surface: Color(0xFFF9F9FF),
-    onSurface: Color(0xFF171922),
-    surfaceVariant: Color(0xFFE8E9F2),
-    onSurfaceVariant: Color(0xFF434653),
-    outline: Color(0x33000000),
-    focus: Color(0xFF171922),
-    disabledContainer: Color(0xFFE1E2EB),
-    disabledContent: Color(0x66000000),
+    surface: Color(0xFFFAF8F3),
+    onSurface: Color(0xFF171713),
+    surfaceVariant: Color(0xFFFFFFFF),
+    onSurfaceVariant: Color(0xFF716D64),
+    outline: Color(0x381C1B17),
+    focus: Color(0xFF171713),
+    disabledContainer: Color(0xFFEDEAE2),
+    disabledContent: Color(0x66958E82),
   );
 }
 
@@ -111,19 +111,22 @@ class TvMaterialShapes {
   final BorderRadius medium;
   final BorderRadius large;
   final BorderRadius extraLarge;
+  final BorderRadius pill;
 
   const TvMaterialShapes({
     required this.small,
     required this.medium,
     required this.large,
     required this.extraLarge,
+    required this.pill,
   });
 
   static const rounded = TvMaterialShapes(
-    small: BorderRadius.all(Radius.circular(8)),
-    medium: BorderRadius.all(Radius.circular(14)),
-    large: BorderRadius.all(Radius.circular(20)),
-    extraLarge: BorderRadius.all(Radius.circular(28)),
+    small: BorderRadius.all(Radius.circular(12)),
+    medium: BorderRadius.all(Radius.circular(12)),
+    large: BorderRadius.all(Radius.circular(12)),
+    extraLarge: BorderRadius.all(Radius.circular(18)),
+    pill: BorderRadius.all(Radius.circular(999)),
   );
 }
 
@@ -143,11 +146,11 @@ class TvMaterialThemeData {
     required this.colorScheme,
     required this.typography,
     required this.shapes,
-    this.focusScale = 1.04,
-    this.pressedScale = 0.98,
-    this.focusGlowBlur = 18,
-    this.focusGlowAlpha = 0.28,
-    this.animationDuration = const Duration(milliseconds: 220),
+    this.focusScale = 1.02,
+    this.pressedScale = 0.99,
+    this.focusGlowBlur = 26,
+    this.focusGlowAlpha = 0.24,
+    this.animationDuration = const Duration(milliseconds: 240),
     this.animationCurve = Curves.easeOutCubic,
   });
 

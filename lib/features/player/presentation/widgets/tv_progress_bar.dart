@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/utils/formatters.dart';
 
 /// TV 播放器顶部宽幅发光进度条组件（Cinema Liquid Glass v2）
@@ -19,18 +20,21 @@ class TvProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final double playedRatio = duration.inMilliseconds > 0
         ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
 
-    final double bufferRatio = (bufferedPosition != null &&
-            duration.inMilliseconds > 0)
-        ? (bufferedPosition!.inMilliseconds / duration.inMilliseconds)
-            .clamp(0.0, 1.0)
+    final double bufferRatio =
+        (bufferedPosition != null && duration.inMilliseconds > 0)
+        ? (bufferedPosition!.inMilliseconds / duration.inMilliseconds).clamp(
+            0.0,
+            1.0,
+          )
         : 0.0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 56),
+      padding: EdgeInsets.symmetric(horizontal: tokens.pageInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -38,7 +42,7 @@ class TvProgressBar extends StatelessWidget {
           Container(
             height: height,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.20),
+              color: tokens.hairline,
               borderRadius: BorderRadius.circular(height / 2),
             ),
             child: Stack(
@@ -49,7 +53,7 @@ class TvProgressBar extends StatelessWidget {
                     widthFactor: bufferRatio,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.30),
+                        color: tokens.glassStrong,
                         borderRadius: BorderRadius.circular(height / 2),
                       ),
                     ),
@@ -59,11 +63,11 @@ class TvProgressBar extends StatelessWidget {
                   widthFactor: playedRatio,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      gradient: tokens.brandGlow,
                       borderRadius: BorderRadius.circular(height / 2),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.white.withValues(alpha: 0.65),
+                          color: tokens.accentCool.withValues(alpha: 0.45),
                           blurRadius: 12,
                           offset: const Offset(0, 0),
                         ),
@@ -82,8 +86,8 @@ class TvProgressBar extends StatelessWidget {
             children: [
               Text(
                 Formatters.formatDuration(position.inSeconds),
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: tokens.textPrimary,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   fontFamily: 'monospace',
@@ -93,7 +97,7 @@ class TvProgressBar extends StatelessWidget {
               Text(
                 Formatters.formatDuration(duration.inSeconds),
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.68),
+                  color: tokens.textSecondary,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
                   fontFamily: 'monospace',

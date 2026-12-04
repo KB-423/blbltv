@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/tv_design_system.dart';
 import 'tv_focus_coordinator.dart';
 import 'tv_focus_group.dart';
 import 'tv_focus_id.dart';
@@ -37,6 +38,7 @@ class TvFocusable extends StatefulWidget {
   final String? semanticLabel;
   final double focusScale;
   final BorderRadius borderRadius;
+  final TvFocusScrollPolicy scrollPolicy;
   final Map<TraversalDirection, TvFocusRedirect> focusProperties;
   final VoidCallback? onSelect;
   final VoidCallback? onLongSelect;
@@ -63,6 +65,7 @@ class TvFocusable extends StatefulWidget {
     this.semanticLabel,
     this.focusScale = 1.04,
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
+    this.scrollPolicy = TvFocusScrollPolicy.ensureVisible,
     this.focusProperties = const {},
     this.onSelect,
     this.onLongSelect,
@@ -177,6 +180,7 @@ class _TvFocusableState extends State<TvFocusable> {
           parentGroup: _parentGroup,
           ownerScope: _ownerScope,
           focusProperties: widget.focusProperties,
+          scrollPolicy: widget.scrollPolicy,
           enabled: () => mounted && widget.enabled,
         );
         _registered = true;
@@ -185,6 +189,7 @@ class _TvFocusableState extends State<TvFocusable> {
           _token,
           focusProperties: widget.focusProperties,
           focusOrder: widget.focusOrder,
+          scrollPolicy: widget.scrollPolicy,
           enabled: () => mounted && widget.enabled,
         );
       }
@@ -301,27 +306,32 @@ class _TvFocusableState extends State<TvFocusable> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final motionDuration = resolveTvMotion(
+      context,
+      TvDesignSystem.dark.motionFast,
+    );
     Widget content = widget.builder != null
         ? widget.builder!(context, _isFocused, widget.child)
         : (widget.enableEffects
               ? AnimatedScale(
                   scale: _isFocused ? widget.focusScale : 1.0,
-                  duration: const Duration(milliseconds: 180),
+                  duration: motionDuration,
                   curve: Curves.easeOutCubic,
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
+                    duration: motionDuration,
                     curve: Curves.easeOutCubic,
                     decoration: BoxDecoration(
                       borderRadius: widget.borderRadius,
                       border: _isFocused
-                          ? Border.all(color: Colors.white, width: 2.0)
+                          ? Border.all(color: scheme.primary, width: 2.0)
                           : null,
                       boxShadow: _isFocused
                           ? [
                               BoxShadow(
-                                color: Colors.white.withValues(alpha: 0.22),
-                                blurRadius: 16,
-                                spreadRadius: 1,
+                                color: scheme.primary.withValues(alpha: 0.28),
+                                blurRadius: 28,
+                                spreadRadius: 2,
                               ),
                             ]
                           : null,

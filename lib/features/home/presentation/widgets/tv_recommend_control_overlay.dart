@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/utils/formatters.dart';
@@ -249,6 +249,7 @@ class _TvRecommendControlOverlayState
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final playerState = ref.watch(recommendPlayerProvider);
     final feedState = ref.watch(homeFeedProvider);
     final notifier = ref.read(recommendPlayerProvider.notifier);
@@ -290,16 +291,16 @@ class _TvRecommendControlOverlayState
                 // 背景渐变遮罩 (深邃微光电影感)
                 Positioned.fill(
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
+                    duration: resolveTvMotion(context, tokens.motionSlow),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          Colors.black.withValues(alpha: 0.85),
+                          tokens.canvas.withValues(alpha: 0.86),
                           Colors.transparent,
-                          Colors.black.withValues(alpha: 0.65),
-                          Colors.black.withValues(alpha: 0.95),
+                          tokens.canvas.withValues(alpha: 0.68),
+                          tokens.canvas.withValues(alpha: 0.96),
                         ],
                         stops: const [0.0, 0.25, 0.60, 1.0],
                       ),
@@ -310,8 +311,8 @@ class _TvRecommendControlOverlayState
                 // ================= 顶部信息：标题与观看人数 =================
                 Positioned(
                   top: 36,
-                  left: 56,
-                  right: 56,
+                  left: tokens.pageInset,
+                  right: tokens.pageInset,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -319,8 +320,8 @@ class _TvRecommendControlOverlayState
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.5,
@@ -331,35 +332,38 @@ class _TvRecommendControlOverlayState
                       Row(
                         children: [
                           AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
+                            duration: resolveTvMotion(
+                              context,
+                              tokens.motionFast,
+                            ),
                             width: 8,
                             height: 8,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF00FF88),
+                            decoration: BoxDecoration(
+                              color: tokens.success,
                               shape: BoxShape.circle,
                             ),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             onlineCount,
-                            style: const TextStyle(
-                              color: Colors.white70,
+                            style: TextStyle(
+                              color: tokens.textSecondary,
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
                           const SizedBox(width: 20),
                           if (currentVideo?.owner != null) ...[
-                            const Icon(
+                            Icon(
                               Icons.person_pin_rounded,
                               size: 16,
-                              color: TvTheme.biliPink,
+                              color: tokens.accent,
                             ),
                             const SizedBox(width: 6),
                             Text(
                               currentVideo!.owner!.name,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: tokens.textPrimary,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -373,8 +377,8 @@ class _TvRecommendControlOverlayState
 
                 // ================= 底部限高容器 (260px，绝不上移侵占视频中央) =================
                 Positioned(
-                  left: 56,
-                  right: 56,
+                  left: tokens.pageInset,
+                  right: tokens.pageInset,
                   bottom: 24,
                   height: 260,
                   child: ExcludeFocus(
@@ -384,21 +388,27 @@ class _TvRecommendControlOverlayState
                       horizontalEdge: TvEdgeBehavior.stop,
                       verticalEdge: TvEdgeBehavior.stop,
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: tokens.panelRadius,
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
                             // Layer 1: 点赞栏 + 进度条 + 快捷设置 + 露头提示
                             AnimatedPositioned(
-                              duration: const Duration(milliseconds: 320),
-                              curve: Curves.easeOutCubic,
+                              duration: resolveTvMotion(
+                                context,
+                                tokens.motionSlow,
+                              ),
+                              curve: tokens.enterCurve,
                               top: _isCollectionsExpanded ? -270 : 0,
                               left: 0,
                               right: 0,
                               height: 260,
                               child: AnimatedOpacity(
-                                duration: const Duration(milliseconds: 250),
-                                curve: Curves.easeOutCubic,
+                                duration: resolveTvMotion(
+                                  context,
+                                  tokens.motionMedium,
+                                ),
+                                curve: tokens.enterCurve,
                                 opacity: _isCollectionsExpanded ? 0.0 : 1.0,
                                 child: ExcludeFocus(
                                   excluding: _isCollectionsExpanded,
@@ -414,15 +424,21 @@ class _TvRecommendControlOverlayState
 
                             // Layer 2: 下方内容抽屉 (上拉时完全盖住 Block 1，保持限高 260px)
                             AnimatedPositioned(
-                              duration: const Duration(milliseconds: 320),
-                              curve: Curves.easeOutCubic,
+                              duration: resolveTvMotion(
+                                context,
+                                tokens.motionSlow,
+                              ),
+                              curve: tokens.enterCurve,
                               top: _isCollectionsExpanded ? 0 : 270,
                               left: 0,
                               right: 0,
                               height: 260,
                               child: AnimatedOpacity(
-                                duration: const Duration(milliseconds: 260),
-                                curve: Curves.easeOutCubic,
+                                duration: resolveTvMotion(
+                                  context,
+                                  tokens.motionMedium,
+                                ),
+                                curve: tokens.enterCurve,
                                 opacity: _isCollectionsExpanded ? 1.0 : 0.0,
                                 child: ExcludeFocus(
                                   excluding: !_isCollectionsExpanded,
@@ -446,43 +462,39 @@ class _TvRecommendControlOverlayState
                   Center(
                     child: AnimatedScale(
                       scale: _showTripleSuccessHUD ? 1.0 : 0.8,
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOutBack,
+                      duration: resolveTvMotion(context, tokens.motionMedium),
+                      curve: tokens.enterCurve,
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
+                        duration: resolveTvMotion(context, tokens.motionMedium),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 28,
                           vertical: 18,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: const Color(0xFFFFD700),
-                            width: 2.0,
-                          ),
+                          color: tokens.surfaceRaised.withValues(alpha: 0.94),
+                          borderRadius: tokens.panelRadius,
+                          border: Border.all(color: tokens.warning, width: 2.0),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFFFFD700)
-                                  .withValues(alpha: 0.4),
+                              color: tokens.warning.withValues(alpha: 0.36),
                               blurRadius: 36,
                               spreadRadius: 4,
                             ),
                           ],
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.auto_awesome_rounded,
-                              color: Color(0xFFFFD700),
+                              color: tokens.warning,
                               size: 32,
                             ),
-                            SizedBox(width: 12),
+                            const SizedBox(width: 12),
                             Text(
                               '一键三连成功！',
                               style: TextStyle(
-                                color: Color(0xFFFFD700),
+                                color: tokens.warning,
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -554,16 +566,14 @@ class _TvRecommendControlOverlayState
     RecommendPlayerNotifier notifier,
     List<_CollectionCategory> categories,
   ) {
+    final tokens = TvDesignSystem.of(context);
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: resolveTvMotion(context, tokens.motionFast),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.75),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 1.0,
-        ),
+        color: tokens.surface.withValues(alpha: 0.84),
+        borderRadius: tokens.panelRadius,
+        border: Border.all(color: tokens.hairline, width: 1),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -696,6 +706,7 @@ class _TvRecommendControlOverlayState
     RecommendPlayerState playerState,
     List<_CollectionCategory> categories,
   ) {
+    final tokens = TvDesignSystem.of(context);
     if (categories.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -704,15 +715,12 @@ class _TvRecommendControlOverlayState
     final currentCat = categories[safeCatIndex];
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: resolveTvMotion(context, tokens.motionFast),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.18),
-          width: 1.0,
-        ),
+        color: tokens.surfaceRaised.withValues(alpha: 0.96),
+        borderRadius: tokens.panelRadius,
+        border: Border.all(color: tokens.hairline, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -841,6 +849,7 @@ class _CollectionsPeekBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final hintText = categories.map((c) => c.label.split(' ')[0]).join(' · ');
 
     return TvButton(
@@ -859,16 +868,16 @@ class _CollectionsPeekBar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.keyboard_double_arrow_up_rounded,
             size: 16,
-            color: TvTheme.biliPink,
+            color: tokens.accent,
           ),
           const SizedBox(width: 6),
           Text(
             '$hintText (按OK展开)',
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: tokens.textPrimary,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -900,6 +909,7 @@ class _CollectionCardState extends State<_CollectionCard> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return TvCard(
       stableKey: 'recommend.collection.${widget.video.bvid}',
       focusNode: widget.focusNode,
@@ -911,8 +921,8 @@ class _CollectionCardState extends State<_CollectionCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(11),
+              borderRadius: BorderRadius.vertical(
+                top: tokens.cardRadius.topLeft,
               ),
               child: AspectRatio(
                 aspectRatio: 16 / 9,
@@ -925,19 +935,19 @@ class _CollectionCardState extends State<_CollectionCard> {
                         right: 6,
                         bottom: 6,
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
+                          duration: resolveTvMotion(context, tokens.motionFast),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 4,
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.75),
-                            borderRadius: BorderRadius.circular(4),
+                            color: tokens.canvas.withValues(alpha: 0.82),
+                            borderRadius: tokens.cardRadius,
                           ),
                           child: Text(
                             Formatters.formatDuration(widget.video.duration),
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: tokens.textPrimary,
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                             ),
@@ -956,7 +966,9 @@ class _CollectionCardState extends State<_CollectionCard> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: _isFocused ? Colors.white : Colors.white70,
+                    color: _isFocused
+                        ? tokens.textPrimary
+                        : tokens.textSecondary,
                     fontSize: 12,
                     fontWeight: _isFocused ? FontWeight.bold : FontWeight.w500,
                     height: 1.25,
@@ -989,6 +1001,7 @@ class _LikeActionItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return TvButton(
       stableKey: 'recommend.like',
       variant: TvButtonVariant.outlined,
@@ -997,21 +1010,17 @@ class _LikeActionItem extends StatelessWidget {
       onClick: onFinishPress,
       onLongClick: onStartPress,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+        duration: resolveTvMotion(context, tokens.motionFast),
+        curve: tokens.enterCurve,
         width: 130,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: hasLike
-              ? TvTheme.biliPink.withValues(alpha: 0.25)
-              : Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(18),
+          color: hasLike ? tokens.accent.withValues(alpha: 0.20) : tokens.glass,
+          borderRadius: tokens.cardRadius,
           border: Border.all(
             color: hasLike
-                ? TvTheme.biliPink
-                : (isLongPressing
-                      ? const Color(0xFFFFD700)
-                      : Colors.white.withValues(alpha: 0.15)),
+                ? tokens.accent
+                : (isLongPressing ? tokens.warning : tokens.hairline),
             width: 1.5,
           ),
         ),
@@ -1024,10 +1033,10 @@ class _LikeActionItem extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   widthFactor: progress,
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 50),
+                    duration: resolveTvMotion(context, tokens.motionFast),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFD700).withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(14),
+                      color: tokens.warning.withValues(alpha: 0.28),
+                      borderRadius: tokens.cardRadius,
                     ),
                   ),
                 ),
@@ -1039,20 +1048,18 @@ class _LikeActionItem extends StatelessWidget {
                   hasLike ? Icons.thumb_up_alt_rounded : Icons.thumb_up_rounded,
                   size: 16,
                   color: hasLike
-                      ? TvTheme.biliPink
-                      : (isLongPressing
-                            ? const Color(0xFFFFD700)
-                            : Colors.white),
+                      ? tokens.accent
+                      : (isLongPressing ? tokens.warning : tokens.textPrimary),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   isLongPressing ? '蓄力三连...' : (hasLike ? '已点赞' : '点赞'),
                   style: TextStyle(
                     color: hasLike
-                        ? TvTheme.biliPink
+                        ? tokens.accent
                         : (isLongPressing
-                              ? const Color(0xFFFFD700)
-                              : Colors.white),
+                              ? tokens.warning
+                              : tokens.textPrimary),
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1084,6 +1091,7 @@ class _SimpleActionItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return TvButton(
       stableKey: 'recommend.action.$label',
       variant: TvButtonVariant.outlined,
@@ -1091,18 +1099,16 @@ class _SimpleActionItem extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       onClick: onSelect,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+        duration: resolveTvMotion(context, tokens.motionFast),
+        curve: tokens.enterCurve,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: isActive
-              ? TvTheme.biliPink.withValues(alpha: 0.22)
-              : Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(18),
+              ? tokens.accent.withValues(alpha: 0.18)
+              : tokens.glass,
+          borderRadius: tokens.cardRadius,
           border: Border.all(
-            color: isActive
-                ? TvTheme.biliPink
-                : Colors.white.withValues(alpha: 0.15),
+            color: isActive ? tokens.accent : tokens.hairline,
             width: 1.5,
           ),
         ),
@@ -1112,13 +1118,13 @@ class _SimpleActionItem extends StatelessWidget {
             Icon(
               isActive ? activeIcon : icon,
               size: 16,
-              color: isActive ? TvTheme.biliPink : Colors.white,
+              color: isActive ? tokens.accent : tokens.textPrimary,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                color: isActive ? TvTheme.biliPink : Colors.white,
+                color: isActive ? tokens.accent : tokens.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -1152,6 +1158,7 @@ class _ProgressBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final double progress = duration.inMilliseconds > 0
         ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
@@ -1174,16 +1181,13 @@ class _ProgressBarItem extends StatelessWidget {
       },
       style: TvSurfaceDefaults.colors(TvMaterialTheme.of(context)),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+        duration: resolveTvMotion(context, tokens.motionFast),
+        curve: tokens.enterCurve,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.15),
-            width: 1.0,
-          ),
+          color: tokens.glass,
+          borderRadius: tokens.cardRadius,
+          border: Border.all(color: tokens.hairline, width: 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1195,30 +1199,30 @@ class _ProgressBarItem extends StatelessWidget {
                       ? Icons.pause_circle_rounded
                       : Icons.play_circle_rounded,
                   size: 20,
-                  color: TvTheme.biliPink,
+                  color: tokens.accent,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   Formatters.formatDuration(position.inSeconds),
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5,
                   ),
                 ),
-                const Text(
+                Text(
                   ' / ',
-                  style: TextStyle(color: Colors.white38, fontSize: 13),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 13),
                 ),
                 Text(
                   Formatters.formatDuration(duration.inSeconds),
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  style: TextStyle(color: tokens.textSecondary, fontSize: 13),
                 ),
                 const Spacer(),
-                const Text(
+                Text(
                   '左右方向键快进快退 · OK键播放/暂停',
-                  style: TextStyle(color: Colors.white38, fontSize: 11),
+                  style: TextStyle(color: tokens.textMuted, fontSize: 11),
                 ),
               ],
             ),
@@ -1230,24 +1234,24 @@ class _ProgressBarItem extends StatelessWidget {
                 return Stack(
                   children: [
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
+                      duration: resolveTvMotion(context, tokens.motionFast),
                       height: 5,
                       width: constraints.maxWidth,
                       decoration: BoxDecoration(
-                        color: Colors.white12,
-                        borderRadius: BorderRadius.circular(3),
+                        color: tokens.glassStrong,
+                        borderRadius: tokens.pillRadius,
                       ),
                     ),
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 100),
+                      duration: resolveTvMotion(context, tokens.motionFast),
                       height: 5,
                       width: constraints.maxWidth * progress,
                       decoration: BoxDecoration(
-                        color: TvTheme.biliPink,
-                        borderRadius: BorderRadius.circular(3),
+                        color: tokens.accent,
+                        borderRadius: tokens.pillRadius,
                         boxShadow: [
                           BoxShadow(
-                            color: TvTheme.biliPink.withValues(alpha: 0.6),
+                            color: tokens.accent.withValues(alpha: 0.48),
                             blurRadius: 8,
                           ),
                         ],
@@ -1280,6 +1284,7 @@ class _QuickSettingItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return TvButton(
       stableKey: 'recommend.quick.$label',
       variant: TvButtonVariant.outlined,
@@ -1287,16 +1292,16 @@ class _QuickSettingItem extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       onClick: onSelect,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+        duration: resolveTvMotion(context, tokens.motionFast),
+        curve: tokens.enterCurve,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
           color: isActive
-              ? TvTheme.biliPink.withValues(alpha: 0.2)
-              : Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(14),
+              ? tokens.accent.withValues(alpha: 0.16)
+              : tokens.glass,
+          borderRadius: tokens.cardRadius,
           border: Border.all(
-            color: isActive ? TvTheme.biliPink : Colors.white12,
+            color: isActive ? tokens.accent : tokens.hairline,
             width: 1.0,
           ),
         ),
@@ -1306,13 +1311,13 @@ class _QuickSettingItem extends StatelessWidget {
             Icon(
               icon,
               size: 15,
-              color: isActive ? TvTheme.biliPink : Colors.white,
+              color: isActive ? tokens.accent : tokens.textPrimary,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                color: isActive ? TvTheme.biliPink : Colors.white,
+                color: isActive ? tokens.accent : tokens.textPrimary,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
@@ -1340,6 +1345,7 @@ class _QualityDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final bool hasCurrent = qualities.any((q) => q.qn == currentQn);
     return TvFocusScope(
       stableKey: 'modal.recommend.quality',
@@ -1350,22 +1356,22 @@ class _QualityDialog extends StatelessWidget {
           horizontalEdge: TvEdgeBehavior.stop,
           verticalEdge: TvEdgeBehavior.stop,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
+            duration: resolveTvMotion(context, tokens.motionMedium),
             width: 320,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.92),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white24),
+              color: tokens.surfaceRaised.withValues(alpha: 0.96),
+              borderRadius: tokens.panelRadius,
+              border: Border.all(color: tokens.hairline),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '画质选择',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: tokens.textPrimary,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1386,7 +1392,7 @@ class _QualityDialog extends StatelessWidget {
                         Text(
                           q.desc,
                           style: TextStyle(
-                            color: isCur ? TvTheme.biliPink : Colors.white,
+                            color: isCur ? tokens.accent : tokens.textPrimary,
                             fontSize: 14,
                             fontWeight: isCur
                                 ? FontWeight.bold
@@ -1395,9 +1401,9 @@ class _QualityDialog extends StatelessWidget {
                         ),
                         const Spacer(),
                         if (isCur)
-                          const Icon(
+                          Icon(
                             Icons.check_rounded,
-                            color: TvTheme.biliPink,
+                            color: tokens.accent,
                             size: 16,
                           ),
                       ],
@@ -1439,6 +1445,7 @@ class _SettingsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     return TvFocusScope(
       stableKey: 'modal.recommend.settings',
       modal: true,
@@ -1448,13 +1455,13 @@ class _SettingsDialog extends StatelessWidget {
           horizontalEdge: TvEdgeBehavior.stop,
           verticalEdge: TvEdgeBehavior.stop,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
+            duration: resolveTvMotion(context, tokens.motionMedium),
             width: 380,
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.white24),
+              color: tokens.surfaceRaised.withValues(alpha: 0.97),
+              borderRadius: tokens.panelRadius,
+              border: Border.all(color: tokens.hairline),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1462,10 +1469,10 @@ class _SettingsDialog extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Text(
+                    Text(
                       '播放器设置',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: tokens.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -1482,9 +1489,9 @@ class _SettingsDialog extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // 播放模式
-                const Text(
+                Text(
                   '播放方式',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                  style: TextStyle(color: tokens.textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -1510,9 +1517,9 @@ class _SettingsDialog extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 // 弹幕设置
-                const Text(
+                Text(
                   '弹幕字号',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                  style: TextStyle(color: tokens.textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
                 Row(
