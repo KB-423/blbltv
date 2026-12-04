@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/player/rail_video_binding.dart';
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/tv_center_locked_scroll.dart';
 import '../../../../models/video/video_item_model.dart';
@@ -23,10 +24,7 @@ import '../providers/recommend_player_provider.dart';
 class TvRecommendRail extends ConsumerStatefulWidget {
   final FocusNode? activeCardFocusNode;
 
-  const TvRecommendRail({
-    super.key,
-    this.activeCardFocusNode,
-  });
+  const TvRecommendRail({super.key, this.activeCardFocusNode});
 
   @override
   ConsumerState<TvRecommendRail> createState() => _TvRecommendRailState();
@@ -34,9 +32,15 @@ class TvRecommendRail extends ConsumerStatefulWidget {
 
 class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
   final ScrollController _scrollController = ScrollController();
+  late final TvLazyListState _railListState = TvLazyListState(
+    controller: _scrollController,
+    ownsController: false,
+    estimatedItemExtent: 88,
+  );
   final Map<int, FocusNode> _cardFocusNodes = {};
   bool _isRestoringFocus = false;
   int _restoreGeneration = 0;
+  int _prealignGeneration = 0;
 
   FocusNode _getCardFocusNode(int index) {
     return _cardFocusNodes.putIfAbsent(
@@ -53,7 +57,9 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       if (mounted) {
         ref
             .read(navRailFocusServiceProvider)
-            .registerContentFocusCallback(() => _focusCurrentCard(jumpFirst: false));
+            .registerContentFocusCallback(
+              () => _focusCurrentCard(jumpFirst: false),
+            );
       }
     });
   }
@@ -102,9 +108,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
   @override
   void dispose() {
     try {
-      ref
-          .read(navRailFocusServiceProvider)
-          .registerContentFocusCallback(null);
+      ref.read(navRailFocusServiceProvider).registerContentFocusCallback(null);
     } catch (_) {}
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
@@ -122,7 +126,8 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       recommendPlayerProvider.select((s) => s.currentVideo),
     );
     final hasCompletedColdBoot = ref.watch(
-        recommendPlayerProvider.select((s) => s.hasCompletedColdBootFocus));
+      recommendPlayerProvider.select((s) => s.hasCompletedColdBootFocus),
+    );
     final notifier = ref.read(recommendPlayerProvider.notifier);
     final videos = feedState.videos;
 
@@ -133,6 +138,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
         final (prevPure, prevControls) = prev ?? (false, false);
         final (nextPure, nextControls) = next;
         if ((prevPure || prevControls) && !nextPure && !nextControls) {
+          _prealignGeneration++;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
               _focusCurrentCard(jumpFirst: true);
@@ -145,15 +151,18 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
     // [SPEC-010] 导轨隐匿期间（纯享切台/控制层打开）提前预对齐滚动位置，确保唤出时即处于目标居中态
     ref.listen(recommendCurrentIndexProvider, (prev, nextIdx) {
       if (nextIdx >= 0 && prev != nextIdx) {
-        final playerState = ref.read(recommendPlayerProvider);
-        if (playerState.isPurePlayback || playerState.showControls) {
+        final generation = ++_prealignGeneration;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || generation != _prealignGeneration) return;
+          final playerState = ref.read(recommendPlayerProvider);
+          if (!playerState.isPurePlayback && !playerState.showControls) return;
           TvCenterLockedScrollHelper.scrollToFocusedItem(
             controller: _scrollController,
             index: nextIdx,
             itemExtent: 88.0,
             animate: false,
           );
-        }
+        });
       }
     });
 
@@ -249,10 +258,12 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
 
             // 视频卡片列表
             Expanded(
-              child: ListView.separated(
-                controller: _scrollController,
+              child: TvLazyColumn(
+                state: _railListState,
+                focusGroupKey: 'home.recommend.list',
+                memoryKey: 'home.recommend.list',
                 itemCount: videos.length + (feedState.isLoadingMore ? 1 : 0),
-                separatorBuilder: (context, index) => const SizedBox(height: 10),
+                spacing: 10,
                 itemBuilder: (context, index) {
                   if (index >= videos.length) {
                     return const Padding(
@@ -263,8 +274,9 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
                           height: 22,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.2,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(TvTheme.biliPink),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              TvTheme.biliPink,
+                            ),
                           ),
                         ),
                       ),
@@ -391,146 +403,100 @@ class _RecommendRailCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TvFocusable(
+    final theme = TvMaterialTheme.of(context);
+    return TvMaterialInteractiveSurface(
+      stableKey: 'recommend.card.${video.bvid}',
       focusNode: focusNode,
       autofocus: autofocus,
       isEntry: index == 0,
-      enableEffects: false,
+      focusOrder: index.toDouble(),
       onFocusChange: onFocusChanged,
-      onSelect: onSelect,
+      onClick: onSelect,
       onDirection: onDirection,
-      child: const SizedBox.shrink(),
-      builder: (context, isFocused, child) {
-        final Color borderColor;
-        final double borderWidth;
-        final Color bgColor;
-        final List<BoxShadow> boxShadow;
-
-        if (isFocused) {
-          borderColor = Colors.white;
-          borderWidth = 2.0;
-          bgColor = Colors.white.withValues(alpha: 0.15);
-          boxShadow = [
-            BoxShadow(
-              color: Colors.white.withValues(alpha: 0.28),
-              blurRadius: 20,
-              spreadRadius: 1,
-            ),
-          ];
-        } else if (isPlaying) {
-          borderColor = Colors.white.withValues(alpha: 0.24);
-          borderWidth = 1.0;
-          bgColor = Colors.white.withValues(alpha: 0.10);
-          boxShadow = const [];
-        } else {
-          borderColor = Colors.transparent;
-          borderWidth = 0.8;
-          bgColor = Colors.transparent;
-          boxShadow = const [];
-        }
-
-        return AnimatedScale(
-          scale: isFocused ? 1.035 : 1.0,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            height: 78,
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(TvTheme.radiusCard),
-              border: Border.all(
-                color: borderColor,
-                width: borderWidth,
-              ),
-              boxShadow: boxShadow,
-            ),
-            child: Row(
+      selected: isPlaying,
+      semanticLabel: video.title,
+      padding: const EdgeInsets.all(6),
+      style: TvSurfaceDefaults.colors(theme),
+      child: SizedBox(
+        height: 78,
+        child: Row(
+          children: [
+            // 封面缩略图与时长
+            Stack(
               children: [
-                // 封面缩略图与时长
-                Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
-                      child: AspectRatio(
-                        aspectRatio: 16 / 10,
-                        child: TvImage(imageUrl: video.pic),
-                      ),
-                    ),
-                    // 正在播放微光角标或时长
-                    Positioned(
-                      right: 4,
-                      bottom: 4,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.66),
-                          borderRadius: BorderRadius.circular(TvTheme.radiusPill),
-                        ),
-                        child: Text(
-                          isPlaying
-                              ? '播放中'
-                              : Formatters.formatDuration(video.duration),
-                          style: TextStyle(
-                            color: isPlaying ? TvTheme.biliPinkLight : Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 10,
+                    child: TvImage(imageUrl: video.pic),
+                  ),
                 ),
-                const SizedBox(width: 11),
-
-                // 标题与 UP 主
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        video.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isFocused
-                              ? Colors.white
-                              : (isPlaying
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: 0.84)),
-                          fontSize: 12.5,
-                          fontWeight: isFocused || isPlaying
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          height: 1.25,
-                        ),
+                // 正在播放微光角标或时长
+                Positioned(
+                  right: 4,
+                  bottom: 4,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.66),
+                      borderRadius: BorderRadius.circular(TvTheme.radiusPill),
+                    ),
+                    child: Text(
+                      isPlaying
+                          ? '播放中'
+                          : Formatters.formatDuration(video.duration),
+                      style: TextStyle(
+                        color: isPlaying ? TvTheme.biliPinkLight : Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        video.owner?.name ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isFocused
-                              ? Colors.white70
-                              : Colors.white.withValues(alpha: 0.48),
-                          fontSize: 10.5,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-        );
-      },
+            const SizedBox(width: 11),
+
+            // 标题与 UP 主
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    video.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(
+                        alpha: isPlaying ? 1.0 : 0.84,
+                      ),
+                      fontSize: 12.5,
+                      fontWeight: isPlaying ? FontWeight.w700 : FontWeight.w500,
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    video.owner?.name ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.58),
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

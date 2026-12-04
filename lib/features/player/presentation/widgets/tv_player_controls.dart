@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 
-import '../../../../core/theme/tv_theme.dart';
 import '../../../../models/video/play_url_model.dart';
 import 'tv_play_pause_button.dart';
 import 'tv_player_header.dart';
@@ -118,318 +118,201 @@ class TvPlayerControls extends StatelessWidget {
     final VoidCallback? effectiveOpenEpisodes =
         onOpenEpisodes ?? onOpenPartDrawer;
 
-    return Stack(
-      children: [
-        // 1. 顶部标题与信息栏
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: TvPlayerHeader(
-            title: title,
-            subtitle: effectiveSubtitle,
-            badgeText: badgeText ?? (isLive ? '直播中' : null),
-            badgeColor: badgeColor ?? (isLive ? const Color(0xFFFF4D4F) : null),
-            onlineCount: onlineCount,
-            onBack: onBack,
-          ),
-        ),
-
-        // 2. 底部通透影院控制区 (宽幅底缘渐隐 + 发光进度轨 + 浮岛操作胶囊)
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Container(
-            padding: const EdgeInsets.only(top: 56, bottom: 32),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.92),
-                  Colors.black.withValues(alpha: 0.56),
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 0.58, 1.0],
-              ),
+    return TvFocusScope(
+      stableKey: 'modal.player.controls',
+      modal: true,
+      capturesFocus: true,
+      child: Stack(
+        children: [
+          // 1. 顶部标题与信息栏
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: TvPlayerHeader(
+              title: title,
+              subtitle: effectiveSubtitle,
+              badgeText: badgeText ?? (isLive ? '直播中' : null),
+              badgeColor:
+                  badgeColor ?? (isLive ? const Color(0xFFFF4D4F) : null),
+              onlineCount: onlineCount,
+              onBack: onBack,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!isLive) ...[
-                  TvProgressBar(
-                    position: position,
-                    duration: duration,
-                    bufferedPosition: bufferedPosition,
-                  ),
-                  const SizedBox(height: 18),
-                ],
+          ),
 
-                TvFocusGroup(
-                  id: TvFocusId.playerControls,
-                  horizontalEdge: TvEdgeBehavior.stop,
-                  verticalEdge: TvEdgeBehavior.leave,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 56),
-                    child: Row(
-                      children: [
-                        // 播放 / 暂停按钮
-                        TvPlayPauseButton(
-                          focusNode: playPauseFocusNode,
-                          autofocus: true,
-                          isPlaying: isPlaying,
-                          onTogglePlay: () {
-                            onUserInteraction?.call();
-                            onTogglePlay();
-                          },
-                        ),
+          // 2. 底部通透影院控制区 (宽幅底缘渐隐 + 发光进度轨 + 浮岛操作胶囊)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.only(top: 56, bottom: 32),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.92),
+                    Colors.black.withValues(alpha: 0.56),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.58, 1.0],
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!isLive) ...[
+                    TvProgressBar(
+                      position: position,
+                      duration: duration,
+                      bufferedPosition: bufferedPosition,
+                    ),
+                    const SizedBox(height: 18),
+                  ],
 
-                        // 非直播模式提供快进/快退
-                        if (!isLive) ...[
-                          const SizedBox(width: 14),
-                          TvQuickSeekButton(
-                            isForward: false,
-                            seconds: 10,
-                            onSeek: () {
+                  TvFocusGroup(
+                    id: TvFocusId.playerControls,
+                    horizontalEdge: TvEdgeBehavior.stop,
+                    verticalEdge: TvEdgeBehavior.leave,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 56),
+                      child: Row(
+                        children: [
+                          // 播放 / 暂停按钮
+                          TvPlayPauseButton(
+                            focusNode: playPauseFocusNode,
+                            autofocus: true,
+                            isPlaying: isPlaying,
+                            onTogglePlay: () {
                               onUserInteraction?.call();
-                              onSeekBackward();
+                              onTogglePlay();
                             },
-                            onLongSeek: onLongSeekBackward != null
-                                ? () {
-                                    onUserInteraction?.call();
-                                    onLongSeekBackward!();
-                                  }
-                                : null,
                           ),
-                          const SizedBox(width: 14),
-                          TvQuickSeekButton(
-                            isForward: true,
-                            seconds: 10,
-                            onSeek: () {
-                              onUserInteraction?.call();
-                              onSeekForward();
-                            },
-                            onLongSeek: onLongSeekForward != null
-                                ? () {
-                                    onUserInteraction?.call();
-                                    onLongSeekForward!();
-                                  }
-                                : null,
-                          ),
-                        ],
 
-                        // 选集 / 分 P 按钮 (当存在多集或多 P 时展示)
-                        if (effectiveHasEpisodes &&
-                            effectiveOpenEpisodes != null) ...[
-                          const SizedBox(width: 14),
-                          TvFocusable(
-                            focusNode: effectiveEpisodeFocusNode,
-                            enableEffects: false,
-                            onSelect: () {
-                              onUserInteraction?.call();
-                              effectiveOpenEpisodes();
-                            },
-                            builder: (context, isFocused, child) {
-                              final fg = isFocused
-                                  ? TvTheme.tvFocusOnLight
-                                  : Colors.white;
-                              return AnimatedScale(
-                                scale: isFocused ? 1.05 : 1.0,
-                                duration: const Duration(milliseconds: 180),
-                                curve: Curves.easeOutCubic,
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 180),
-                                  curve: Curves.easeOutCubic,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 18,
-                                    vertical: 10,
-                                  ),
-                                  decoration: TvTheme.cinemaPillDecoration(
-                                    isFocused: isFocused,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.format_list_bulleted_rounded,
-                                        size: 16,
-                                        color: fg,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        effectiveEpisodeLabel,
-                                        style: TextStyle(
-                                          color: fg,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                            child: const SizedBox.shrink(),
-                          ),
-                        ],
+                          // 非直播模式提供快进/快退
+                          if (!isLive) ...[
+                            const SizedBox(width: 14),
+                            TvQuickSeekButton(
+                              isForward: false,
+                              seconds: 10,
+                              onSeek: () {
+                                onUserInteraction?.call();
+                                onSeekBackward();
+                              },
+                              onLongSeek: onLongSeekBackward != null
+                                  ? () {
+                                      onUserInteraction?.call();
+                                      onLongSeekBackward!();
+                                    }
+                                  : null,
+                            ),
+                            const SizedBox(width: 14),
+                            TvQuickSeekButton(
+                              isForward: true,
+                              seconds: 10,
+                              onSeek: () {
+                                onUserInteraction?.call();
+                                onSeekForward();
+                              },
+                              onLongSeek: onLongSeekForward != null
+                                  ? () {
+                                      onUserInteraction?.call();
+                                      onLongSeekForward!();
+                                    }
+                                  : null,
+                            ),
+                          ],
 
-                        const Spacer(),
-
-                        // 画质选择入口按钮
-                        TvFocusable(
-                          focusNode: qualityFocusNode,
-                          enableEffects: false,
-                          onSelect: () {
-                            onUserInteraction?.call();
-                            onOpenQuality();
-                          },
-                          builder: (context, isFocused, child) {
-                            final fg = isFocused
-                                ? TvTheme.tvFocusOnLight
-                                : Colors.white;
-                            return AnimatedScale(
-                              scale: isFocused ? 1.05 : 1.0,
-                              duration: const Duration(milliseconds: 180),
-                              curve: Curves.easeOutCubic,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                curve: Curves.easeOutCubic,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 10,
-                                ),
-                                decoration: TvTheme.cinemaPillDecoration(
-                                  isFocused: isFocused,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.high_quality_rounded,
-                                      size: 16,
-                                      color: fg,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      _getCurrentQnDesc(),
-                                      style: TextStyle(
-                                        color: fg,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                          // 选集 / 分 P 按钮 (当存在多集或多 P 时展示)
+                          if (effectiveHasEpisodes &&
+                              effectiveOpenEpisodes != null) ...[
+                            const SizedBox(width: 14),
+                            TvButton(
+                              stableKey: 'player.controls.episodes',
+                              variant: TvButtonVariant.outlined,
+                              focusNode: effectiveEpisodeFocusNode,
+                              onClick: () {
+                                onUserInteraction?.call();
+                                effectiveOpenEpisodes();
+                              },
+                              leading: const Icon(
+                                Icons.format_list_bulleted_rounded,
+                                size: 16,
                               ),
-                            );
-                          },
-                          child: const SizedBox.shrink(),
-                        ),
+                              child: Text(effectiveEpisodeLabel),
+                            ),
+                          ],
 
-                        // 点赞操作按钮 (非直播)
-                        if (!isLive && onToggleLike != null) ...[
+                          const Spacer(),
+
+                          // 画质选择入口按钮
+                          TvButton(
+                            stableKey: 'player.controls.quality',
+                            variant: TvButtonVariant.outlined,
+                            focusNode: qualityFocusNode,
+                            onClick: () {
+                              onUserInteraction?.call();
+                              onOpenQuality();
+                            },
+                            leading: const Icon(
+                              Icons.high_quality_rounded,
+                              size: 16,
+                            ),
+                            child: Text(_getCurrentQnDesc()),
+                          ),
+
+                          // 点赞操作按钮 (非直播)
+                          if (!isLive && onToggleLike != null) ...[
+                            const SizedBox(width: 12),
+                            TvButton(
+                              stableKey: 'player.controls.like',
+                              variant: TvButtonVariant.outlined,
+                              selected: isLiked,
+                              onClick: () {
+                                onUserInteraction?.call();
+                                onToggleLike!();
+                              },
+                              onLongClick: onTriple != null
+                                  ? () {
+                                      onUserInteraction?.call();
+                                      onTriple!();
+                                    }
+                                  : null,
+                              leading: Icon(
+                                isLiked
+                                    ? Icons.thumb_up_rounded
+                                    : Icons.thumb_up_outlined,
+                                size: 16,
+                              ),
+                              child: Text(isLiked ? '已点赞' : '点赞 (长按三连)'),
+                            ),
+                          ],
+
+                          // 极客调试面板开关按钮
                           const SizedBox(width: 12),
-                          TvFocusable(
-                            enableEffects: false,
-                            onSelect: () {
+                          TvIconButton(
+                            stableKey: 'player.controls.debug',
+                            outlined: true,
+                            onClick: () {
                               onUserInteraction?.call();
-                              onToggleLike!();
+                              onToggleDebugOverlay();
                             },
-                            onLongSelect: onTriple != null
-                                ? () {
-                                    onUserInteraction?.call();
-                                    onTriple!();
-                                  }
-                                : null,
-                            builder: (context, isFocused, child) {
-                              final fg = isFocused
-                                  ? TvTheme.tvFocusOnLight
-                                  : (isLiked ? TvTheme.biliPinkLight : Colors.white);
-                              return AnimatedScale(
-                                scale: isFocused ? 1.05 : 1.0,
-                                duration: const Duration(milliseconds: 180),
-                                curve: Curves.easeOutCubic,
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 180),
-                                  curve: Curves.easeOutCubic,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 10,
-                                  ),
-                                  decoration: TvTheme.cinemaPillDecoration(
-                                    isFocused: isFocused,
-                                    isSelected: isLiked,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        isLiked
-                                            ? Icons.thumb_up_rounded
-                                            : Icons.thumb_up_outlined,
-                                        size: 16,
-                                        color: fg,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        isLiked ? '已点赞' : '点赞 (长按三连)',
-                                        style: TextStyle(
-                                          color: fg,
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                            child: const SizedBox.shrink(),
+                            icon: const Icon(
+                              Icons.bug_report_rounded,
+                              size: 16,
+                            ),
                           ),
                         ],
-
-                        // 极客调试面板开关按钮
-                        const SizedBox(width: 12),
-                        TvFocusable(
-                          enableEffects: false,
-                          onSelect: () {
-                            onUserInteraction?.call();
-                            onToggleDebugOverlay();
-                          },
-                          builder: (context, isFocused, child) {
-                            return AnimatedScale(
-                              scale: isFocused ? 1.06 : 1.0,
-                              duration: const Duration(milliseconds: 180),
-                              curve: Curves.easeOutCubic,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                curve: Curves.easeOutCubic,
-                                padding: const EdgeInsets.all(10),
-                                decoration: TvTheme.cinemaPillDecoration(
-                                  isFocused: isFocused,
-                                  isSelected: showDebugOverlay,
-                                ),
-                                child: Icon(
-                                  Icons.bug_report_rounded,
-                                  size: 16,
-                                  color: isFocused
-                                      ? TvTheme.tvFocusOnLight
-                                      : (showDebugOverlay
-                                          ? Colors.white
-                                          : Colors.white70),
-                                ),
-                              ),
-                            );
-                          },
-                          child: const SizedBox.shrink(),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

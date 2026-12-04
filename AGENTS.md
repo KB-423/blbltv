@@ -17,7 +17,8 @@
 | **网络层** | `dio: ^5.11.1` + `cookie_jar: ^4.0.9` | 统一会话管理、Cookie 持久化、Wbi 请求签名拦截器、Buvid 设备标识、防盗链 Referer 注入。 |
 | **持久化** | `shared_preferences: ^2.5.6` | 轻量化本地偏好与会话存储，通过 Riverpod 统一注入。 |
 | **代码生成** | `build_runner: ^2.17.1` | 自动生成 `.freezed.dart` 与 `.g.dart`。 |
-| **TV 交互** | `core/tv_focus` (自研 Compose for TV 架构) | **统一使用自研 `core/tv_focus` 框架**（`TvFocusRoot`、`TvFocusGroup`、`TvFocusable`、`TvFocusCoordinator`、`TvBackRoot`、`TvBackHandler`），**严禁引入第三方 `dpad` 或手写分散 `PopScope`**。 |
+| **TV 交互** | `core/tv_focus` (自研 Compose for TV 架构) | **统一使用自研 `core/tv_focus` 框架**（`TvFocusRuntime`、`TvFocusScope`、`TvFocusGroup`、`TvFocusTarget/TvFocusable`、`TvFocusRequester`、`TvFocusCoordinator`、`TvBackRoot`、`TvBackHandler`），**严禁引入第三方 `dpad` 或手写分散 `PopScope`**。 |
+| **TV UI 能力层** | `core/tv_ui` (Compose Foundation / TV Material 对齐) | Foundation 与 TV Material 组件统一经 `TvFocusable` 接入自研焦点运行时；新页面优先复用 `TvClickable/TvLazyColumn/TvSurface/TvButton/TvCard/TvTabRow/TvCarousel`，不得重新手写同类基础能力。 |
 | **数据源与真实性** | 真实 API，**严格零 Mock** | **生产代码严禁使用或写入任何 Mock 数据 / 假数据 / 兜底假链接**。网络或接口异常一律向上抛出并走 UI 错误重试。 |
 
 ---
@@ -62,7 +63,7 @@ TvFocusGroup(
 )
 ```
 
-- **命名焦点转移**：跨区域跳转统一通过 `TvFocusCoordinator.instance.focusTo(TvFocusId.xxx)`（或 `pushOrigin()` / `popOrigin()` 栈式回溯）完成，禁止各页面私有 `FocusNode` 满天飞或硬编码回调。
+- **命名焦点转移**：局部 Target/Group 优先使用 `TvFocusRequester.requestFocus(...)`；仅导航栏、页面区域等全局公开锚点使用 `TvFocusCoordinator.instance.focusTo(TvFocusId.xxx)`。禁止各页面私有 `FocusNode` 满天飞、硬编码回调或跨路由直接抢占隐藏节点。
 - **按键响应**：确定事件使用 `onSelect`，长按（如呼出菜单）使用 `onLongSelect`。
 
 ### 2.3 区域隔离与声明式返回栈 (`TvBackRoot` + `TvBackHandler`)
@@ -92,7 +93,7 @@ TvFocusGroup(
      ```
 
 ### 2.6 TV 文本输入框与软键盘调起规范
-* **遥控器按键映射**：遥控器 OK 键发送的是 `LogicalKeyboardKey.select`（Android `KEYCODE_DPAD_CENTER`），Flutter `TextField` 默认只监听 `Enter`。输入框必须包裹在 `DpadFocusable(excludeChildFocus: false)` 中，并在 `Focus(onKeyEvent: ...)` 与 `onTap` 中统一拦截 `select`、`enter`、`gameButtonA` 触发输入法。
+* **遥控器按键映射**：遥控器 OK 键发送的是 `LogicalKeyboardKey.select`（Android `KEYCODE_DPAD_CENTER`），Flutter `TextField` 默认只监听 `Enter`。输入框必须包裹在 `TvFocusable(excludeChildFocus: false)` 中，并在 `Focus(onKeyEvent: ...)` 与 `onTap` 中统一拦截 `select`、`enter`、`gameButtonA` 触发输入法。
 * **物理键盘策略穿透 (`SHOW_FORCED`)**：当大屏外接遥控器或物理设备时，Android 默认判定有物理键盘并隐藏虚拟软键盘（`show_ime_with_hard_keyboard = 0`）。必须在原生 `MainActivity.kt` 开辟 MethodChannel，配合 `InputMethodManager.SHOW_FORCED` 强制调起系统输入法。
 
 ### 2.7 平板/PC 调试虚拟遥控器规范 (`TvDebugRemoteOverlay`)
@@ -227,6 +228,10 @@ lib/
 │   ├── network/                    # 网络客户端与拦截器 (api_client.dart, api_response.dart)
 │   ├── storage/                    # 本地数据持久化 (storage_service.dart)
 │   ├── theme/                      # TV 暗色主题与色盘 (tv_theme.dart)
+│   ├── tv_focus/                   # 自研 Scope/Group/Target/Requester/Back 焦点运行时
+│   ├── tv_ui/                      # Compose Foundation 与 TV Material 对齐能力层
+│   │   ├── foundation/             # Modifier、布局、交互、Lazy、Pager、动画
+│   │   └── material/               # Theme、Surface、Button、Card、List、Tab、Carousel
 │   └── utils/                      # Wbi 签名、URL 优选、计数/时长格式化 (wbi_signer.dart, video_url_resolver.dart)
 │
 ├── models/                         # 领域实体模型 (全部使用 Freezed 声明)

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
 
 /// 顶部导航栏展示模式
@@ -23,24 +24,29 @@ class TopBarDisplayModeNotifier extends Notifier<TopBarDisplayMode> {
 
 final topBarDisplayModeProvider =
     NotifierProvider<TopBarDisplayModeNotifier, TopBarDisplayMode>(
-  TopBarDisplayModeNotifier.new,
-);
+      TopBarDisplayModeNotifier.new,
+    );
 
 /// TV 顶部导航栏全局焦点服务
 /// 管理顶部分类栏与工具栏焦点，支持内容区通过向上键或返回键随时平滑切回
 class NavRailFocusService {
   // 持久化分类栏 FocusNodes（全局单例生命周期，杜绝折叠重建时的空指针与走焦失败）
   final FocusNode liveFocusNode = FocusNode(debugLabel: 'CategoryBarLiveTab');
-  final FocusNode recommendFocusNode =
-      FocusNode(debugLabel: 'CategoryBarRecommendTab');
-  final FocusNode popularFocusNode =
-      FocusNode(debugLabel: 'CategoryBarPopularTab');
-  final FocusNode channelFocusNode =
-      FocusNode(debugLabel: 'CategoryBarChannelTab');
-  final FocusNode bangumiFocusNode =
-      FocusNode(debugLabel: 'CategoryBarBangumiTab');
+  final FocusNode recommendFocusNode = FocusNode(
+    debugLabel: 'CategoryBarRecommendTab',
+  );
+  final FocusNode popularFocusNode = FocusNode(
+    debugLabel: 'CategoryBarPopularTab',
+  );
+  final FocusNode channelFocusNode = FocusNode(
+    debugLabel: 'CategoryBarChannelTab',
+  );
+  final FocusNode bangumiFocusNode = FocusNode(
+    debugLabel: 'CategoryBarBangumiTab',
+  );
 
   FocusNode? _selectedCategoryNode;
+  TvFocusRequester? _selectedRequester;
   bool isNavRailFocused = false;
 
   void Function()? _onContentFocusRequested;
@@ -48,6 +54,10 @@ class NavRailFocusService {
   /// 注册当前选中导航 Tab 的 FocusNode
   void registerSelectedNode(FocusNode? node) {
     _selectedCategoryNode = node;
+  }
+
+  void registerSelectedRequester(TvFocusRequester? requester) {
+    _selectedRequester = requester;
   }
 
   /// 注册「推荐」Tab 专属 FocusNode（兼容旧代码）
@@ -87,7 +97,14 @@ class NavRailFocusService {
 
   /// 将遥控器焦点平滑切换回顶部导轨当前选中的项（优先指定路径/当前选中，否则落焦推荐）
   bool focusSelected([String? currentPath]) {
-    final target = (currentPath != null ? getFocusNodeForPath(currentPath) : null) ??
+    final requester = _selectedRequester;
+    if (requester != null &&
+        requester.requestFocusNow(reason: TvFocusReason.routeReturn)) {
+      isNavRailFocused = true;
+      return true;
+    }
+    final target =
+        (currentPath != null ? getFocusNodeForPath(currentPath) : null) ??
         _selectedCategoryNode ??
         recommendFocusNode;
     if (target.canRequestFocus) {
@@ -130,8 +147,7 @@ class NavRailVisibilityNotifier extends Notifier<bool> {
     return mode != TopBarDisplayMode.hidden;
   }
 
-  void show() =>
-      ref.read(topBarDisplayModeProvider.notifier).showFull();
+  void show() => ref.read(topBarDisplayModeProvider.notifier).showFull();
   void hide() => ref.read(topBarDisplayModeProvider.notifier).hide();
   void setVisible(bool visible) {
     if (visible) {
@@ -144,5 +160,5 @@ class NavRailVisibilityNotifier extends Notifier<bool> {
 
 final navRailVisibilityProvider =
     NotifierProvider<NavRailVisibilityNotifier, bool>(
-  NavRailVisibilityNotifier.new,
-);
+      NavRailVisibilityNotifier.new,
+    );

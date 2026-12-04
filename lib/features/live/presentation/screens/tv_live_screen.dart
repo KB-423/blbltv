@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../router/route_paths.dart';
@@ -23,8 +24,13 @@ class TvLiveScreen extends ConsumerStatefulWidget {
 
 class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
   final ScrollController _scrollController = ScrollController();
-  final FocusNode _firstCardFocusNode =
-      FocusNode(debugLabel: 'LiveFirstCardFocus');
+  late final TvLazyListState _gridListState = TvLazyListState(
+    controller: _scrollController,
+    ownsController: false,
+  );
+  final FocusNode _firstCardFocusNode = FocusNode(
+    debugLabel: 'LiveFirstCardFocus',
+  );
   bool _hasInitialFocused = false;
 
   @override
@@ -81,125 +87,43 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
       header: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            '直播专区',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
+          Text('直播专区', style: Theme.of(context).textTheme.headlineMedium),
           TvFocusGroup(
             horizontalEdge: TvEdgeBehavior.stop,
             verticalEdge: TvEdgeBehavior.leave,
             child: Row(
               children: [
-                TvFocusable(
-                  enableEffects: false,
+                TvButton(
+                  stableKey: 'live.refresh',
+                  variant: TvButtonVariant.outlined,
                   onDirection: (direction) {
                     if (direction == TraversalDirection.left) {
-                      return TvFocusCoordinator.instance
-                          .focusTo(TvFocusId.navLive);
+                      return TvFocusCoordinator.instance.focusTo(
+                        TvFocusId.navLive,
+                      );
                     }
                     return false;
                   },
-                  onSelect: () =>
-                      ref.read(liveFeedProvider.notifier).refresh(),
-                  builder: (context, isFocused, child) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isFocused
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isFocused ? Colors.white : Colors.white12,
-                          width: 1.2,
-                        ),
-                        boxShadow: isFocused
-                            ? [
-                                BoxShadow(
-                                  color: Colors.white.withValues(alpha: 0.28),
-                                  blurRadius: 14,
-                                  spreadRadius: 1,
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Row(
-                        children: [
-                          if (feedState.isRefreshing)
-                            const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.black),
-                              ),
-                            )
-                          else
-                            Icon(
-                              Icons.refresh_rounded,
-                              size: 17,
-                              color: isFocused ? Colors.black : Colors.white,
-                            ),
-                          const SizedBox(width: 6),
-                          Text(
-                            feedState.isRefreshing ? '正在刷新...' : '刷新',
-                            style: TextStyle(
-                              color: isFocused ? Colors.black : Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  child: const SizedBox.shrink(),
+                  onClick: () => ref.read(liveFeedProvider.notifier).refresh(),
+                  leading: feedState.isRefreshing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 17),
+                  child: Text(feedState.isRefreshing ? '正在刷新...' : '刷新'),
                 ),
                 const SizedBox(width: 12),
-                TvFocusable(
-                  enableEffects: false,
-                  onSelect: _scrollToTop,
-                  builder: (context, isFocused, child) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isFocused
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isFocused ? Colors.white : Colors.white12,
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.vertical_align_top_rounded,
-                            size: 17,
-                            color: isFocused
-                                ? Colors.black
-                                : TvTheme.tvTextSecondary,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '顶部',
-                            style: TextStyle(
-                              color: isFocused
-                                  ? Colors.black
-                                  : TvTheme.tvTextSecondary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  child: const SizedBox.shrink(),
+                TvButton(
+                  stableKey: 'live.scrollTop',
+                  variant: TvButtonVariant.outlined,
+                  onClick: _scrollToTop,
+                  leading: const Icon(
+                    Icons.vertical_align_top_rounded,
+                    size: 17,
+                  ),
+                  child: const Text('顶部'),
                 ),
               ],
             ),
@@ -257,18 +181,18 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
             id: TvFocusId.regionLiveGrid,
             memoryKey: 'region.live.grid',
             enter: TvEnterBehavior.restore,
-            child: GridView.builder(
-              controller: _scrollController,
+            child: TvLazyVerticalGrid(
+              state: _gridListState,
+              focusGroupKey: 'live.grid',
+              memoryKey: 'region.live.grid',
+              crossAxisCount: crossAxisCount,
+              crossAxisSpacing: spacing,
+              mainAxisSpacing: spacing,
+              childAspectRatio: childAspectRatio,
               cacheExtent: 720,
-              padding: const EdgeInsets.only(bottom: 40),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                crossAxisSpacing: spacing,
-                mainAxisSpacing: spacing,
-                childAspectRatio: childAspectRatio,
-              ),
-              itemCount: rooms.length +
-                  (feedState.isLoadingMore ? crossAxisCount : 0),
+              contentPadding: const EdgeInsets.only(bottom: 40),
+              itemCount:
+                  rooms.length + (feedState.isLoadingMore ? crossAxisCount : 0),
               itemBuilder: (context, index) {
                 if (index >= rooms.length) {
                   return Container(
@@ -283,7 +207,8 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white38),
+                            Colors.white38,
+                          ),
                         ),
                       ),
                     ),
@@ -301,8 +226,9 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
                   focusNode: isFirstCard ? _firstCardFocusNode : null,
                   onDirection: (direction) {
                     if (isLeftCol && direction == TraversalDirection.left) {
-                      return TvFocusCoordinator.instance
-                          .focusTo(TvFocusId.navLive);
+                      return TvFocusCoordinator.instance.focusTo(
+                        TvFocusId.navLive,
+                      );
                     }
                     return false;
                   },
@@ -313,9 +239,7 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
                             .read(topBarDisplayModeProvider.notifier)
                             .showCompact();
                       } else {
-                        ref
-                            .read(topBarDisplayModeProvider.notifier)
-                            .showFull();
+                        ref.read(topBarDisplayModeProvider.notifier).showFull();
                       }
                       if (isLastRow) {
                         ref.read(liveFeedProvider.notifier).loadMore();
@@ -352,176 +276,152 @@ class _TvLiveCard extends StatelessWidget {
     final coverUrl = room.cover.isNotEmpty ? room.cover : room.userCover;
     final area = room.areaName.isNotEmpty ? room.areaName : room.areaV2Name;
 
-    return TvFocusable(
-      focusNode: focusNode,
-      autofocus: autofocus,
-      isEntry: autofocus,
-      enableEffects: false,
-      onDirection: onDirection,
-      onFocusChange: onFocusChange,
-      onSelect: () {
-        context.push(
-          RoutePaths.livePlayerWithRoomId(room.roomId),
-          extra: room,
-        );
-      },
-      builder: (context, isFocused, child) {
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          transform: isFocused
-              ? Matrix4.diagonal3Values(1.03, 1.03, 1.0)
-              : Matrix4.identity(),
-          transformAlignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isFocused ? const Color(0xFF1E2130) : const Color(0xFF141622),
-            borderRadius: BorderRadius.circular(TvTheme.radiusCard),
-            border: Border.all(
-              color: isFocused ? Colors.white : TvTheme.tvGlassBorder,
-              width: isFocused ? 2.0 : 0.8,
-            ),
-            boxShadow: isFocused
-                ? [
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      blurRadius: 18,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.32),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        );
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 封面图 + 人气徽章 + 分区
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                TvNetworkImage(imageUrl: coverUrl),
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.2),
-                          Colors.black.withValues(alpha: 0.85),
-                        ],
-                        stops: const [0.4, 0.7, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 8,
-                  right: 8,
-                  bottom: 6,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // 在线人气
-                      Row(
-                        children: [
-                          const Icon(Icons.whatshot_rounded,
-                              size: 14, color: Colors.orangeAccent),
-                          const SizedBox(width: 3),
-                          Text(
-                            Formatters.formatCount(room.online),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      // 分区标签
-                      if (area.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.7),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            area,
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // 标题与主播
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = TvMaterialTheme.of(context);
+    return ClipRRect(
+      borderRadius: TvCardDefaults.style(theme).shape,
+      child: TvMaterialInteractiveSurface(
+        stableKey: 'live.card.${room.roomId}',
+        focusNode: focusNode,
+        autofocus: autofocus,
+        isEntry: autofocus,
+        onClick: () {
+          context.push(
+            RoutePaths.livePlayerWithRoomId(room.roomId),
+            extra: room,
+          );
+        },
+        onDirection: onDirection,
+        onFocusChange: onFocusChange,
+        semanticLabel: room.title,
+        style: TvCardDefaults.style(theme),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 封面图 + 人气徽章 + 分区
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Expanded(
-                    child: Text(
-                      room.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: TvTheme.tvTextPrimary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
+                  TvNetworkImage(imageUrl: coverUrl),
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.2),
+                            Colors.black.withValues(alpha: 0.85),
+                          ],
+                          stops: const [0.4, 0.7, 1.0],
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      ClipOval(
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: TvImage(imageUrl: room.face),
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 6,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // 在线人气
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.whatshot_rounded,
+                              size: 14,
+                              color: Colors.orangeAccent,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              Formatters.formatCount(room.online),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          room.uname,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: TvTheme.tvTextSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                        // 分区标签
+                        if (area.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.7),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              area,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+            // 标题与主播
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        room.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: TvTheme.tvTextPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        ClipOval(
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: TvImage(imageUrl: room.face),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            room.uname,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: TvTheme.tvTextSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

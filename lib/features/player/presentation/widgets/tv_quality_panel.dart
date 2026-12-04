@@ -1,8 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/services/codec_capability_service.dart';
 import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/theme/tv_theme.dart';
@@ -38,6 +40,9 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
   Timer? _hintTimer;
   final Map<int, FocusNode> _qualityFocusNodes = {};
   final FocusNode _panelFocusNode = FocusNode(debugLabel: 'TvQualityPanelRoot');
+  final TvLazyListState _qualityListState = TvLazyListState(
+    estimatedItemExtent: 62,
+  );
 
   @override
   void initState() {
@@ -57,7 +62,8 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
   }
 
   void _focusCurrentQuality() {
-    final targetNode = _qualityFocusNodes[widget.currentQn] ??
+    final targetNode =
+        _qualityFocusNodes[widget.currentQn] ??
         _qualityFocusNodes.values.firstOrNull;
     targetNode?.requestFocus();
   }
@@ -79,6 +85,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
   void dispose() {
     _hintTimer?.cancel();
     _panelFocusNode.dispose();
+    _qualityListState.dispose();
     for (final node in _qualityFocusNodes.values) {
       node.dispose();
     }
@@ -108,16 +115,20 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
     final bool isLoggedIn = authState.isLoggedIn && authState.user != null;
     final bool isVip = authState.user?.vipStatus == 1;
 
-    return TvFocusGroup(
-      id: TvFocusId.playerQualityPanel,
-      enter: TvEnterBehavior.restore,
-      horizontalEdge: TvEdgeBehavior.stop,
-      onEdge: (direction) {
-        if (direction == TraversalDirection.left) {
-          widget.onClose();
-        }
-      },
-      child: Container(
+    return TvFocusScope(
+      stableKey: 'modal.player.quality',
+      modal: true,
+      capturesFocus: true,
+      child: TvFocusGroup(
+        id: TvFocusId.playerQualityPanel,
+        enter: TvEnterBehavior.restore,
+        horizontalEdge: TvEdgeBehavior.stop,
+        onEdge: (direction) {
+          if (direction == TraversalDirection.left) {
+            widget.onClose();
+          }
+        },
+        child: Container(
           width: 360,
           height: double.infinity,
           color: TvTheme.tvSurface.withValues(alpha: 0.96),
@@ -137,30 +148,18 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  TvFocusable(
-                    onSelect: widget.onClose,
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: TvTheme.tvSurfaceLight,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        color: Colors.white70,
-                        size: 18,
-                      ),
-                    ),
+                  TvIconButton(
+                    stableKey: 'player.quality.close',
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    outlined: true,
+                    onClick: widget.onClose,
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               const Text(
                 '使用遥控器上下键选择，按确定键切换',
-                style: TextStyle(
-                  color: TvTheme.tvTextSecondary,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: TvTheme.tvTextSecondary, fontSize: 12),
               ),
               const SizedBox(height: 12),
 
@@ -168,13 +167,14 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
               if (_hintMessage != null)
                 Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.amber.shade900.withValues(alpha: 0.25),
                     borderRadius: BorderRadius.circular(8),
-                    border:
-                        Border.all(color: Colors.amber.shade700, width: 1),
+                    border: Border.all(color: Colors.amber.shade700, width: 1),
                   ),
                   child: Row(
                     children: [
@@ -209,10 +209,12 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                       widget.onClose();
                     }
                   },
-                  child: ListView.separated(
+                  child: TvLazyColumn(
+                    state: _qualityListState,
+                    focusGroupKey: 'player.quality.list',
+                    memoryKey: 'player.quality.list',
                     itemCount: widget.qualities.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 10),
+                    spacing: 10,
                     itemBuilder: (context, index) {
                       final item = widget.qualities[index];
                       final isCurrent = item.qn == widget.currentQn;
@@ -220,7 +222,8 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
 
                       // 0. 设备硬件硬解支持判断 (8K 或超吞吐极限的 4K 120fps 等)
                       final bool is8kItem = item.qn == 127;
-                      final bool isHwSupportedByMedia = item.isHardwareSupported &&
+                      final bool isHwSupportedByMedia =
+                          item.isHardwareSupported &&
                           (!is8kItem || codecCapability.supports8k);
 
                       // 1. 设备硬件 HDR / 杜比视界支持判断
@@ -234,7 +237,8 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                       } else if (isDolbyItem) {
                         isDeviceSupported = displayCapability.hasDolbyVision;
                       } else if (isHdr10Item) {
-                        isDeviceSupported = displayCapability.hasHdr10 ||
+                        isDeviceSupported =
+                            displayCapability.hasHdr10 ||
                             displayCapability.isHdrSupported;
                       }
 
@@ -256,8 +260,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                       } else if (!isLoggedIn && item.qn >= 80) {
                         isAuthPermitted = false;
                         lockBadge = '需登录';
-                        lockReason =
-                            '1080P 及以上画质需登录后使用，请前往【我的】扫码登录';
+                        lockReason = '1080P 及以上画质需登录后使用，请前往【我的】扫码登录';
                       } else if (isLoggedIn && !isVip && item.qn > 80) {
                         isAuthPermitted = false;
                         lockBadge = '大会员';
@@ -267,53 +270,44 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                       final bool isAvailable =
                           isDeviceSupported && isAuthPermitted;
 
-                      return TvFocusable(
+                      final theme = TvMaterialTheme.of(context);
+                      return TvMaterialInteractiveSurface(
+                        stableKey: 'player.quality.${item.qn}',
                         focusNode: focusNode,
                         autofocus: isCurrent,
                         isEntry: isCurrent,
-                        onSelect: () {
+                        selected: isCurrent,
+                        onClick: () {
                           if (!isAvailable) {
                             _showNotice(lockReason);
                           } else {
                             widget.onSelectQuality(item.qn);
                           }
                         },
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        style: TvSurfaceDefaults.colors(theme),
                         child: AnimatedOpacity(
                           duration: const Duration(milliseconds: 200),
                           opacity: isAvailable ? 1.0 : 0.45,
-                          child: Container(
+                          child: SizedBox(
                             height: 52,
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: BoxDecoration(
-                              color: isCurrent
-                                  ? TvTheme.biliPink.withValues(alpha: 0.22)
-                                  : TvTheme.tvSurfaceLight,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: isCurrent
-                                    ? TvTheme.biliPink
-                                    : Colors.transparent,
-                                width: 1.5,
-                              ),
-                            ),
                             child: Row(
                               children: [
                                 Icon(
                                   !isAvailable
                                       ? (isHdrItem && !isDeviceSupported
-                                          ? Icons.tv_off_rounded
-                                          : Icons.lock_outline_rounded)
+                                            ? Icons.tv_off_rounded
+                                            : Icons.lock_outline_rounded)
                                       : (isCurrent
-                                          ? Icons.check_circle_rounded
-                                          : Icons
-                                              .radio_button_unchecked_rounded),
+                                            ? Icons.check_circle_rounded
+                                            : Icons
+                                                  .radio_button_unchecked_rounded),
                                   size: 18,
                                   color: !isAvailable
                                       ? TvTheme.tvTextDisabled
                                       : (isCurrent
-                                          ? TvTheme.biliPink
-                                          : TvTheme.tvTextDisabled),
+                                            ? TvTheme.biliPink
+                                            : TvTheme.tvTextDisabled),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -323,8 +317,8 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                                       color: !isAvailable
                                           ? TvTheme.tvTextDisabled
                                           : (isCurrent
-                                              ? Colors.white
-                                              : TvTheme.tvTextPrimary),
+                                                ? Colors.white
+                                                : TvTheme.tvTextPrimary),
                                       fontSize: 15,
                                       fontWeight: isCurrent
                                           ? FontWeight.bold
@@ -360,8 +354,8 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                                     decoration: BoxDecoration(
                                       color: isDeviceSupported
                                           ? (item.qn > 80 && isLoggedIn
-                                              ? const Color(0xFFF1659C)
-                                              : Colors.amber.shade800)
+                                                ? const Color(0xFFF1659C)
+                                                : Colors.amber.shade800)
                                           : Colors.grey.shade700,
                                       borderRadius: BorderRadius.circular(4),
                                     ),
@@ -386,6 +380,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
             ],
           ),
         ),
-      );
+      ),
+    );
   }
 }

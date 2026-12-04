@@ -15,7 +15,6 @@ import '../../../player/presentation/widgets/tv_player_controls.dart';
 import '../../../player/presentation/widgets/tv_player_debug_overlay.dart';
 import '../../data/models/live_room_item_model.dart';
 import '../providers/live_player_provider.dart';
-import '../providers/live_player_state.dart';
 
 /// TV 全屏直播播放器界面
 /// 遵循 10-foot TV 大屏规范：

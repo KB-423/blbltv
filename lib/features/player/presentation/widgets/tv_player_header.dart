@@ -1,7 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 
@@ -81,47 +82,13 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
       child: Row(
         children: [
           // 遥控器可聚焦返回胶囊按钮
-          TvFocusable(
+          TvButton(
+            stableKey: 'player.header.back',
+            variant: TvButtonVariant.text,
             focusNode: widget.backButtonFocusNode,
-            enableEffects: false,
-            onSelect: widget.onBack,
-            builder: (context, isFocused, child) {
-              final fg = isFocused ? TvTheme.tvFocusOnLight : Colors.white;
-              return AnimatedScale(
-                scale: isFocused ? 1.05 : 1.0,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: TvTheme.cinemaPillDecoration(isFocused: isFocused),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.arrow_back_rounded,
-                        size: 16,
-                        color: fg,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '返回',
-                        style: TextStyle(
-                          color: fg,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-            child: const SizedBox.shrink(),
+            onClick: widget.onBack,
+            leading: const Icon(Icons.arrow_back_rounded, size: 16),
+            child: const Text('返回'),
           ),
           const SizedBox(width: 20),
 
@@ -180,10 +147,7 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
                     widget.subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                 ],
               ],

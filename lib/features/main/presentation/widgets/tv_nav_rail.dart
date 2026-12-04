@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
-import '../../../../core/theme/tv_theme.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/glass_container.dart';
 import '../../../../widgets/tv_image.dart';
@@ -24,13 +24,17 @@ class NavRailItem {
 
 /// TV 左侧悬浮折叠微光侧边导轨 (Apple TV Liquid Glass 选项 B)
 /// 靠左悬浮半透明微光细条，未获焦轻量通透，获焦展开白色微光胶囊
-class TvNavRail extends ConsumerWidget {
+class TvNavRail extends ConsumerStatefulWidget {
   final String currentPath;
 
-  const TvNavRail({
-    super.key,
-    required this.currentPath,
-  });
+  const TvNavRail({super.key, required this.currentPath});
+
+  @override
+  ConsumerState<TvNavRail> createState() => _TvNavRailState();
+}
+
+class _TvNavRailState extends ConsumerState<TvNavRail> {
+  final TvLazyListState _listState = TvLazyListState(estimatedItemExtent: 48);
 
   static const List<NavRailItem> items = [
     NavRailItem(
@@ -71,7 +75,13 @@ class TvNavRail extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _listState.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final size = MediaQuery.of(context).size;
     final bool isCompact = size.width <= 1000 || size.height <= 650;
@@ -93,10 +103,7 @@ class TvNavRail extends ConsumerWidget {
         children: [
           // 极简微光 Logo (纯白微光质感，拒绝生硬彩框)
           Padding(
-            padding: EdgeInsets.only(
-              left: 6,
-              bottom: isCompact ? 16 : 22,
-            ),
+            padding: EdgeInsets.only(left: 6, bottom: isCompact ? 16 : 22),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -127,12 +134,14 @@ class TvNavRail extends ConsumerWidget {
             child: TvFocusGroup(
               enter: TvEnterBehavior.restore,
               horizontalEdge: TvEdgeBehavior.leave,
-              child: ListView.separated(
+              child: TvLazyColumn(
+                state: _listState,
+                focusGroupKey: 'main.nav.rail',
                 itemCount: items.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 6),
+                spacing: 6,
                 itemBuilder: (context, index) {
                   final item = items[index];
-                  final isSelected = currentPath.startsWith(item.path);
+                  final isSelected = widget.currentPath.startsWith(item.path);
                   final isUserTab = item.path == RoutePaths.user;
                   final isLoggedIn =
                       authState.isLoggedIn && authState.user != null;
@@ -181,15 +190,16 @@ class _TvNavRailTile extends ConsumerStatefulWidget {
 }
 
 class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
-  FocusNode? _focusNode;
+  final TvFocusRequester _requester = TvFocusRequester();
 
   @override
   void initState() {
     super.initState();
-    _focusNode = FocusNode(debugLabel: 'NavRail_${widget.item.title}');
     if (widget.isSelected) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(navRailFocusServiceProvider).registerSelectedNode(_focusNode);
+        ref
+            .read(navRailFocusServiceProvider)
+            .registerSelectedRequester(_requester);
       });
     }
   }
@@ -198,14 +208,10 @@ class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
   void didUpdateWidget(covariant _TvNavRailTile oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isSelected && !oldWidget.isSelected) {
-      ref.read(navRailFocusServiceProvider).registerSelectedNode(_focusNode);
+      ref
+          .read(navRailFocusServiceProvider)
+          .registerSelectedRequester(_requester);
     }
-  }
-
-  @override
-  void dispose() {
-    _focusNode?.dispose();
-    super.dispose();
   }
 
   @override
@@ -213,101 +219,82 @@ class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
     final size = MediaQuery.of(context).size;
     final bool isCompact = size.width <= 1000 || size.height <= 650;
 
-    return TvFocusable(
-      focusNode: _focusNode,
-      isEntry: widget.isSelected,
-      enableEffects: false,
+    return TvMaterialInteractiveSurface(
+      stableKey: 'nav.rail.${widget.item.path}',
+      requester: _requester,
+      selected: widget.isSelected,
       onFocusChange: (focused) {
         ref.read(navRailFocusServiceProvider).notifyFocusChange(focused);
       },
-      onSelect: () {
+      onClick: () {
         if (!widget.isSelected) {
           context.go(widget.item.path);
         }
       },
-      builder: (context, isFocused, child) {
-        final bool isSelected = widget.isSelected;
-
-        Color bgColor = Colors.transparent;
-        Border? border;
-        List<BoxShadow>? shadows;
-
-        if (isFocused) {
-          // 获焦：浮起半透明纯白微光胶囊 + 柔和白色漫反射阴影
-          bgColor = Colors.white.withValues(alpha: 0.24);
-          border = Border.all(color: Colors.white, width: 1.5);
-          shadows = [
-            BoxShadow(
-              color: Colors.white.withValues(alpha: 0.32),
-              blurRadius: 16,
-              spreadRadius: 1,
-            ),
-          ];
-        } else if (isSelected) {
-          // 选中但未落焦：淡雅轻白底
-          bgColor = Colors.white.withValues(alpha: 0.12);
-          border =
-              Border.all(color: Colors.white.withValues(alpha: 0.28), width: 0.8);
-        } else {
-          bgColor = Colors.transparent;
+      onDirection: (direction) {
+        if (direction == TraversalDirection.down) {
+          return ref.read(navRailFocusServiceProvider).focusContent();
         }
-
-        return Container(
-          height: isCompact ? 42 : 46,
-          padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 12),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(TvTheme.radiusTile),
-            border: border,
-            boxShadow: shadows,
-          ),
-          child: child,
-        );
+        return false;
       },
-      child: Row(
-        children: [
-          if (widget.isUserTab &&
-              widget.isLoggedIn &&
-              widget.avatarUrl.isNotEmpty)
-            Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: widget.isSelected ? Colors.white : Colors.white24,
-                  width: 1.2,
-                ),
-              ),
-              child: ClipOval(
-                child: SizedBox(
-                  width: isCompact ? 20 : 22,
-                  height: isCompact ? 20 : 22,
-                  child: TvImage(
-                    imageUrl: widget.avatarUrl,
-                    fit: BoxFit.cover,
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 10 : 12,
+        vertical: 6,
+      ),
+      style: TvSurfaceDefaults.colors(TvMaterialTheme.of(context)),
+      child: SizedBox(
+        height: isCompact ? 30 : 34,
+        child: Row(
+          children: [
+            if (widget.isUserTab &&
+                widget.isLoggedIn &&
+                widget.avatarUrl.isNotEmpty)
+              Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: widget.isSelected ? Colors.white : Colors.white24,
+                    width: 1.2,
                   ),
                 ),
+                child: ClipOval(
+                  child: SizedBox(
+                    width: isCompact ? 20 : 22,
+                    height: isCompact ? 20 : 22,
+                    child: TvImage(
+                      imageUrl: widget.avatarUrl,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              )
+            else
+              Icon(
+                widget.item.icon,
+                color: widget.isSelected
+                    ? Colors.white
+                    : const Color(0x9AFFFFFF),
+                size: isCompact ? 19 : 21,
               ),
-            )
-          else
-            Icon(
-              widget.item.icon,
-              color: widget.isSelected ? Colors.white : const Color(0x9AFFFFFF),
-              size: isCompact ? 19 : 21,
-            ),
-          SizedBox(width: isCompact ? 10 : 12),
-          Expanded(
-            child: Text(
-              widget.displayTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: widget.isSelected ? Colors.white : const Color(0x9AFFFFFF),
-                fontSize: isCompact ? 13.5 : 14.5,
-                fontWeight: widget.isSelected ? FontWeight.w600 : FontWeight.w400,
+            SizedBox(width: isCompact ? 10 : 12),
+            Expanded(
+              child: Text(
+                widget.displayTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: widget.isSelected
+                      ? Colors.white
+                      : const Color(0x9AFFFFFF),
+                  fontSize: isCompact ? 13.5 : 14.5,
+                  fontWeight: widget.isSelected
+                      ? FontWeight.w600
+                      : FontWeight.w400,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

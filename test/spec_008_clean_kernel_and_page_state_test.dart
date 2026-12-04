@@ -15,11 +15,9 @@ import 'package:bili_tv/features/user/presentation/providers/auth_provider.dart'
 import 'package:bili_tv/features/user/presentation/providers/auth_state.dart';
 import 'package:bili_tv/features/user/presentation/providers/user_content_provider.dart';
 import 'package:bili_tv/features/user/presentation/screens/tv_user_screen.dart';
-import 'package:bili_tv/models/user/user_bangumi_model.dart';
 import 'package:bili_tv/models/user/user_history_model.dart';
 import 'package:bili_tv/models/user/user_info_model.dart';
 import 'package:bili_tv/models/video/video_item_model.dart';
-import 'package:bili_tv/widgets/tv_section_paging_view.dart';
 
 void main() {
   setUpAll(() {

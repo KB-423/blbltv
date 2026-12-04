@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,23 +16,33 @@ import '../../../../widgets/tv_video_viewport.dart';
 class GlobalTvVideoSurface extends ConsumerWidget {
   final String? expectedOwnerId;
 
-  const GlobalTvVideoSurface({
-    super.key,
-    this.expectedOwnerId,
-  });
+  const GlobalTvVideoSurface({super.key, this.expectedOwnerId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final manager = ref.read(globalPlayerManagerProvider.notifier);
-    final activeSession = ref.watch(globalPlayerManagerProvider.select((s) => s.activeSession));
-    final isFirstFrameRendered = ref.watch(globalPlayerManagerProvider.select((s) => s.isFirstFrameRendered));
-    final hasError = ref.watch(globalPlayerManagerProvider.select((s) => s.error != null));
-    final activeOwnerId = ref.watch(globalPlayerManagerProvider.select((s) => s.activeOwnerId));
-    final kernelSnapshotBytes = ref.watch(globalPlayerManagerProvider.select((s) => s.snapshotBytes));
-    final pendingCoverUrl = ref.watch(globalPlayerManagerProvider.select((s) => s.pendingCoverUrl));
+    final activeSession = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.activeSession),
+    );
+    final isFirstFrameRendered = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.isFirstFrameRendered),
+    );
+    final hasError = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.error != null),
+    );
+    final activeOwnerId = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.activeOwnerId),
+    );
+    final kernelSnapshotBytes = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.snapshotBytes),
+    );
+    final pendingCoverUrl = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.pendingCoverUrl),
+    );
 
     // 是否应该显示实时视频画面：首帧已渲染 且 没有报错 (且若指定了 expectedOwnerId，需严格匹配 activeOwnerId)
-    final bool isLiveVideoReady = isFirstFrameRendered &&
+    final bool isLiveVideoReady =
+        isFirstFrameRendered &&
         !hasError &&
         (expectedOwnerId == null
             ? activeOwnerId.isNotEmpty
@@ -39,8 +50,8 @@ class GlobalTvVideoSurface extends ConsumerWidget {
 
     // [SPEC-003] 多租户租约隔离：仅当活跃会话属于当前 expectedOwnerId 时展示 activeSession，
     // 否则获取当前租户的历史缓存会话；严禁 Tab B (如热门) 的封面泄露到 Tab A (如推荐)
-    final sessionToShow = (expectedOwnerId == null ||
-            activeOwnerId == expectedOwnerId)
+    final sessionToShow =
+        (expectedOwnerId == null || activeOwnerId == expectedOwnerId)
         ? activeSession
         : manager.getCachedSession(expectedOwnerId!);
 
@@ -49,9 +60,7 @@ class GlobalTvVideoSurface extends ConsumerWidget {
       children: [
         // 1. 底层原生 Media3 硬件加速视频渲染 SurfaceView
         if (manager.hasVideoEngine)
-          const TvVideoViewport(
-            fit: BoxFit.cover,
-          )
+          const TvVideoViewport(fit: BoxFit.cover)
         else
           const ColoredBox(color: Colors.black),
 
@@ -83,9 +92,7 @@ class GlobalTvVideoSurface extends ConsumerWidget {
         expectedOwnerId == null || activeOwnerId == expectedOwnerId;
 
     // 优先 0：若有预置的新视频封面预览图 (第 0 毫秒换台即时接管，消除黑屏与停顿)
-    if (isOwnerMatch &&
-        pendingCoverUrl != null &&
-        pendingCoverUrl.isNotEmpty) {
+    if (isOwnerMatch && pendingCoverUrl != null && pendingCoverUrl.isNotEmpty) {
       return TvImage(
         imageUrl: pendingCoverUrl,
         fit: BoxFit.cover,
@@ -102,20 +109,13 @@ class GlobalTvVideoSurface extends ConsumerWidget {
         ? (kernelSnapshotBytes ?? session.lastFrameBytes)
         : session.lastFrameBytes;
     if (snapshotBytes != null && snapshotBytes.isNotEmpty) {
-      return Image.memory(
-        snapshotBytes,
-        fit: BoxFit.cover,
-      );
+      return Image.memory(snapshotBytes, fit: BoxFit.cover);
     }
 
     // 优先 2：降级展示高清封面预览图 (Cover Image Fallback)
     final cover = session.coverUrl ?? session.currentVideo?.pic;
     if (cover != null && cover.isNotEmpty) {
-      return TvImage(
-        imageUrl: cover,
-        fit: BoxFit.cover,
-        isBackground: true,
-      );
+      return TvImage(imageUrl: cover, fit: BoxFit.cover, isBackground: true);
     }
 
     // 优先 3：纯色质感黑底

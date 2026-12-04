@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_image.dart';
@@ -23,8 +24,13 @@ class TvBangumiScreen extends ConsumerStatefulWidget {
 
 class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
   final ScrollController _scrollController = ScrollController();
-  final FocusNode _firstCardFocusNode =
-      FocusNode(debugLabel: 'BangumiFirstCardFocus');
+  late final TvLazyListState _gridListState = TvLazyListState(
+    controller: _scrollController,
+    ownsController: false,
+  );
+  final FocusNode _firstCardFocusNode = FocusNode(
+    debugLabel: 'BangumiFirstCardFocus',
+  );
   bool _hasInitialFocused = false;
 
   @override
@@ -85,125 +91,44 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
       header: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            '追番 / 影视',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
+          Text('追番 / 影视', style: Theme.of(context).textTheme.headlineMedium),
           TvFocusGroup(
             horizontalEdge: TvEdgeBehavior.stop,
             verticalEdge: TvEdgeBehavior.leave,
             child: Row(
               children: [
-                TvFocusable(
-                  enableEffects: false,
+                TvButton(
+                  stableKey: 'bangumi.refresh',
+                  variant: TvButtonVariant.outlined,
                   onDirection: (direction) {
                     if (direction == TraversalDirection.left) {
-                      return TvFocusCoordinator.instance
-                          .focusTo(TvFocusId.navBangumi);
+                      return TvFocusCoordinator.instance.focusTo(
+                        TvFocusId.navBangumi,
+                      );
                     }
                     return false;
                   },
-                  onSelect: () =>
+                  onClick: () =>
                       ref.read(bangumiFeedProvider.notifier).refresh(),
-                  builder: (context, isFocused, child) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isFocused
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isFocused ? Colors.white : Colors.white12,
-                          width: 1.2,
-                        ),
-                        boxShadow: isFocused
-                            ? [
-                                BoxShadow(
-                                  color: Colors.white.withValues(alpha: 0.28),
-                                  blurRadius: 14,
-                                  spreadRadius: 1,
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Row(
-                        children: [
-                          if (feedState.isRefreshing)
-                            const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.black),
-                              ),
-                            )
-                          else
-                            Icon(
-                              Icons.refresh_rounded,
-                              size: 17,
-                              color: isFocused ? Colors.black : Colors.white,
-                            ),
-                          const SizedBox(width: 6),
-                          Text(
-                            feedState.isRefreshing ? '正在刷新...' : '刷新',
-                            style: TextStyle(
-                              color: isFocused ? Colors.black : Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  child: const SizedBox.shrink(),
+                  leading: feedState.isRefreshing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 17),
+                  child: Text(feedState.isRefreshing ? '正在刷新...' : '刷新'),
                 ),
                 const SizedBox(width: 12),
-                TvFocusable(
-                  enableEffects: false,
-                  onSelect: _scrollToTop,
-                  builder: (context, isFocused, child) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isFocused
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isFocused ? Colors.white : Colors.white12,
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.vertical_align_top_rounded,
-                            size: 17,
-                            color: isFocused
-                                ? Colors.black
-                                : TvTheme.tvTextSecondary,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '顶部',
-                            style: TextStyle(
-                              color: isFocused
-                                  ? Colors.black
-                                  : TvTheme.tvTextSecondary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  child: const SizedBox.shrink(),
+                TvButton(
+                  stableKey: 'bangumi.scrollTop',
+                  variant: TvButtonVariant.outlined,
+                  onClick: _scrollToTop,
+                  leading: const Icon(
+                    Icons.vertical_align_top_rounded,
+                    size: 17,
+                  ),
+                  child: const Text('顶部'),
                 ),
               ],
             ),
@@ -261,17 +186,18 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
             id: TvFocusId.regionBangumiGrid,
             memoryKey: 'region.bangumi.grid',
             enter: TvEnterBehavior.restore,
-            child: GridView.builder(
-              controller: _scrollController,
+            child: TvLazyVerticalGrid(
+              state: _gridListState,
+              focusGroupKey: 'bangumi.grid',
+              memoryKey: 'region.bangumi.grid',
+              crossAxisCount: crossAxisCount,
+              crossAxisSpacing: spacing,
+              mainAxisSpacing: spacing,
+              childAspectRatio: childAspectRatio,
               cacheExtent: 720,
-              padding: const EdgeInsets.only(bottom: 40),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                crossAxisSpacing: spacing,
-                mainAxisSpacing: spacing,
-                childAspectRatio: childAspectRatio,
-              ),
-              itemCount: seasons.length +
+              contentPadding: const EdgeInsets.only(bottom: 40),
+              itemCount:
+                  seasons.length +
                   (feedState.isLoadingMore ? crossAxisCount : 0),
               itemBuilder: (context, index) {
                 if (index >= seasons.length) {
@@ -287,7 +213,8 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white38),
+                            Colors.white38,
+                          ),
                         ),
                       ),
                     ),
@@ -305,8 +232,9 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
                   focusNode: isFirstCard ? _firstCardFocusNode : null,
                   onDirection: (direction) {
                     if (isLeftCol && direction == TraversalDirection.left) {
-                      return TvFocusCoordinator.instance
-                          .focusTo(TvFocusId.navBangumi);
+                      return TvFocusCoordinator.instance.focusTo(
+                        TvFocusId.navBangumi,
+                      );
                     }
                     return false;
                   },
@@ -320,9 +248,7 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
                             .read(topBarDisplayModeProvider.notifier)
                             .showCompact();
                       } else {
-                        ref
-                            .read(topBarDisplayModeProvider.notifier)
-                            .showFull();
+                        ref.read(topBarDisplayModeProvider.notifier).showFull();
                       }
                       if (isLastRow) {
                         ref.read(bangumiFeedProvider.notifier).loadMore();
@@ -360,125 +286,118 @@ class _TvBangumiCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return TvFocusable(
-      focusNode: focusNode,
-      autofocus: autofocus,
-      isEntry: autofocus,
-      enableEffects: false,
-      onDirection: onDirection,
-      onFocusChange: onFocusChange,
-      onSelect: () => _handlePlayBangumi(context, ref),
-      builder: (context, isFocused, child) {
-        return AnimatedScale(
-          scale: isFocused ? 1.04 : 1.0,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 竖版纯净无边框影院海报图
-              AspectRatio(
-                aspectRatio: 3 / 4,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  decoration: TvTheme.cinemaPosterDecoration(
-                    isFocused: isFocused,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      TvNetworkImage(imageUrl: season.cover),
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.78),
-                              ],
-                              stops: const [0.58, 1.0],
-                            ),
+    final theme = TvMaterialTheme.of(context);
+    return ClipRRect(
+      borderRadius: TvCardDefaults.style(theme).shape,
+      child: TvMaterialInteractiveSurface(
+        stableKey: 'bangumi.card.${season.seasonId}',
+        focusNode: focusNode,
+        autofocus: autofocus,
+        isEntry: autofocus,
+        onClick: () => _handlePlayBangumi(context, ref),
+        onDirection: onDirection,
+        onFocusChange: onFocusChange,
+        semanticLabel: season.title,
+        style: TvCardDefaults.style(theme),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 竖版纯净无边框影院海报图
+            AspectRatio(
+              aspectRatio: 3 / 4,
+              child: Container(
+                decoration: BoxDecoration(borderRadius: theme.shapes.large),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    TvNetworkImage(imageUrl: season.cover),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.78),
+                            ],
+                            stops: const [0.58, 1.0],
                           ),
                         ),
                       ),
-                      if (season.score.isNotEmpty)
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.62),
-                              borderRadius:
-                                  BorderRadius.circular(TvTheme.radiusPill),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.16),
-                                width: 0.6,
-                              ),
-                            ),
-                            child: Text(
-                              '${season.score}分',
-                              style: const TextStyle(
-                                color: TvTheme.vipGold,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      Positioned(
-                        left: 10,
-                        right: 10,
-                        bottom: 8,
-                        child: Text(
-                          season.indexShow.isNotEmpty
-                              ? season.indexShow
-                              : season.order,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              // 下方无边框标题
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Text(
-                    season.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: isFocused
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.88),
-                      fontSize: 13.5,
-                      fontWeight: isFocused ? FontWeight.w700 : FontWeight.w600,
-                      height: 1.28,
                     ),
+                    if (season.score.isNotEmpty)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.62),
+                            borderRadius: BorderRadius.circular(
+                              TvTheme.radiusPill,
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              width: 0.6,
+                            ),
+                          ),
+                          child: Text(
+                            '${season.score}分',
+                            style: const TextStyle(
+                              color: TvTheme.vipGold,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      left: 10,
+                      right: 10,
+                      bottom: 8,
+                      child: Text(
+                        season.indexShow.isNotEmpty
+                            ? season.indexShow
+                            : season.order,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            // 下方无边框标题
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Text(
+                  season.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.28,
                   ),
                 ),
               ),
-            ],
-          ),
-        );
-      },
-      child: const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

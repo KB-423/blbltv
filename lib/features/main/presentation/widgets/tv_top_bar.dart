@@ -1,10 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../user/presentation/providers/auth_provider.dart';
@@ -14,10 +16,7 @@ import '../providers/nav_rail_focus_provider.dart';
 class TvTopHeader extends ConsumerStatefulWidget {
   final String currentPath;
 
-  const TvTopHeader({
-    super.key,
-    required this.currentPath,
-  });
+  const TvTopHeader({super.key, required this.currentPath});
 
   @override
   ConsumerState<TvTopHeader> createState() => _TvTopHeaderState();
@@ -133,84 +132,44 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
             const SizedBox(width: 10),
 
             // 3. 头像 / 账号（静息无厚边框，获焦实心纯白胶囊）
-            TvFocusable(
+            TvButton(
               id: TvFocusId.topAvatar,
-              enableEffects: false,
-              onSelect: () => context.go(RoutePaths.user),
-              builder: (context, isFocused, child) {
-                return AnimatedScale(
-                  scale: isFocused ? 1.05 : 1.0,
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isCompact ? 6 : 12,
-                      vertical: 5,
-                    ),
-                    decoration: TvTheme.cinemaPillDecoration(
-                      isFocused: isFocused,
-                      transparentAtRest: true,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ClipOval(
-                          child: user != null && user.face.isNotEmpty
-                              ? TvImage(
-                                  imageUrl: user.face,
-                                  width: 24,
-                                  height: 24,
-                                )
-                              : Container(
-                                  width: 24,
-                                  height: 24,
-                                  color: isFocused
-                                      ? TvTheme.tvFocusOnLight
-                                          .withValues(alpha: 0.12)
-                                      : Colors.white.withValues(alpha: 0.16),
-                                  child: Icon(
-                                    Icons.person_rounded,
-                                    size: 15,
-                                    color: isFocused
-                                        ? TvTheme.tvFocusOnLight
-                                        : Colors.white70,
-                                  ),
-                                ),
+              stableKey: TvFocusId.topAvatar.key,
+              variant: TvButtonVariant.text,
+              padding: EdgeInsets.symmetric(
+                horizontal: isCompact ? 6 : 12,
+                vertical: 5,
+              ),
+              onClick: () => context.go(RoutePaths.user),
+              leading: ClipOval(
+                child: user != null && user.face.isNotEmpty
+                    ? TvImage(
+                        imageUrl: user.face,
+                        width: 24,
+                        height: 24,
+                      )
+                    : Container(
+                        width: 24,
+                        height: 24,
+                        color: Colors.white.withValues(alpha: 0.16),
+                        child: const Icon(
+                          Icons.person_rounded,
+                          size: 15,
                         ),
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
-                          child: !isCompact
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      authState.isLoggedIn && user != null
-                                          ? user.uname
-                                          : '未登录',
-                                      style: TextStyle(
-                                        color: isFocused
-                                            ? TvTheme.tvFocusOnLight
-                                            : Colors.white.withValues(alpha: 0.88),
-                                        fontSize: 13.5,
-                                        fontWeight: isFocused
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-              child: const SizedBox.shrink(),
+                      ),
+              ),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: !isCompact
+                    ? Text(
+                        authState.isLoggedIn && user != null
+                            ? user.uname
+                            : '未登录',
+                        style: const TextStyle(fontSize: 13.5),
+                      )
+                    : const SizedBox.shrink(),
+              ),
             ),
 
             // 4. 会员状态标签（轻盈低调玻璃微标，不抢主视觉）
@@ -297,10 +256,7 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
 class TvCategoryBar extends ConsumerWidget {
   final String currentPath;
 
-  const TvCategoryBar({
-    super.key,
-    required this.currentPath,
-  });
+  const TvCategoryBar({super.key, required this.currentPath});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -331,7 +287,8 @@ class TvCategoryBar extends ConsumerWidget {
               path: RoutePaths.home,
               currentPath: currentPath,
               focusNode: navService.recommendFocusNode,
-              isSelected: currentPath == RoutePaths.home ||
+              isSelected:
+                  currentPath == RoutePaths.home ||
                   currentPath == RoutePaths.initial,
               onSelect: () => context.go(RoutePaths.home),
             ),
@@ -352,7 +309,8 @@ class TvCategoryBar extends ConsumerWidget {
               path: RoutePaths.channel,
               currentPath: currentPath,
               focusNode: navService.channelFocusNode,
-              isSelected: currentPath == RoutePaths.channel ||
+              isSelected:
+                  currentPath == RoutePaths.channel ||
                   currentPath == RoutePaths.partition,
               onSelect: () => context.go(RoutePaths.channel),
             ),
@@ -377,10 +335,7 @@ class TvCategoryBar extends ConsumerWidget {
 class TvTopBar extends ConsumerWidget {
   final String currentPath;
 
-  const TvTopBar({
-    super.key,
-    required this.currentPath,
-  });
+  const TvTopBar({super.key, required this.currentPath});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -427,60 +382,28 @@ class _TopBarIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TvFocusable(
+    return TvButton(
       id: id,
-      enableEffects: false,
-      onSelect: onSelect,
-      builder: (context, isFocused, child) {
-        final fgColor = isFocused
-            ? TvTheme.tvFocusOnLight
-            : (isSelected ? Colors.white : Colors.white.withValues(alpha: 0.72));
-
-        return AnimatedScale(
-          scale: isFocused ? 1.05 : 1.0,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          child: AnimatedContainer(
+      stableKey: id.key,
+      variant: TvButtonVariant.text,
+      selected: isSelected,
+      onClick: onSelect,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16),
+          AnimatedSize(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: TvTheme.cinemaPillDecoration(
-              isFocused: isFocused,
-              isSelected: isSelected,
-              transparentAtRest: true,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 16, color: fgColor),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  child: label != null
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const SizedBox(width: 6),
-                            Text(
-                              label!,
-                              style: TextStyle(
-                                color: fgColor,
-                                fontSize: 13.5,
-                                fontWeight: (isFocused || isSelected)
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
+            child: label != null
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [const SizedBox(width: 6), Text(label!)],
+                  )
+                : const SizedBox.shrink(),
           ),
-        );
-      },
-      child: const SizedBox.shrink(),
+        ],
+      ),
     );
   }
 }
@@ -524,11 +447,12 @@ class _CategoryTabItem extends ConsumerWidget {
       ref.read(navRailFocusServiceProvider).registerSelectedNode(focusNode);
     }
 
-    return TvFocusable(
+    return TvTab(
       id: id,
+      stableKey: id.key,
+      selected: isSelected,
       focusNode: focusNode,
-      enableEffects: false,
-      onSelect: onSelect,
+      onClick: onSelect,
       onDirection: (direction) {
         if (direction == TraversalDirection.down) {
           final targetRegion = _contentRegionForPath(currentPath);
@@ -541,41 +465,14 @@ class _CategoryTabItem extends ConsumerWidget {
         }
         return false;
       },
-      builder: (context, isFocused, child) {
-        final Color textColor = isFocused
-            ? TvTheme.tvFocusOnLight
-            : (isSelected ? Colors.white : Colors.white.withValues(alpha: 0.58));
-
-        return AnimatedScale(
-          scale: isFocused ? 1.06 : 1.0,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            decoration: TvTheme.cinemaPillDecoration(
-              isFocused: isFocused,
-              isSelected: isSelected,
-              transparentAtRest: true,
-            ),
-            child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 16,
-                fontWeight: (isFocused || isSelected)
-                    ? FontWeight.w700
-                    : FontWeight.w500,
-                letterSpacing: 0.4,
-              ),
-              child: Text(title),
-            ),
-          ),
-        );
-      },
-      child: const SizedBox.shrink(),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+          letterSpacing: 0.4,
+        ),
+      ),
     );
   }
 }

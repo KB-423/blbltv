@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../models/user/user_info_model.dart';
 import '../../../../widgets/tv_image.dart';
 import '../providers/auth_provider.dart';
@@ -11,10 +12,7 @@ import '../providers/auth_provider.dart';
 class TvUserHeader extends ConsumerWidget {
   final UserInfoModel user;
 
-  const TvUserHeader({
-    super.key,
-    required this.user,
-  });
+  const TvUserHeader({super.key, required this.user});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,10 +47,7 @@ class TvUserHeader extends ConsumerWidget {
                 width: 60,
                 height: 60,
                 child: user.face.isNotEmpty
-                    ? TvImage(
-                        imageUrl: user.face,
-                        fit: BoxFit.cover,
-                      )
+                    ? TvImage(imageUrl: user.face, fit: BoxFit.cover)
                     : Container(
                         color: Colors.white.withValues(alpha: 0.10),
                         child: const Icon(
@@ -91,8 +86,7 @@ class TvUserHeader extends ConsumerWidget {
                       ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.10),
-                        borderRadius:
-                            BorderRadius.circular(TvTheme.radiusPill),
+                        borderRadius: BorderRadius.circular(TvTheme.radiusPill),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.16),
                           width: 0.8,
@@ -116,8 +110,9 @@ class TvUserHeader extends ConsumerWidget {
                         ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius:
-                              BorderRadius.circular(TvTheme.radiusPill),
+                          borderRadius: BorderRadius.circular(
+                            TvTheme.radiusPill,
+                          ),
                           border: Border.all(
                             color: TvTheme.vipGold.withValues(alpha: 0.45),
                             width: 0.8,
@@ -168,49 +163,17 @@ class TvUserHeader extends ConsumerWidget {
           ),
 
           // 退出登录按钮（统一象牙纯白聚焦胶囊）
-          TvFocusable(
-            enableEffects: false,
-            onSelect: () => _confirmLogout(context, ref),
-            builder: (context, isFocused, child) {
-              final fg = isFocused
-                  ? TvTheme.tvFocusOnLight
-                  : TvTheme.tvTextSecondary;
-              return AnimatedScale(
-                scale: isFocused ? 1.05 : 1.0,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 10,
-                  ),
-                  decoration: TvTheme.cinemaPillDecoration(
-                    isFocused: isFocused,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.logout_rounded,
-                        size: 16,
-                        color: fg,
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        '退出登录',
-                        style: TextStyle(
-                          color: fg,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-            child: const SizedBox.shrink(),
+          TvOutlinedButton(
+            stableKey: 'user.logout',
+            onClick: () => _confirmLogout(context, ref),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.logout_rounded, size: 16),
+                SizedBox(width: 7),
+                Text('退出登录'),
+              ],
+            ),
           ),
         ],
       ),
@@ -220,64 +183,43 @@ class TvUserHeader extends ConsumerWidget {
   void _confirmLogout(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: TvTheme.tvSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(TvTheme.radiusCard),
-          side: BorderSide(
-            color: Colors.white.withValues(alpha: 0.14),
-            width: 1.0,
-          ),
-        ),
-        title: const Text('退出登录', style: TextStyle(color: Colors.white)),
-        content: const Text(
-          '确定要退出当前哔哩哔哩账号登录吗？退出后将切回游客模式。',
-          style: TextStyle(color: TvTheme.tvTextSecondary),
-        ),
-        actions: [
-          TvFocusable(
-            autofocus: true,
-            enableEffects: false,
-            onSelect: () => Navigator.of(ctx).pop(),
-            builder: (context, isFocused, child) => AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-              decoration: TvTheme.cinemaPillDecoration(isFocused: isFocused),
-              child: Text(
-                '取消',
-                style: TextStyle(
-                  color: isFocused ? TvTheme.tvFocusOnLight : Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+      builder: (ctx) => TvFocusScope(
+        stableKey: 'modal.user.logout',
+        modal: true,
+        capturesFocus: true,
+        child: AlertDialog(
+          backgroundColor: TvTheme.tvSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(TvTheme.radiusCard),
+            side: BorderSide(
+              color: Colors.white.withValues(alpha: 0.14),
+              width: 1.0,
             ),
-            child: const SizedBox.shrink(),
           ),
-          const SizedBox(width: 8),
-          TvFocusable(
-            enableEffects: false,
-            onSelect: () {
-              Navigator.of(ctx).pop();
-              ref.read(authProvider.notifier).logout();
-            },
-            builder: (context, isFocused, child) => AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-              decoration: BoxDecoration(
-                color: isFocused ? Colors.white : Colors.red.shade800,
-                borderRadius: BorderRadius.circular(TvTheme.radiusPill),
-              ),
-              child: Text(
-                '确认退出',
-                style: TextStyle(
-                  color: isFocused ? TvTheme.tvFocusOnLight : Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+          title: const Text('退出登录', style: TextStyle(color: Colors.white)),
+          content: const Text(
+            '确定要退出当前哔哩哔哩账号登录吗？退出后将切回游客模式。',
+            style: TextStyle(color: TvTheme.tvTextSecondary),
+          ),
+          actions: [
+            TvButton(
+              stableKey: 'user.logout.cancel',
+              variant: TvButtonVariant.text,
+              autofocus: true,
+              onClick: () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
             ),
-            child: const SizedBox.shrink(),
-          ),
-        ],
+            const SizedBox(width: 8),
+            TvButton(
+              stableKey: 'user.logout.confirm',
+              onClick: () {
+                Navigator.of(ctx).pop();
+                ref.read(authProvider.notifier).logout();
+              },
+              child: const Text('确认退出'),
+            ),
+          ],
+        ),
       ),
     );
   }

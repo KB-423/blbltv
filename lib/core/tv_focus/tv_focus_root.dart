@@ -1,12 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'tv_focus_coordinator.dart';
+import 'tv_focus_runtime.dart';
+import 'tv_focus_scope.dart';
+
 /// 全局 TV 焦点根容器（替代第三方 `Dpad.wrap()`）。
 ///
 /// 职责：
 /// 1. 挂载根级方向键意图映射（方向键 + 调试 WASD，文本编辑态自动放行）；
 /// 2. 统一监听菜单键 (`contextMenu` / `keyF`)；
-/// 3. 将全局方向寻焦交由 [ReadingOrderTraversalPolicy] 与各子树 [TvFocusGroup] 协作完成。
+/// 3. 安装 [TvFocusRuntime]，由活动 Scope、复合 Group 与空间寻焦共同完成方向解析。
 class TvFocusRoot extends StatefulWidget {
   final Widget child;
   final VoidCallback? onMenu;
@@ -42,9 +46,12 @@ class TvFocusRoot extends StatefulWidget {
 }
 
 class _TvFocusRootState extends State<TvFocusRoot> {
+  late final TvFocusRuntime _runtime;
+
   @override
   void initState() {
     super.initState();
+    _runtime = TvFocusRuntime.install();
     FocusManager.instance.addListener(_onGlobalFocusChanged);
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
   }
@@ -73,23 +80,22 @@ class _TvFocusRootState extends State<TvFocusRoot> {
     }
 
     // 调试快捷键 WASD 映射至方向焦点
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary == null) return false;
     if (key == LogicalKeyboardKey.keyW) {
-      FocusManager.instance.primaryFocus?.focusInDirection(TraversalDirection.up);
+      _runtime.moveFocus(primary, TraversalDirection.up);
       return true;
     }
     if (key == LogicalKeyboardKey.keyS) {
-      FocusManager.instance.primaryFocus
-          ?.focusInDirection(TraversalDirection.down);
+      _runtime.moveFocus(primary, TraversalDirection.down);
       return true;
     }
     if (key == LogicalKeyboardKey.keyA) {
-      FocusManager.instance.primaryFocus
-          ?.focusInDirection(TraversalDirection.left);
+      _runtime.moveFocus(primary, TraversalDirection.left);
       return true;
     }
     if (key == LogicalKeyboardKey.keyD) {
-      FocusManager.instance.primaryFocus
-          ?.focusInDirection(TraversalDirection.right);
+      _runtime.moveFocus(primary, TraversalDirection.right);
       return true;
     }
     return false;
@@ -99,14 +105,20 @@ class _TvFocusRootState extends State<TvFocusRoot> {
   void dispose() {
     FocusManager.instance.removeListener(_onGlobalFocusChanged);
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
+    _runtime.disposeRuntime();
+    TvFocusCoordinator.instance.clearAll();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FocusTraversalGroup(
-      policy: ReadingOrderTraversalPolicy(),
-      child: widget.child,
+    return TvFocusScope(
+      stableKey: '__tv_focus_root__',
+      isRoot: true,
+      child: FocusTraversalGroup(
+        policy: TvFocusTraversalPolicy(),
+        child: widget.child,
+      ),
     );
   }
 }

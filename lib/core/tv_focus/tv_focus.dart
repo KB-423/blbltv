@@ -1,6 +1,11 @@
 export 'tv_back_handler.dart';
 export 'tv_focus_coordinator.dart';
+export 'tv_focus_geometry.dart';
 export 'tv_focus_group.dart';
 export 'tv_focus_id.dart';
+export 'tv_focus_requester.dart';
 export 'tv_focus_root.dart';
+export 'tv_focus_runtime.dart';
+export 'tv_focus_scope.dart';
+export 'tv_focus_types.dart';
 export 'tv_focusable.dart';

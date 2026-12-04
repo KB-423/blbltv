@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,11 +24,7 @@ class TvMainShell extends ConsumerStatefulWidget {
   final Widget child;
   final GoRouterState state;
 
-  const TvMainShell({
-    super.key,
-    required this.child,
-    required this.state,
-  });
+  const TvMainShell({super.key, required this.child, required this.state});
 
   @override
   ConsumerState<TvMainShell> createState() => _TvMainShellState();
@@ -91,8 +88,8 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
           .read(globalPlayerManagerProvider.notifier)
           .stopAndDisposeForExit()
           .whenComplete(() {
-        SystemNavigator.pop();
-      });
+            SystemNavigator.pop();
+          });
       return true;
     }
 
@@ -117,8 +114,8 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
   }
 
   Widget _buildBackground(ShellBackgroundState bgState, String currentPath) {
-    final isHome = currentPath == RoutePaths.home ||
-        currentPath == RoutePaths.initial;
+    final isHome =
+        currentPath == RoutePaths.home || currentPath == RoutePaths.initial;
     final isPopular = currentPath == RoutePaths.popular;
     final isBangumi = currentPath == RoutePaths.bangumi;
 
@@ -139,14 +136,8 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            TvImage(
-              imageUrl: coverUrl,
-              fit: BoxFit.cover,
-              isBackground: true,
-            ),
-            Container(
-              color: Colors.black.withValues(alpha: 0.72),
-            ),
+            TvImage(imageUrl: coverUrl, fit: BoxFit.cover, isBackground: true),
+            Container(color: Colors.black.withValues(alpha: 0.72)),
           ],
         );
       }
@@ -181,7 +172,10 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
                   key: ValueKey(
                     '${widget.state.matchedLocation}_${widget.state.matchedLocation == RoutePaths.bangumi ? bgState.imageUrl : ""}',
                   ),
-                  child: _buildBackground(bgState, widget.state.matchedLocation),
+                  child: _buildBackground(
+                    bgState,
+                    widget.state.matchedLocation,
+                  ),
                 ),
               ),
             ),
@@ -198,7 +192,9 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
                     alignment: Alignment.topCenter,
                     child: isHidden
                         ? const SizedBox(width: double.infinity, height: 0)
-                        : TvTopHeader(currentPath: widget.state.matchedLocation),
+                        : TvTopHeader(
+                            currentPath: widget.state.matchedLocation,
+                          ),
                   ),
 
                   // "分类栏" (第二行：直播、推荐、热门等分类 Tab)
@@ -216,11 +212,7 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
                   ),
 
                   // child 的布局 (随着上方 AnimatedSize 动态坍缩，平滑向上移动拉伸！)
-                  Expanded(
-                    child: TvFocusGroup(
-                      child: widget.child,
-                    ),
-                  ),
+                  Expanded(child: TvFocusGroup(child: widget.child)),
                 ],
               ),
             ),
@@ -243,11 +235,7 @@ class _DefaultDarkBackground extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0D0F18),
-            Color(0xFF07080D),
-            Color(0xFF05060A),
-          ],
+          colors: [Color(0xFF0D0F18), Color(0xFF07080D), Color(0xFF05060A)],
           stops: [0.0, 0.45, 1.0],
         ),
       ),

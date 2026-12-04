@@ -1,10 +1,15 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'tv_focus_coordinator.dart';
 import 'tv_focus_group.dart';
 import 'tv_focus_id.dart';
+import 'tv_focus_requester.dart';
+import 'tv_focus_runtime.dart';
+import 'tv_focus_scope.dart';
+import 'tv_focus_types.dart';
 
 typedef TvDirectionCallback = bool Function(TraversalDirection direction);
 typedef TvFocusBuilder = Widget Function(
@@ -13,25 +18,31 @@ typedef TvFocusBuilder = Widget Function(
   Widget child,
 );
 
-/// TV 通用可聚焦交互单元（对标 Compose for TV `Modifier.focusable()` + `TvClickable`）。
+/// TV 通用可聚焦交互单元。
 ///
-/// 统一处理：
-/// - 遥控器确认键 (`Select` / `Enter` / `NumpadEnter` / `GameButtonA`) 短按 `onSelect` 与长按 `onLongSelect`
-/// - 方向键前置拦截 `onDirection`
-/// - 命名焦点自动注册 (`id`) 与区域入口标记 (`isEntry`)
-/// - 10-foot UI 焦点缩放/边框/微光动效（也可通过 `builder` 完全自定义）
+/// FocusNode 身份在 Element 生命周期内保持稳定；播放/选中状态变化不得替换
+/// 节点。需要动态重建时，由上层使用稳定 ValueKey 重建整个 Item。
 class TvFocusable extends StatefulWidget {
   final TvFocusId? id;
+  final String? stableKey;
   final FocusNode? focusNode;
+  final TvFocusRequester? requester;
+  final double? focusOrder;
   final bool autofocus;
   final bool isEntry;
+  final bool enabled;
   final bool excludeChildFocus;
   final bool enableEffects;
+  final bool includeSemantics;
+  final String? semanticLabel;
   final double focusScale;
   final BorderRadius borderRadius;
+  final Map<TraversalDirection, TvFocusRedirect> focusProperties;
   final VoidCallback? onSelect;
   final VoidCallback? onLongSelect;
   final ValueChanged<bool>? onFocusChange;
+  final ValueChanged<TvFocusEvent>? onFocusEvent;
+  final ValueChanged<bool>? onPressedChange;
   final TvDirectionCallback? onDirection;
   final TvFocusBuilder? builder;
   final Widget child;
@@ -39,16 +50,25 @@ class TvFocusable extends StatefulWidget {
   const TvFocusable({
     super.key,
     this.id,
+    this.stableKey,
     this.focusNode,
+    this.requester,
+    this.focusOrder,
     this.autofocus = false,
     this.isEntry = false,
+    this.enabled = true,
     this.excludeChildFocus = true,
     this.enableEffects = true,
+    this.includeSemantics = true,
+    this.semanticLabel,
     this.focusScale = 1.04,
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
+    this.focusProperties = const {},
     this.onSelect,
     this.onLongSelect,
     this.onFocusChange,
+    this.onFocusEvent,
+    this.onPressedChange,
     this.onDirection,
     this.builder,
     required this.child,
@@ -59,60 +79,156 @@ class TvFocusable extends StatefulWidget {
 }
 
 class _TvFocusableState extends State<TvFocusable> {
-  FocusNode? _ownedNode;
+  late final FocusNode _node;
+  late final bool _ownsNode;
   final Object _token = Object();
+  final Object _requesterToken = Object();
   bool _isFocused = false;
+  bool _registered = false;
+  String _stableKey = '';
   Timer? _longPressTimer;
+  bool _selectKeyDown = false;
   bool _longPressTriggered = false;
-
-  FocusNode get _effectiveNode => widget.focusNode ?? _ownedNode!;
+  bool _isPressed = false;
+  StreamSubscription<TvFocusEvent>? _eventSubscription;
+  TvFocusRequester? _attachedRequester;
+  TvFocusGroupController? _parentGroup;
+  TvFocusScopeController? _ownerScope;
 
   @override
   void initState() {
     super.initState();
-    if (widget.focusNode == null) {
-      _ownedNode = FocusNode(debugLabel: widget.id?.key);
-    }
-    TvFocusMarks.isEntry[_effectiveNode] = widget.isEntry;
-    if (widget.id != null) {
-      TvFocusCoordinator.instance.registerNode(widget.id!, _effectiveNode, _token);
-    }
+    _ownsNode = widget.focusNode == null;
+    _node = widget.focusNode ?? FocusNode(debugLabel: widget.id?.key);
+    _stableKey =
+        widget.stableKey ??
+        widget.id?.key ??
+        _node.debugLabel ??
+        'target:${identityHashCode(_node)}';
+    _attachRequester();
+    TvFocusMarks.isEntry[_node] = widget.isEntry;
+    _scheduleRegistration();
+    _subscribeToRuntimeEvents();
   }
 
   @override
   void didUpdateWidget(TvFocusable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.focusNode != widget.focusNode) {
-      if (oldWidget.id != null) {
-        TvFocusCoordinator.instance.unregister(oldWidget.id!, _token);
-      }
-      if (widget.focusNode == null && _ownedNode == null) {
-        _ownedNode = FocusNode(debugLabel: widget.id?.key);
-      } else if (widget.focusNode != null && _ownedNode != null) {
-        _ownedNode!.dispose();
-        _ownedNode = null;
-      }
-      if (widget.id != null) {
-        TvFocusCoordinator.instance.registerNode(widget.id!, _effectiveNode, _token);
-      }
-    } else if (oldWidget.id != widget.id) {
-      if (oldWidget.id != null) {
-        TvFocusCoordinator.instance.unregister(oldWidget.id!, _token);
-      }
-      if (widget.id != null) {
-        TvFocusCoordinator.instance.registerNode(widget.id!, _effectiveNode, _token);
-      }
+    if (!identical(oldWidget.focusNode, widget.focusNode)) {
+      assert(
+        false,
+        'TvFocusable 不允许在 Element 生命周期内更换 FocusNode。'
+        '请使用稳定 ValueKey 重建整个列表项。',
+      );
     }
-    TvFocusMarks.isEntry[_effectiveNode] = widget.isEntry;
+    if (!identical(oldWidget.requester, widget.requester)) {
+      _detachRequester();
+      _attachRequester();
+    }
+
+    final nextStableKey =
+        widget.stableKey ?? widget.id?.key ?? _node.debugLabel ?? _stableKey;
+    if (nextStableKey != _stableKey) {
+      _unregister();
+      _stableKey = nextStableKey;
+      _attachRequester();
+    }
+    TvFocusMarks.isEntry[_node] = widget.isEntry;
+    _scheduleRegistration();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final parentGroup = TvFocusGroup.maybeOf(context);
+    final ownerScope = TvFocusScope.maybeOf(context);
+    if (!identical(parentGroup, _parentGroup) ||
+        !identical(ownerScope, _ownerScope)) {
+      _parentGroup = parentGroup;
+      _ownerScope = ownerScope;
+      _scheduleRegistration();
+    }
+  }
+
+  void _attachRequester() {
+    final requester = widget.requester;
+    if (requester == null) return;
+    requester.attachNode(_node, token: _requesterToken, stableKey: _stableKey);
+    _attachedRequester = requester;
+  }
+
+  void _detachRequester() {
+    _attachedRequester?.detach(_requesterToken);
+    _attachedRequester = null;
+  }
+
+  void _scheduleRegistration() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final runtime = TvFocusRuntime.current;
+      if (runtime == null) return;
+      if (!_registered) {
+        runtime.registerTarget(
+          token: _token,
+          node: _node,
+          stableKey: _stableKey,
+          focusOrder: widget.focusOrder,
+          requester: _attachedRequester,
+          parentGroup: _parentGroup,
+          ownerScope: _ownerScope,
+          focusProperties: widget.focusProperties,
+          enabled: () => mounted && widget.enabled,
+        );
+        _registered = true;
+      } else {
+        runtime.updateTarget(
+          _token,
+          focusProperties: widget.focusProperties,
+          focusOrder: widget.focusOrder,
+          enabled: () => mounted && widget.enabled,
+        );
+      }
+      if (widget.id != null) {
+        TvFocusCoordinator.instance.registerNode(widget.id!, _node, _token);
+      }
+    });
+  }
+
+  void _unregister() {
+    TvFocusRuntime.current?.unregisterTarget(_token);
+    if (widget.id != null) {
+      TvFocusCoordinator.instance.unregister(widget.id!, _token);
+    }
+    _registered = false;
+  }
+
+  void _subscribeToRuntimeEvents() {
+    final runtime = TvFocusRuntime.current;
+    if (runtime == null) return;
+    _eventSubscription = runtime.events.listen((event) {
+      if (!mounted) return;
+      final current = event.current;
+      if (current == null || !_isNodeWithinTarget(current)) return;
+      widget.onFocusEvent?.call(event);
+    });
+  }
+
+  bool _isNodeWithinTarget(FocusNode node) {
+    FocusNode? cursor = node;
+    while (cursor != null) {
+      if (identical(cursor, _node)) return true;
+      cursor = cursor.parent;
+    }
+    return false;
   }
 
   @override
   void dispose() {
     _longPressTimer?.cancel();
-    if (widget.id != null) {
-      TvFocusCoordinator.instance.unregister(widget.id!, _token);
-    }
-    _ownedNode?.dispose();
+    _eventSubscription?.cancel();
+    _unregister();
+    _detachRequester();
+    if (_ownsNode) _node.dispose();
     super.dispose();
   }
 
@@ -121,6 +237,12 @@ class _TvFocusableState extends State<TvFocusable> {
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter ||
         key == LogicalKeyboardKey.gameButtonA;
+  }
+
+  void _setPressed(bool pressed) {
+    if (_isPressed == pressed) return;
+    _isPressed = pressed;
+    widget.onPressedChange?.call(pressed);
   }
 
   TraversalDirection? _directionForKey(LogicalKeyboardKey key) {
@@ -132,40 +254,46 @@ class _TvFocusableState extends State<TvFocusable> {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (!widget.enabled) return KeyEventResult.ignored;
     final key = event.logicalKey;
 
     if (event is KeyDownEvent) {
-      final dir = _directionForKey(key);
-      if (dir != null && widget.onDirection != null) {
-        if (widget.onDirection!(dir)) {
-          return KeyEventResult.handled;
-        }
+      final direction = _directionForKey(key);
+      if (direction != null &&
+          widget.onDirection != null &&
+          widget.onDirection!(direction)) {
+        return KeyEventResult.handled;
       }
 
       if (_isSelectKey(key)) {
+        if (_selectKeyDown) return KeyEventResult.handled;
+        _selectKeyDown = true;
+        _longPressTriggered = false;
+        _setPressed(true);
+        _longPressTimer?.cancel();
         if (widget.onLongSelect != null) {
-          _longPressTriggered = false;
-          _longPressTimer?.cancel();
           _longPressTimer = Timer(const Duration(milliseconds: 500), () {
+            if (!mounted || !_selectKeyDown) return;
             _longPressTriggered = true;
             widget.onLongSelect?.call();
           });
-          return KeyEventResult.handled;
-        } else if (widget.onSelect != null) {
-          widget.onSelect!();
-          return KeyEventResult.handled;
         }
+        return KeyEventResult.handled;
       }
     } else if (event is KeyUpEvent) {
-      if (_isSelectKey(key) && widget.onLongSelect != null) {
+      if (_isSelectKey(key) && _selectKeyDown) {
+        _selectKeyDown = false;
         _longPressTimer?.cancel();
         _longPressTimer = null;
+        _setPressed(false);
         if (!_longPressTriggered) {
           widget.onSelect?.call();
         }
         _longPressTriggered = false;
         return KeyEventResult.handled;
       }
+    } else if (event is KeyRepeatEvent && _isSelectKey(key)) {
+      return KeyEventResult.handled;
     }
 
     return KeyEventResult.ignored;
@@ -176,45 +304,51 @@ class _TvFocusableState extends State<TvFocusable> {
     Widget content = widget.builder != null
         ? widget.builder!(context, _isFocused, widget.child)
         : (widget.enableEffects
-            ? AnimatedScale(
-                scale: _isFocused ? widget.focusScale : 1.0,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+              ? AnimatedScale(
+                  scale: _isFocused ? widget.focusScale : 1.0,
+                  duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOutCubic,
-                  decoration: BoxDecoration(
-                    borderRadius: widget.borderRadius,
-                    border: _isFocused
-                        ? Border.all(color: Colors.white, width: 2.0)
-                        : null,
-                    boxShadow: _isFocused
-                        ? [
-                            BoxShadow(
-                              color: Colors.white.withValues(alpha: 0.22),
-                              blurRadius: 16,
-                              spreadRadius: 1,
-                            ),
-                          ]
-                        : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    decoration: BoxDecoration(
+                      borderRadius: widget.borderRadius,
+                      border: _isFocused
+                          ? Border.all(color: Colors.white, width: 2.0)
+                          : null,
+                      boxShadow: _isFocused
+                          ? [
+                              BoxShadow(
+                                color: Colors.white.withValues(alpha: 0.22),
+                                blurRadius: 16,
+                                spreadRadius: 1,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: widget.child,
                   ),
-                  child: widget.child,
-                ),
-              )
-            : widget.child);
+                )
+              : widget.child);
 
-    if (widget.onSelect != null || widget.onLongSelect != null) {
+    if (widget.enabled &&
+        (widget.onSelect != null || widget.onLongSelect != null)) {
       content = GestureDetector(
         behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTapDown: (_) => _setPressed(true),
+        onTapCancel: () => _setPressed(false),
+        onTapUp: (_) => _setPressed(false),
         onTap: () {
-          if (!_effectiveNode.hasFocus && _effectiveNode.canRequestFocus) {
-            _effectiveNode.requestFocus();
+          if (!_node.hasFocus && _node.canRequestFocus) {
+            _node.requestFocus();
           }
           widget.onSelect?.call();
         },
         onLongPress: () {
-          if (!_effectiveNode.hasFocus && _effectiveNode.canRequestFocus) {
-            _effectiveNode.requestFocus();
+          _setPressed(false);
+          if (!_node.hasFocus && _node.canRequestFocus) {
+            _node.requestFocus();
           }
           widget.onLongSelect?.call();
         },
@@ -222,10 +356,26 @@ class _TvFocusableState extends State<TvFocusable> {
       );
     }
 
+    if (widget.includeSemantics) {
+      content = Semantics(
+        container: true,
+        focusable: widget.enabled,
+        focused: _isFocused,
+        enabled: widget.enabled,
+        button: widget.onSelect != null || widget.onLongSelect != null,
+        label: widget.semanticLabel,
+        onTap: widget.enabled ? widget.onSelect : null,
+        onLongPress: widget.enabled ? widget.onLongSelect : null,
+        child: content,
+      );
+    }
+
     return Focus(
-      focusNode: _effectiveNode,
-      autofocus: widget.autofocus,
-      descendantsAreFocusable: !widget.excludeChildFocus,
+      focusNode: _node,
+      includeSemantics: !widget.includeSemantics,
+      autofocus: widget.enabled && widget.autofocus,
+      canRequestFocus: widget.enabled,
+      descendantsAreFocusable: widget.enabled && !widget.excludeChildFocus,
       onFocusChange: (focused) {
         if (_isFocused != focused) {
           setState(() => _isFocused = focused);

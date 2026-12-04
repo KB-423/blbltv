@@ -1,83 +1,215 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// 声明式条件返回拦截器（对标 Jetpack Compose `BackHandler(enabled, onBack)`）。
-///
-/// 仅在根部由单一 [TvBackRoot] 挂载 `PopScope`；各页面、浮层、抽屉只需声明自身条件作用域：
-/// - `enabled == true` 时入栈参与 LIFO 拦截；
-/// - `enabled == false` 或组件卸载时自动退栈；
-/// - 栈中无启用拦截器时，`PopScope.canPop` 自动为 `true`，原生顺滑出栈或退出应用。
+import 'tv_focus_runtime.dart';
+import 'tv_focus_scope.dart';
+
+enum TvBackResolution { handledByHandler, nativePop, routeRoot, blocked }
+
+@immutable
+class TvBackPrediction {
+  final TvBackResolution resolution;
+  final String? ownerScopeKey;
+  final int enabledHandlerCount;
+
+  const TvBackPrediction({
+    required this.resolution,
+    required this.ownerScopeKey,
+    required this.enabledHandlerCount,
+  });
+
+  bool get willHandle =>
+      resolution == TvBackResolution.handledByHandler ||
+      resolution == TvBackResolution.routeRoot;
+}
+
+/// 按活动 Scope 和组件层级派发的返回处理器。
 class TvBackDispatcher extends ChangeNotifier {
   TvBackDispatcher._();
 
   static final TvBackDispatcher instance = TvBackDispatcher._();
 
   final List<_BackHandlerEntry> _entries = [];
-  DateTime? _lastHandledAt;
+  int _registrationOrder = 0;
 
-  bool get hasEnabledHandler => _entries.any((e) => e.enabled);
+  String? get activeScopeKey => TvFocusRuntime.current?.activeScopeKey;
+
+  bool get hasEnabledHandler {
+    return _entries.any(_entryIsActive);
+  }
+
+  bool hasEnabledHandlerFor(String? ownerScopeKey) {
+    return _entries.any(
+      (entry) =>
+          entry.enabled &&
+          entry.ownerScopeKey == ownerScopeKey &&
+          _entryIsActive(entry),
+    );
+  }
 
   @visibleForTesting
-  void resetDebounceForTest() => _lastHandledAt = null;
+  void resetDebounceForTest() {
+    // v2 不再使用全局防抖修正分层返回错误。
+  }
 
   void _register(_BackHandlerEntry entry) {
-    _entries.removeWhere((e) => identical(e.token, entry.token));
+    _entries.removeWhere((existing) => identical(existing.token, entry.token));
     _entries.add(entry);
     _notifySafe();
   }
 
-  void _update(Object token, bool enabled, VoidCallback onBack) {
-    final idx = _entries.indexWhere((e) => identical(e.token, token));
-    if (idx >= 0) {
-      final old = _entries[idx];
-      if (old.enabled == enabled && old.onBack == onBack) return;
-      _entries[idx] = _BackHandlerEntry(token, enabled, onBack);
-      _notifySafe();
+  void _update(
+    Object token, {
+    required String? ownerScopeKey,
+    required int depth,
+    required bool enabled,
+    required VoidCallback onBack,
+  }) {
+    final index = _entries.indexWhere((entry) => identical(entry.token, token));
+    if (index < 0) {
+      _register(
+        _BackHandlerEntry(
+          token: token,
+          ownerScopeKey: ownerScopeKey,
+          depth: depth,
+          enabled: enabled,
+          onBack: onBack,
+          order: ++_registrationOrder,
+        ),
+      );
+      return;
     }
+
+    final old = _entries[index];
+    if (old.ownerScopeKey == ownerScopeKey &&
+        old.depth == depth &&
+        old.enabled == enabled &&
+        old.onBack == onBack) {
+      return;
+    }
+    _entries[index] = _BackHandlerEntry(
+      token: token,
+      ownerScopeKey: ownerScopeKey,
+      depth: depth,
+      enabled: enabled,
+      onBack: onBack,
+      order: old.order,
+    );
+    _notifySafe();
   }
 
   void _unregister(Object token) {
     final before = _entries.length;
-    _entries.removeWhere((e) => identical(e.token, token));
-    if (_entries.length != before) {
-      _notifySafe();
-    }
+    _entries.removeWhere((entry) => identical(entry.token, token));
+    if (before != _entries.length) _notifySafe();
   }
 
   void _notifySafe() {
-    // 避免在 build / unmount 同步阶段直接触发监听重建
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      notifyListeners();
+      if (hasListeners) notifyListeners();
     });
   }
 
-  /// 触发栈顶最内层已启用的返回处理器
-  bool handleTopBack() {
-    final now = DateTime.now();
-    if (_lastHandledAt != null &&
-        now.difference(_lastHandledAt!).inMilliseconds < 220) {
-      return true;
+  bool _entryIsActive(_BackHandlerEntry entry) {
+    final runtime = TvFocusRuntime.current;
+    if (runtime == null) return true;
+    final ownerScopeKey = entry.ownerScopeKey;
+    if (ownerScopeKey == null) return runtime.activeScopeKey == null;
+    return runtime.isScopeInActiveChain(ownerScopeKey);
+  }
+
+  /// 触发当前活动 Scope 内最深层、最晚注册的启用处理器。
+  bool handleTopBack({String? ownerScopeKey}) {
+    final candidates =
+        _entries
+            .where(
+              (entry) =>
+                  entry.enabled &&
+                  _entryIsActive(entry) &&
+                  (ownerScopeKey == null ||
+                      entry.ownerScopeKey == ownerScopeKey),
+            )
+            .toList(growable: false)
+          ..sort((a, b) {
+            final runtime = TvFocusRuntime.current;
+            final aScopeDepth = a.ownerScopeKey == null
+                ? 0
+                : runtime?.scopeDepthForKey(a.ownerScopeKey!) ?? 0;
+            final bScopeDepth = b.ownerScopeKey == null
+                ? 0
+                : runtime?.scopeDepthForKey(b.ownerScopeKey!) ?? 0;
+            final scopeCompare = bScopeDepth.compareTo(aScopeDepth);
+            if (scopeCompare != 0) return scopeCompare;
+            final depthCompare = b.depth.compareTo(a.depth);
+            if (depthCompare != 0) return depthCompare;
+            return b.order.compareTo(a.order);
+          });
+    if (candidates.isEmpty) return false;
+    candidates.first.onBack();
+    return true;
+  }
+
+  TvBackPrediction predictBack({
+    String? ownerScopeKey,
+    bool allowNativePopWhenUnhandled = true,
+    bool hasUnhandledBack = false,
+  }) {
+    final enabledCount = _entries
+        .where(
+          (entry) =>
+              entry.enabled &&
+              _entryIsActive(entry) &&
+              (ownerScopeKey == null || entry.ownerScopeKey == ownerScopeKey),
+        )
+        .length;
+    if (enabledCount > 0) {
+      return TvBackPrediction(
+        resolution: TvBackResolution.handledByHandler,
+        ownerScopeKey: ownerScopeKey,
+        enabledHandlerCount: enabledCount,
+      );
     }
-    for (int i = _entries.length - 1; i >= 0; i--) {
-      if (_entries[i].enabled) {
-        _lastHandledAt = now;
-        _entries[i].onBack();
-        return true;
-      }
+    if (allowNativePopWhenUnhandled) {
+      return TvBackPrediction(
+        resolution: TvBackResolution.nativePop,
+        ownerScopeKey: ownerScopeKey,
+        enabledHandlerCount: 0,
+      );
     }
-    return false;
+    if (hasUnhandledBack) {
+      return TvBackPrediction(
+        resolution: TvBackResolution.routeRoot,
+        ownerScopeKey: ownerScopeKey,
+        enabledHandlerCount: 0,
+      );
+    }
+    return TvBackPrediction(
+      resolution: TvBackResolution.blocked,
+      ownerScopeKey: ownerScopeKey,
+      enabledHandlerCount: 0,
+    );
   }
 }
 
+@immutable
 class _BackHandlerEntry {
   final Object token;
+  final String? ownerScopeKey;
+  final int depth;
   final bool enabled;
   final VoidCallback onBack;
+  final int order;
 
-  const _BackHandlerEntry(this.token, this.enabled, this.onBack);
+  const _BackHandlerEntry({
+    required this.token,
+    required this.ownerScopeKey,
+    required this.depth,
+    required this.enabled,
+    required this.onBack,
+    required this.order,
+  });
 }
 
-/// 声明式条件返回处理组件（对标 Compose `BackHandler`）。
+/// 当前 Scope 内的声明式条件返回组件。
 class TvBackHandler extends StatefulWidget {
   final bool enabled;
   final VoidCallback onBack;
@@ -96,19 +228,46 @@ class TvBackHandler extends StatefulWidget {
 
 class _TvBackHandlerState extends State<TvBackHandler> {
   final Object _token = Object();
+  String? _ownerScopeKey;
+  int _depth = 0;
+  bool _registered = false;
 
   @override
-  void initState() {
-    super.initState();
-    TvBackDispatcher.instance._register(
-      _BackHandlerEntry(_token, widget.enabled, widget.onBack),
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ownerScopeKey = TvFocusScope.maybeOf(context)?.focusStableKey;
+    final depth = _componentDepth(context);
+    if (!_registered || ownerScopeKey != _ownerScopeKey || depth != _depth) {
+      _ownerScopeKey = ownerScopeKey;
+      _depth = depth;
+      _registerOrUpdate();
+    }
+  }
+
+  int _componentDepth(BuildContext context) {
+    var depth = 0;
+    context.visitAncestorElements((_) {
+      depth++;
+      return true;
+    });
+    return depth;
+  }
+
+  void _registerOrUpdate() {
+    TvBackDispatcher.instance._update(
+      _token,
+      ownerScopeKey: _ownerScopeKey,
+      depth: _depth,
+      enabled: widget.enabled,
+      onBack: widget.onBack,
     );
+    _registered = true;
   }
 
   @override
   void didUpdateWidget(TvBackHandler oldWidget) {
     super.didUpdateWidget(oldWidget);
-    TvBackDispatcher.instance._update(_token, widget.enabled, widget.onBack);
+    if (_registered) _registerOrUpdate();
   }
 
   @override
@@ -121,18 +280,11 @@ class _TvBackHandlerState extends State<TvBackHandler> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// 全局/路由级唯一返回根容器（封装单一 `PopScope`）。
+/// 当前路由/Scope 的唯一根 PopScope。
 class TvBackRoot extends StatefulWidget {
   final Widget child;
-
-  /// 当栈内没有任何启用的 [TvBackHandler] 时调用（例如首页顶栏双击退出判断）。
-  /// 若返回 `false`，则继续允许系统原生出栈/退出。
   final bool Function()? onUnhandledBack;
-
-  /// 当 `canPop == true` 且系统原生出栈实际发生时回调（例如播放器退出时立即静音）。
   final VoidCallback? onNativePop;
-
-  /// 是否允许直接原生出栈/退出（为 `true` 且无启用处理器时，`PopScope.canPop` 为 `true`）。
   final bool allowNativePopWhenUnhandled;
 
   const TvBackRoot({
@@ -148,10 +300,24 @@ class TvBackRoot extends StatefulWidget {
 }
 
 class _TvBackRootState extends State<TvBackRoot> {
+  String? _ownerScopeKey;
+
   @override
   void initState() {
     super.initState();
     TvBackDispatcher.instance.addListener(_onDispatcherChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ownerScopeKey = TvFocusScope.maybeOf(context)?.focusStableKey;
+    if (ownerScopeKey != _ownerScopeKey) {
+      _ownerScopeKey = ownerScopeKey;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   void _onDispatcherChanged() {
@@ -166,7 +332,9 @@ class _TvBackRootState extends State<TvBackRoot> {
 
   @override
   Widget build(BuildContext context) {
-    final hasHandler = TvBackDispatcher.instance.hasEnabledHandler;
+    final hasHandler = TvBackDispatcher.instance.hasEnabledHandlerFor(
+      _ownerScopeKey,
+    );
     final canPop = !hasHandler && widget.allowNativePopWhenUnhandled;
 
     return PopScope(
@@ -176,7 +344,11 @@ class _TvBackRootState extends State<TvBackRoot> {
           widget.onNativePop?.call();
           return;
         }
-        if (TvBackDispatcher.instance.handleTopBack()) return;
+        if (TvBackDispatcher.instance.handleTopBack(
+          ownerScopeKey: _ownerScopeKey,
+        )) {
+          return;
+        }
         widget.onUnhandledBack?.call();
       },
       child: widget.child,

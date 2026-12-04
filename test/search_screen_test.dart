@@ -6,6 +6,7 @@ import 'package:bili_tv/models/video/video_item_model.dart';
 import 'package:bili_tv/features/search/presentation/providers/search_provider.dart';
 import 'package:bili_tv/features/search/presentation/providers/search_state.dart';
 import 'package:bili_tv/features/search/presentation/screens/tv_search_screen.dart';
+import 'package:bili_tv/core/tv_ui/tv_ui.dart';
 
 class _FakeSearchNotifier extends SearchNotifier {
   final SearchState initialState;
@@ -48,23 +49,20 @@ class _FakeSearchNotifier extends SearchNotifier {
 }
 
 void main() {
-  testWidgets('TvSearchScreen input, hot words and video results test',
-      (WidgetTester tester) async {
+  testWidgets('TvSearchScreen input, hot words and video results test', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
     final fakeNotifier = _FakeSearchNotifier(
-      const SearchState(
-        hotWords: ['黑神话悟空', '2026新番', '4K风景演示'],
-      ),
+      const SearchState(hotWords: ['黑神话悟空', '2026新番', '4K风景演示']),
     );
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          searchProvider.overrideWith(() => fakeNotifier),
-        ],
+        overrides: [searchProvider.overrideWith(() => fakeNotifier)],
         child: MaterialApp(
           builder: TvFocusRoot.wrap(),
           home: const TvSearchScreen(),
@@ -90,6 +88,7 @@ void main() {
     expect(fakeNotifier.searchCallCount, 1);
     expect(fakeNotifier.lastQuery, '黑神话悟空');
     expect(find.textContaining('共找到约 24 个相关视频'), findsOneWidget);
+    expect(find.byType(TvLazyVerticalGrid), findsOneWidget);
     expect(find.text('黑神话悟空 结果视频 0'), findsOneWidget);
     expect(find.text('黑神话悟空 结果视频 5'), findsOneWidget);
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 import '../../../../core/utils/formatters.dart';
@@ -68,8 +68,14 @@ class TvEpisodeDrawer extends StatefulWidget {
 class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
   final Map<int, FocusNode> _episodeFocusNodes = {};
   final ScrollController _scrollController = ScrollController();
-  final FocusNode _drawerRootFocusNode =
-      FocusNode(debugLabel: 'TvEpisodeDrawerRoot');
+  late final TvLazyListState _episodeListState = TvLazyListState(
+    controller: _scrollController,
+    ownsController: false,
+    estimatedItemExtent: 64,
+  );
+  final FocusNode _drawerRootFocusNode = FocusNode(
+    debugLabel: 'TvEpisodeDrawerRoot',
+  );
 
   @override
   void initState() {
@@ -88,7 +94,8 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
   }
 
   void _focusCurrentEpisode() {
-    final targetNode = _episodeFocusNodes[widget.currentIndex] ??
+    final targetNode =
+        _episodeFocusNodes[widget.currentIndex] ??
         _episodeFocusNodes.values.firstOrNull;
     targetNode?.requestFocus();
     if (widget.currentIndex > 2 && _scrollController.hasClients) {
@@ -116,6 +123,7 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
   @override
   void dispose() {
     _drawerRootFocusNode.dispose();
+    _episodeListState.dispose();
     _scrollController.dispose();
     for (final node in _episodeFocusNodes.values) {
       node.dispose();
@@ -125,16 +133,20 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    return TvFocusGroup(
-      id: TvFocusId.playerEpisodeDrawer,
-      enter: TvEnterBehavior.restore,
-      horizontalEdge: TvEdgeBehavior.stop,
-      onEdge: (direction) {
-        if (direction == TraversalDirection.left) {
-          widget.onClose();
-        }
-      },
-      child: Container(
+    return TvFocusScope(
+      stableKey: 'modal.player.episodeDrawer',
+      modal: true,
+      capturesFocus: true,
+      child: TvFocusGroup(
+        id: TvFocusId.playerEpisodeDrawer,
+        enter: TvEnterBehavior.restore,
+        horizontalEdge: TvEdgeBehavior.stop,
+        onEdge: (direction) {
+          if (direction == TraversalDirection.left) {
+            widget.onClose();
+          }
+        },
+        child: Container(
           width: 420,
           height: double.infinity,
           color: TvTheme.tvSurface.withValues(alpha: 0.96),
@@ -167,36 +179,18 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                       ),
                     ],
                   ),
-                  TvFocusable(
-                    enableEffects: false,
-                    onSelect: widget.onClose,
-                    builder: (context, isFocused, child) {
-                      return Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: isFocused
-                              ? Colors.white
-                              : TvTheme.tvSurfaceLight,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Icon(
-                          Icons.close_rounded,
-                          color: isFocused ? Colors.black : Colors.white70,
-                          size: 18,
-                        ),
-                      );
-                    },
-                    child: const SizedBox.shrink(),
+                  TvIconButton(
+                    stableKey: 'player.episodes.close',
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    outlined: true,
+                    onClick: widget.onClose,
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               const Text(
                 '使用遥控器上下键浏览，按确定键切换',
-                style: TextStyle(
-                  color: TvTheme.tvTextSecondary,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: TvTheme.tvTextSecondary, fontSize: 12),
               ),
               const SizedBox(height: 16),
 
@@ -210,158 +204,127 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                       widget.onClose();
                     }
                   },
-                  child: ListView.separated(
-                    controller: _scrollController,
+                  child: TvLazyColumn(
+                    state: _episodeListState,
+                    focusGroupKey: 'player.episode.list',
+                    memoryKey: 'player.episode.list',
                     itemCount: widget.episodes.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 8),
+                    spacing: 8,
                     itemBuilder: (context, index) {
                       final item = widget.episodes[index];
                       final isCurrent = index == widget.currentIndex;
                       final focusNode = _episodeFocusNodes[index];
 
-                      return TvFocusable(
+                      final theme = TvMaterialTheme.of(context);
+                      return TvMaterialInteractiveSurface(
+                        stableKey: 'player.episode.$index',
                         focusNode: focusNode,
                         autofocus: isCurrent,
                         isEntry: isCurrent,
-                        enableEffects: false,
-                        onSelect: () {
+                        selected: isCurrent,
+                        onClick: () {
                           widget.onSelectEpisode(index);
                         },
-                        builder: (context, isFocused, child) {
-                          return Container(
-                            height: 56,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isCurrent
-                                  ? TvTheme.biliPink.withValues(alpha: 0.22)
-                                  : (isFocused
-                                      ? Colors.white
-                                      : TvTheme.tvSurfaceLight),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: isFocused
-                                    ? Colors.white
-                                    : (isCurrent
-                                        ? TvTheme.biliPink
-                                        : Colors.transparent),
-                                width: isFocused ? 2.0 : 1.2,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        style: TvSurfaceDefaults.colors(theme),
+                        child: SizedBox(
+                          height: 56,
+                          child: Row(
+                            children: [
+                              // 集数 / P 数编号标签
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isCurrent
+                                      ? TvTheme.biliPink
+                                      : Colors.white12,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  item.title,
+                                  style: TextStyle(
+                                    color: isCurrent
+                                        ? Colors.white
+                                        : Colors.white70,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
-                              boxShadow: isFocused
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.35),
-                                        blurRadius: 14,
-                                        spreadRadius: 1,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Row(
-                              children: [
-                                // 集数 / P 数编号标签
+                              const SizedBox(width: 10),
+
+                              // 标题内容
+                              Expanded(
+                                child: Text(
+                                  item.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: isCurrent
+                                        ? TvTheme.biliPinkLight
+                                        : Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: isCurrent
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+
+                              // 专属角标 (会员/限免)
+                              if (item.badge != null &&
+                                  item.badge!.isNotEmpty) ...[
+                                const SizedBox(width: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
+                                    horizontal: 6,
+                                    vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: isFocused
-                                        ? Colors.black.withValues(alpha: 0.1)
-                                        : (isCurrent
-                                            ? TvTheme.biliPink
-                                            : Colors.white12),
+                                    color: TvTheme.biliPink.withValues(
+                                      alpha: 0.2,
+                                    ),
                                     borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(
+                                      color: TvTheme.biliPink,
+                                      width: 0.8,
+                                    ),
                                   ),
                                   child: Text(
-                                    item.title,
-                                    style: TextStyle(
-                                      color: isFocused
-                                          ? Colors.black
-                                          : (isCurrent
-                                              ? Colors.white
-                                              : Colors.white70),
-                                      fontSize: 12,
+                                    item.badge!,
+                                    style: const TextStyle(
+                                      color: TvTheme.biliPink,
+                                      fontSize: 10,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 10),
+                              ],
 
-                                // 标题内容
-                                Expanded(
-                                  child: Text(
-                                    item.subtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: isFocused
-                                          ? Colors.black
-                                          : (isCurrent
-                                              ? TvTheme.biliPinkLight
-                                              : Colors.white),
-                                      fontSize: 14,
-                                      fontWeight: isCurrent || isFocused
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                    ),
+                              // 时长
+                              if (item.durationSeconds != null &&
+                                  item.durationSeconds! > 0) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  Formatters.formatDuration(
+                                    item.durationSeconds!,
+                                  ),
+                                  style: TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 12,
+                                    fontFamily: 'monospace',
                                   ),
                                 ),
-
-                                // 专属角标 (会员/限免)
-                                if (item.badge != null &&
-                                    item.badge!.isNotEmpty) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: TvTheme.biliPink
-                                          .withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(4),
-                                      border: Border.all(
-                                        color: TvTheme.biliPink,
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      item.badge!,
-                                      style: const TextStyle(
-                                        color: TvTheme.biliPink,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-
-                                // 时长
-                                if (item.durationSeconds != null &&
-                                    item.durationSeconds! > 0) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    Formatters.formatDuration(
-                                        item.durationSeconds!),
-                                    style: TextStyle(
-                                      color: isFocused
-                                          ? Colors.black54
-                                          : Colors.white38,
-                                      fontSize: 12,
-                                      fontFamily: 'monospace',
-                                    ),
-                                  ),
-                                ],
                               ],
-                            ),
-                          );
-                        },
-                        child: const SizedBox.shrink(),
+                            ],
+                          ),
+                        ),
                       );
                     },
                   ),
@@ -370,6 +333,7 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
             ],
           ),
         ),
-      );
+      ),
+    );
   }
 }

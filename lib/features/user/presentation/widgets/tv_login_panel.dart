@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 
 import '../../../../core/theme/tv_theme.dart';
 import '../providers/auth_provider.dart';
@@ -160,39 +160,13 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                   SizedBox(height: isCompact ? 14 : 18),
 
                   // 刷新二维码按键
-                  TvFocusable(
+                  TvButton(
+                    stableKey: 'user.login.refreshQr',
                     autofocus: true,
-                    onSelect: () =>
+                    onClick: () =>
                         ref.read(authProvider.notifier).startQrLogin(),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: TvTheme.tvSurfaceLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.refresh_rounded,
-                            size: 16,
-                            color: TvTheme.tvTextPrimary,
-                          ),
-                          SizedBox(width: 6),
-                          Text(
-                            '刷新二维码',
-                            style: TextStyle(
-                              color: TvTheme.tvTextPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    leading: const Icon(Icons.refresh_rounded, size: 16),
+                    child: const Text('刷新二维码'),
                   ),
                 ],
               ),

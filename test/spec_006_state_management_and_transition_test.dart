@@ -10,7 +10,6 @@ import 'package:bili_tv/features/home/presentation/providers/home_state.dart';
 import 'package:bili_tv/features/home/presentation/providers/recommend_player_provider.dart';
 import 'package:bili_tv/features/home/presentation/widgets/tv_recommend_rail.dart';
 import 'package:bili_tv/features/main/presentation/providers/nav_rail_focus_provider.dart';
-import 'package:bili_tv/features/main/presentation/providers/shell_background_provider.dart';
 import 'package:bili_tv/features/main/presentation/widgets/tv_top_bar.dart';
 import 'package:bili_tv/models/video/video_item_model.dart';
 import 'package:bili_tv/router/route_paths.dart';

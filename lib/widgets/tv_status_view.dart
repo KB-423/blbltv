@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../core/theme/tv_theme.dart';
-import '../core/tv_focus/tv_focus.dart';
+import '../core/tv_ui/tv_ui.dart';
 
 /// TV 加载中状态组件
 class TvLoadingView extends StatelessWidget {
@@ -41,11 +42,7 @@ class TvErrorView extends StatelessWidget {
   final String error;
   final VoidCallback onRetry;
 
-  const TvErrorView({
-    super.key,
-    required this.error,
-    required this.onRetry,
-  });
+  const TvErrorView({super.key, required this.error, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -73,30 +70,28 @@ class TvErrorView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          TvFocusable(
+          TvButton(
+            stableKey: 'status.error.retry',
             autofocus: true,
-            onSelect: onRetry,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              decoration: BoxDecoration(
-                color: TvTheme.tvSurfaceLight,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.refresh_rounded, size: 20, color: TvTheme.tvTextPrimary),
-                  SizedBox(width: 8),
-                  Text(
-                    '重新加载',
-                    style: TextStyle(
-                      color: TvTheme.tvTextPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
+            onClick: onRetry,
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.refresh_rounded,
+                  size: 20,
+                  color: TvTheme.tvTextPrimary,
+                ),
+                SizedBox(width: 8),
+                Text(
+                  '重新加载',
+                  style: TextStyle(
+                    color: TvTheme.tvTextPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
@@ -110,11 +105,7 @@ class TvEmptyView extends StatelessWidget {
   final String message;
   final VoidCallback? onRefresh;
 
-  const TvEmptyView({
-    super.key,
-    this.message = '暂无内容',
-    this.onRefresh,
-  });
+  const TvEmptyView({super.key, this.message = '暂无内容', this.onRefresh});
 
   @override
   Widget build(BuildContext context) {
@@ -137,22 +128,13 @@ class TvEmptyView extends StatelessWidget {
           ),
           if (onRefresh != null) ...[
             const SizedBox(height: 18),
-            TvFocusable(
+            TvButton(
+              stableKey: 'status.empty.refresh',
               autofocus: true,
-              onSelect: onRefresh!,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: TvTheme.tvSurfaceLight,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  '刷新',
-                  style: TextStyle(color: Colors.white, fontSize: 14),
-                ),
+              onClick: onRefresh,
+              child: const Text(
+                '刷新',
+                style: TextStyle(color: Colors.white, fontSize: 14),
               ),
             ),
           ],

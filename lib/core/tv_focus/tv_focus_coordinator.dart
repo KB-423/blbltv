@@ -2,63 +2,94 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'tv_focus_id.dart';
+import 'tv_focus_runtime.dart';
+import 'tv_focus_types.dart';
 
-/// 区域控制器句柄，供 [TvFocusCoordinator] 触发区域记忆恢复。
+/// 旧 Group 控制兼容接口。
 abstract interface class TvFocusGroupHandle {
   bool focusRestoredOrEntry();
   FocusNode? get scopeNode;
 }
 
 class _RegisteredNode {
+  final TvFocusId id;
   final FocusNode node;
   final Object token;
-  const _RegisteredNode(this.node, this.token);
+  final int order;
+
+  const _RegisteredNode({
+    required this.id,
+    required this.node,
+    required this.token,
+    required this.order,
+  });
 }
 
 class _RegisteredGroup {
+  final TvFocusId id;
   final TvFocusGroupHandle handle;
   final Object token;
-  const _RegisteredGroup(this.handle, this.token);
+  final int order;
+
+  const _RegisteredGroup({
+    required this.id,
+    required this.handle,
+    required this.token,
+    required this.order,
+  });
 }
 
-/// 命名焦点注册表与转移协调器（对标 Compose for TV `FocusRequester` 路由中心）。
+/// 命名焦点兼容层。
 ///
-/// 核心能力：
-/// 1. 按 [TvFocusId] 注册单节点或区域（带 Token 身份校验，防止页面切换动画重叠期误注销）；
-/// 2. `focusTo(id)` 实现跨区命名焦点转移；
-/// 3. `pushOrigin` / `popOrigin` 维护弹窗/浮层打开前后的来源焦点归还栈；
-/// 4. 实时基于 `FocusManager.instance.primaryFocus` 判定当前所属域（如 `isTopNavFocused`）。
+/// v2 中真正的 Scope/Group/Target 调度由 [TvFocusRuntime] 负责；该协调器只
+/// 保留现存业务的 [TvFocusId] 路由入口，并按活动 Scope 选择注册项。
 class TvFocusCoordinator {
   TvFocusCoordinator._();
 
   static final TvFocusCoordinator instance = TvFocusCoordinator._();
 
-  final Map<TvFocusId, _RegisteredNode> _nodes = {};
-  final Map<TvFocusId, _RegisteredGroup> _groups = {};
+  final List<_RegisteredNode> _nodes = [];
+  final List<_RegisteredGroup> _groups = [];
   final List<TvFocusId> _originStack = [];
+  int _registrationOrder = 0;
 
   void registerNode(TvFocusId id, FocusNode node, Object token) {
-    _nodes[id] = _RegisteredNode(node, token);
+    _nodes.removeWhere((entry) => identical(entry.token, token));
+    _nodes.add(
+      _RegisteredNode(
+        id: id,
+        node: node,
+        token: token,
+        order: ++_registrationOrder,
+      ),
+    );
   }
 
   void registerGroup(TvFocusId id, TvFocusGroupHandle handle, Object token) {
-    _groups[id] = _RegisteredGroup(handle, token);
+    _groups.removeWhere((entry) => identical(entry.token, token));
+    _groups.add(
+      _RegisteredGroup(
+        id: id,
+        handle: handle,
+        token: token,
+        order: ++_registrationOrder,
+      ),
+    );
   }
 
   void unregister(TvFocusId id, Object token) {
-    final n = _nodes[id];
-    if (n != null && identical(n.token, token)) {
-      _nodes.remove(id);
-    }
-    final g = _groups[id];
-    if (g != null && identical(g.token, token)) {
-      _groups.remove(id);
-    }
+    _nodes.removeWhere(
+      (entry) => identical(entry.token, token) && entry.id == id,
+    );
+    _groups.removeWhere(
+      (entry) => identical(entry.token, token) && entry.id == id,
+    );
   }
 
   /// 执行命名焦点转移。
-  /// - [beforeFocus]：聚焦前的状态变更（如展开折叠顶栏）；
-  /// - [waitNextFrame]：等待下一帧树挂载完成后再落焦。
+  ///
+  /// `waitNextFrame` 兼容旧调用，但同步返回值只表示已找到可调度注册项。
+  /// 需要 definite result 时使用 [requestFocusTo]。
   bool focusTo(
     TvFocusId targetId, {
     bool waitNextFrame = false,
@@ -66,73 +97,138 @@ class TvFocusCoordinator {
   }) {
     beforeFocus?.call();
     if (waitNextFrame) {
+      final canSchedule = _hasRegisteredTarget(targetId);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _focusSync(targetId);
       });
-      return true;
+      return canSchedule;
     }
     return _focusSync(targetId);
   }
 
-  bool _focusSync(TvFocusId targetId) {
-    final regNode = _nodes[targetId];
-    if (regNode != null &&
-        regNode.node.context != null &&
-        regNode.node.context!.mounted &&
-        regNode.node.canRequestFocus) {
-      regNode.node.requestFocus();
+  /// 返回真实焦点请求结果。
+  Future<TvFocusResult> requestFocusTo(
+    TvFocusId targetId, {
+    bool waitNextFrame = false,
+    VoidCallback? beforeFocus,
+    TvFocusReason reason = TvFocusReason.programmatic,
+  }) async {
+    beforeFocus?.call();
+    if (waitNextFrame) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    final accepted = _focusSync(targetId, reason: reason);
+    if (!accepted) {
+      return const TvFocusResult(TvFocusResultStatus.targetUnavailable);
+    }
+    final node = _matchingNodes(targetId).isEmpty
+        ? null
+        : _matchingNodes(targetId).first.node;
+    return TvFocusResult(
+      TvFocusResultStatus.success,
+      node: node ?? FocusManager.instance.primaryFocus,
+    );
+  }
+
+  bool _hasRegisteredTarget(TvFocusId targetId) {
+    return _matchingNodes(targetId).isNotEmpty ||
+        _matchingGroups(targetId).isNotEmpty;
+  }
+
+  bool _focusSync(
+    TvFocusId targetId, {
+    TvFocusReason reason = TvFocusReason.programmatic,
+  }) {
+    final runtime = TvFocusRuntime.current;
+    for (final entry in _matchingNodes(targetId)) {
+      if (runtime != null && !runtime.canRequestNode(entry.node)) continue;
+      if (!_nodeIsMounted(entry.node)) continue;
+      entry.node.requestFocus();
       return true;
     }
-
-    final regGroup = _groups[targetId];
-    if (regGroup != null) {
-      return regGroup.handle.focusRestoredOrEntry();
+    for (final entry in _matchingGroups(targetId)) {
+      if (runtime != null && entry.handle is TvFocusGroupController) {
+        if (!runtime.canRequestGroup(entry.handle as TvFocusGroupController)) {
+          continue;
+        }
+      }
+      if (entry.handle.focusRestoredOrEntry()) return true;
     }
     return false;
   }
 
-  /// 实时查询当前 `primaryFocus` 所属的命名焦点或命名区域 ID。
+  List<_RegisteredNode> _matchingNodes(TvFocusId targetId) {
+    final matches = _nodes
+        .where((entry) => entry.id == targetId && _nodeIsMounted(entry.node))
+        .toList(growable: false);
+    final activeScope = TvFocusRuntime.current?.activeScopeKey;
+    matches.sort((a, b) {
+      final aScope = TvFocusRuntime.current?.scopeKeyForNode(a.node);
+      final bScope = TvFocusRuntime.current?.scopeKeyForNode(b.node);
+      final aActive = activeScope == null || aScope == activeScope;
+      final bActive = activeScope == null || bScope == activeScope;
+      if (aActive != bActive) return aActive ? -1 : 1;
+      return b.order.compareTo(a.order);
+    });
+    return matches;
+  }
+
+  List<_RegisteredGroup> _matchingGroups(TvFocusId targetId) {
+    final matches = _groups
+        .where(
+          (entry) =>
+              entry.id == targetId && entry.handle.scopeNode?.context != null,
+        )
+        .toList(growable: false);
+    final activeScope = TvFocusRuntime.current?.activeScopeKey;
+    matches.sort((a, b) {
+      final aScope = a.handle.scopeNode == null
+          ? null
+          : TvFocusRuntime.current?.scopeKeyForNode(a.handle.scopeNode!);
+      final bScope = b.handle.scopeNode == null
+          ? null
+          : TvFocusRuntime.current?.scopeKeyForNode(b.handle.scopeNode!);
+      final aActive = activeScope == null || aScope == activeScope;
+      final bActive = activeScope == null || bScope == activeScope;
+      if (aActive != bActive) return aActive ? -1 : 1;
+      return b.order.compareTo(a.order);
+    });
+    return matches;
+  }
+
+  bool _nodeIsMounted(FocusNode node) {
+    final context = node.context;
+    return context != null && context.mounted;
+  }
+
   TvFocusId? get currentFocusId {
     final primary = FocusManager.instance.primaryFocus;
     if (primary == null) return null;
 
-    for (final entry in _nodes.entries) {
-      if (identical(entry.value.node, primary)) {
-        return entry.key;
-      }
-    }
-
     FocusNode? cursor = primary;
     while (cursor != null) {
-      for (final entry in _nodes.entries) {
-        if (identical(entry.value.node, cursor)) {
-          return entry.key;
-        }
+      for (final entry in _nodes) {
+        if (identical(entry.node, cursor)) return entry.id;
       }
-      for (final entry in _groups.entries) {
-        if (identical(entry.value.handle.scopeNode, cursor)) {
-          return entry.key;
-        }
+      for (final entry in _groups) {
+        if (identical(entry.handle.scopeNode, cursor)) return entry.id;
       }
       cursor = cursor.parent;
     }
     return null;
   }
 
-  /// 当前焦点是否位于顶部功能栏或分类导航域
   bool get isTopNavFocused => currentFocusId?.isTopNav ?? false;
 
-  /// 记录当前焦点来源至归还栈（用于打开浮层/抽屉前保存锚点）
   void pushOrigin([TvFocusId? explicitOrigin]) {
     final origin = explicitOrigin ?? currentFocusId;
-    if (origin != null) {
-      _originStack.add(origin);
-    }
+    if (origin != null) _originStack.add(origin);
   }
 
-  /// 弹出来源焦点并归还（若栈空或原节点不可达，则回退至 [fallback]）
   bool popOrigin({TvFocusId? fallback, bool waitNextFrame = true}) {
-    final target = _originStack.isNotEmpty ? _originStack.removeLast() : fallback;
+    final target = _originStack.isNotEmpty
+        ? _originStack.removeLast()
+        : fallback;
     if (target == null) return false;
     return focusTo(target, waitNextFrame: waitNextFrame);
   }
@@ -141,6 +237,7 @@ class TvFocusCoordinator {
     _nodes.clear();
     _groups.clear();
     _originStack.clear();
+    _registrationOrder = 0;
   }
 }
 

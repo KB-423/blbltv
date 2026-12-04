@@ -13,15 +13,15 @@ class ShellBackgroundState {
   final String? imageUrl;
 
   const ShellBackgroundState.player()
-      : type = ShellBackgroundType.player,
-        imageUrl = null;
+    : type = ShellBackgroundType.player,
+      imageUrl = null;
 
   const ShellBackgroundState.image(this.imageUrl)
-      : type = ShellBackgroundType.image;
+    : type = ShellBackgroundType.image;
 
   const ShellBackgroundState.defaultDark()
-      : type = ShellBackgroundType.defaultDark,
-        imageUrl = null;
+    : type = ShellBackgroundType.defaultDark,
+      imageUrl = null;
 
   @override
   bool operator ==(Object other) =>
@@ -37,8 +37,8 @@ class ShellBackgroundState {
 
 final shellBackgroundProvider =
     NotifierProvider<ShellBackgroundNotifier, ShellBackgroundState>(
-  ShellBackgroundNotifier.new,
-);
+      ShellBackgroundNotifier.new,
+    );
 
 class ShellBackgroundNotifier extends Notifier<ShellBackgroundState> {
   @override
