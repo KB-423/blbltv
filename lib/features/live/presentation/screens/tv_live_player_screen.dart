@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../models/video/play_url_model.dart';
 import '../../../../widgets/tv_status_view.dart';
@@ -159,10 +160,6 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
         ? '主播: ${playerState.uname}'
         : (widget.room?.uname != null ? '主播: ${widget.room!.uname}' : '');
 
-    final isHdrSurfaceActive = ref.watch(
-      globalPlayerManagerProvider.select((s) => s.isHdrSurfaceActive),
-    );
-
     return TvBackRoot(
       onNativePop: () {
         if (!_isExiting) {
@@ -173,10 +170,9 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
       child: TvBackHandler(
         enabled: playerState.showControls,
         onBack: notifier.hideControls,
+        // 原生 Media3 SurfaceView 在 FlutterView 下层，宿主必须保持透明。
         child: Scaffold(
-          backgroundColor: isHdrSurfaceActive
-              ? Colors.transparent
-              : Colors.black,
+          backgroundColor: Colors.transparent,
           body: Stack(
             fit: StackFit.expand,
             children: [
@@ -252,8 +248,12 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
                 ),
 
               // 5. 直播控制栏 (isLive: true)
-              if (playerState.showControls)
-                TvPlayerControls(
+              TvAnimatedOverlaySwitcher(
+                visible: playerState.showControls,
+                debugKey: 'live.player.controls',
+                duration: tokens.motionMedium,
+                slideOffset: const Offset(0, 0.035),
+                child: TvPlayerControls(
                   title: title,
                   subtitle: subtitle,
                   badgeText: '🔴 直播中',
@@ -280,6 +280,7 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
                     _safeNavigateBack(context, RoutePaths.live);
                   },
                 ),
+              ),
             ],
           ),
         ),

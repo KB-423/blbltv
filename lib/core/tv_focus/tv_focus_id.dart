@@ -8,6 +8,7 @@ enum TvFocusId {
   navRecommend('nav.recommend'),
   navPopular('nav.popular'),
   navChannel('nav.channel'),
+  navDynamics('nav.dynamics'),
   navBangumi('nav.bangumi'),
 
   // 各业务内容区域（对应 TvFocusGroup 区域记忆体）
@@ -16,6 +17,7 @@ enum TvFocusId {
   regionChannelMain('region.channel.main'),
   regionChannelSub('region.channel.sub'),
   regionChannelGrid('region.channel.grid'),
+  regionDynamicsFeed('region.dynamics.feed'),
   regionLiveGrid('region.live.grid'),
   regionBangumiGrid('region.bangumi.grid'),
   regionSearchGrid('region.search.grid'),

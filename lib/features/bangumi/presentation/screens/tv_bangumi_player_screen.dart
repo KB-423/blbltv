@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../../widgets/tv_video_viewport.dart';
@@ -328,10 +329,9 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
             notifier.hideControls();
           }
         },
+        // 原生 Media3 SurfaceView 在 FlutterView 下层，宿主必须保持透明。
         child: Scaffold(
-          backgroundColor: isHdrSurfaceActive
-              ? Colors.transparent
-              : Colors.black,
+          backgroundColor: Colors.transparent,
           body: Stack(
             fit: StackFit.expand,
             children: [
@@ -426,8 +426,12 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                 ),
 
               // 6. 播放器控制栏浮层
-              if (playerState.showControls)
-                TvPlayerControls(
+              TvAnimatedOverlaySwitcher(
+                visible: playerState.showControls,
+                debugKey: 'bangumi.player.controls',
+                duration: tokens.motionMedium,
+                slideOffset: const Offset(0, 0.035),
+                child: TvPlayerControls(
                   title: playerState.seasonTitle.isNotEmpty
                       ? playerState.seasonTitle
                       : '加载中...',
@@ -462,46 +466,65 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                     _safeNavigateBack(context, RoutePaths.bangumi);
                   },
                 ),
+              ),
 
               // 7. 画质选择面板
-              if (playerState.showQualityPanel) ...[
-                GestureDetector(
-                  onTap: notifier.closeQualityPanel,
-                  child: Container(color: Colors.black45),
+              TvAnimatedOverlaySwitcher(
+                visible: playerState.showQualityPanel,
+                debugKey: 'bangumi.player.quality',
+                duration: tokens.motionMedium,
+                slideOffset: const Offset(0.035, 0),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GestureDetector(
+                      onTap: notifier.closeQualityPanel,
+                      child: const ColoredBox(color: Colors.black45),
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: TvQualityPanel(
+                        qualities: playerState.qualities,
+                        currentQn: playerState.currentQn,
+                        onSelectQuality: (qn) => notifier.changeQuality(qn),
+                        onClose: notifier.closeQualityPanel,
+                      ),
+                    ),
+                  ],
                 ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: TvQualityPanel(
-                    qualities: playerState.qualities,
-                    currentQn: playerState.currentQn,
-                    onSelectQuality: (qn) => notifier.changeQuality(qn),
-                    onClose: notifier.closeQualityPanel,
-                  ),
-                ),
-              ],
+              ),
 
               // 8. 番剧选集抽屉
-              if (playerState.showEpisodeDrawer) ...[
-                GestureDetector(
-                  onTap: notifier.closeEpisodeDrawer,
-                  child: Container(color: Colors.black45),
+              TvAnimatedOverlaySwitcher(
+                visible: playerState.showEpisodeDrawer,
+                debugKey: 'bangumi.player.episodes',
+                duration: tokens.motionMedium,
+                slideOffset: const Offset(0.035, 0),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GestureDetector(
+                      onTap: notifier.closeEpisodeDrawer,
+                      child: const ColoredBox(color: Colors.black45),
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: TvEpisodeDrawer(
+                        drawerTitle: '剧集列表',
+                        countLabel: '共${playerState.episodes.length}集',
+                        episodes: episodesList,
+                        currentIndex: playerState.currentEpIndex,
+                        onSelectEpisode: notifier.changeEpisode,
+                        onClose: notifier.closeEpisodeDrawer,
+                      ),
+                    ),
+                  ],
                 ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: TvEpisodeDrawer(
-                    drawerTitle: '剧集列表',
-                    countLabel: '共${playerState.episodes.length}集',
-                    episodes: episodesList,
-                    currentIndex: playerState.currentEpIndex,
-                    onSelectEpisode: notifier.changeEpisode,
-                    onClose: notifier.closeEpisodeDrawer,
-                  ),
-                ),
-              ],
+              ),
             ],
           ),
         ),

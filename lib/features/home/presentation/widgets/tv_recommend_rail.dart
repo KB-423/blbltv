@@ -49,6 +49,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
   int _navigationGeneration = 0;
   String? _focusedBvid;
   Object? _contentFocusRegistration;
+  bool _sessionFocusRecoveryScheduled = false;
 
   FocusNode _getCardFocusNode(VideoItemModel video) {
     return _cardFocusNodes.putIfAbsent(
@@ -387,6 +388,20 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
 
     if (videos.isEmpty) {
       return const SizedBox.shrink();
+    }
+
+    if (!_sessionFocusRecoveryScheduled) {
+      _sessionFocusRecoveryScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || TvFocusCoordinator.instance.currentFocusId != null) {
+          return;
+        }
+        final playerState = ref.read(recommendPlayerProvider);
+        if (playerState.isPurePlayback || playerState.showControls) return;
+        if (_focusCurrentCard(jumpFirst: true)) {
+          notifier.resetIdleTimer();
+        }
+      });
     }
 
     return TvFocusGroup(

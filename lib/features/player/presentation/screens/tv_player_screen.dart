@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../../widgets/tv_video_viewport.dart';
@@ -320,10 +321,9 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
             notifier.hideControls();
           }
         },
+        // 原生 Media3 SurfaceView 在 FlutterView 下层，宿主必须保持透明。
         child: Scaffold(
-          backgroundColor: isHdrSurfaceActive
-              ? Colors.transparent
-              : Colors.black,
+          backgroundColor: Colors.transparent,
           body: Stack(
             fit: StackFit.expand,
             children: [
@@ -418,8 +418,12 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                 ),
 
               // 6. 播放器控制栏浮层 (独立横向行)
-              if (playerState.showControls)
-                TvPlayerControls(
+              TvAnimatedOverlaySwitcher(
+                visible: playerState.showControls,
+                debugKey: 'player.controls',
+                duration: tokens.motionMedium,
+                slideOffset: const Offset(0, 0.035),
+                child: TvPlayerControls(
                   title: playerState.title.isNotEmpty
                       ? playerState.title
                       : '加载中...',
@@ -471,45 +475,63 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                     _safeNavigateBack(context, RoutePaths.home);
                   },
                 ),
+              ),
 
               // 7. 侧边弹出式画质选择面板 (独立 FocusScope)
-              if (playerState.showQualityPanel) ...[
-                // 背景半透明遮罩，点击可关闭
-                GestureDetector(
-                  onTap: notifier.closeQualityPanel,
-                  child: Container(color: Colors.black45),
+              TvAnimatedOverlaySwitcher(
+                visible: playerState.showQualityPanel,
+                debugKey: 'player.quality',
+                duration: tokens.motionMedium,
+                slideOffset: const Offset(0.035, 0),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GestureDetector(
+                      onTap: notifier.closeQualityPanel,
+                      child: const ColoredBox(color: Colors.black45),
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: TvQualityPanel(
+                        qualities: playerState.qualities,
+                        currentQn: playerState.currentQn,
+                        onSelectQuality: (qn) => notifier.changeQuality(qn),
+                        onClose: notifier.closeQualityPanel,
+                      ),
+                    ),
+                  ],
                 ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: TvQualityPanel(
-                    qualities: playerState.qualities,
-                    currentQn: playerState.currentQn,
-                    onSelectQuality: (qn) => notifier.changeQuality(qn),
-                    onClose: notifier.closeQualityPanel,
-                  ),
-                ),
-              ],
+              ),
 
               // 8. 侧边弹出式分 P 选集抽屉 (独立 FocusScope)
-              if (playerState.showPartDrawer) ...[
-                GestureDetector(
-                  onTap: notifier.closePartDrawer,
-                  child: Container(color: Colors.black45),
+              TvAnimatedOverlaySwitcher(
+                visible: playerState.showPartDrawer,
+                debugKey: 'player.parts',
+                duration: tokens.motionMedium,
+                slideOffset: const Offset(0.035, 0),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GestureDetector(
+                      onTap: notifier.closePartDrawer,
+                      child: const ColoredBox(color: Colors.black45),
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: TvPartDrawer(
+                        parts: playerState.parts,
+                        currentPartIndex: playerState.currentPartIndex,
+                        onSelectPart: notifier.changePart,
+                        onClose: notifier.closePartDrawer,
+                      ),
+                    ),
+                  ],
                 ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: TvPartDrawer(
-                    parts: playerState.parts,
-                    currentPartIndex: playerState.currentPartIndex,
-                    onSelectPart: notifier.changePart,
-                    onClose: notifier.closePartDrawer,
-                  ),
-                ),
-              ],
+              ),
             ],
           ),
         ),

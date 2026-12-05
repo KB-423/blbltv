@@ -83,85 +83,86 @@ class _FakeBangumiPlayerNotifier extends BangumiPlayerNotifier {
   @override
   Future<void> changeEpisode(int index) async {
     changedEpIndex = index;
-    state = state.copyWith(
-      currentEpIndex: index,
-      showEpisodeDrawer: false,
-    );
+    state = state.copyWith(currentEpIndex: index, showEpisodeDrawer: false);
   }
 
   @override
   Future<void> changeQuality(int targetQn) async {
     changedQn = targetQn;
-    state = state.copyWith(
-      currentQn: targetQn,
-      showQualityPanel: false,
-    );
+    state = state.copyWith(currentQn: targetQn, showQualityPanel: false);
   }
 }
 
 void main() {
-  testWidgets('TvBangumiPlayerScreen renders episodes, drawer and quality panel',
-      (tester) async {
-    tester.view.physicalSize = const Size(1920, 1080);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'TvBangumiPlayerScreen renders episodes, drawer and quality panel',
+    (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final storageService = StorageService(prefs);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storageService = StorageService(prefs);
 
-    final fakeNotifier = _FakeBangumiPlayerNotifier(1001);
+      final fakeNotifier = _FakeBangumiPlayerNotifier(1001);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storageService),
-          bangumiPlayerProvider(1001).overrideWith(() => fakeNotifier),
-        ],
-        child: MaterialApp(
-          builder: (context, child) =>
-              TvFocusRoot.wrap()(context, child ?? const SizedBox.shrink()),
-          home: const TvBangumiPlayerScreen(seasonId: 1001),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storageService),
+            bangumiPlayerProvider(1001).overrideWith(() => fakeNotifier),
+          ],
+          child: MaterialApp(
+            builder: (context, child) =>
+                TvFocusRoot.wrap()(context, child ?? const SizedBox.shrink()),
+            home: const TvBangumiPlayerScreen(seasonId: 1001),
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    // 验证标题与当前话数渲染
-    expect(find.text('葬送的芙莉莲'), findsOneWidget);
-    expect(find.text('第1话 冒险的终点'), findsOneWidget);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        Colors.transparent,
+      );
 
-    // 验证选集按钮
-    expect(find.text('选集 (第1话)'), findsOneWidget);
+      // 验证标题与当前话数渲染
+      expect(find.text('葬送的芙莉莲'), findsOneWidget);
+      expect(find.text('第1话 冒险的终点'), findsOneWidget);
 
-    // 打开选集抽屉
-    await tester.tap(find.text('选集 (第1话)'));
-    await tester.pumpAndSettle();
+      // 验证选集按钮
+      expect(find.text('选集 (第1话)'), findsOneWidget);
 
-    expect(find.text('剧集列表'), findsOneWidget);
-    expect(find.text('共2集'), findsOneWidget);
-    expect(find.text('这不是真正的魔法'), findsOneWidget);
+      // 打开选集抽屉
+      await tester.tap(find.text('选集 (第1话)'));
+      await tester.pumpAndSettle();
 
-    // 点击第2话切换
-    await tester.tap(find.text('这不是真正的魔法'));
-    await tester.pumpAndSettle();
+      expect(find.text('剧集列表'), findsOneWidget);
+      expect(find.text('共2集'), findsOneWidget);
+      expect(find.text('这不是真正的魔法'), findsOneWidget);
 
-    expect(fakeNotifier.changedEpIndex, 1);
-    expect(find.text('第2话 这不是真正的魔法'), findsOneWidget);
+      // 点击第2话切换
+      await tester.tap(find.text('这不是真正的魔法'));
+      await tester.pumpAndSettle();
 
-    // 打开画质面板
-    expect(find.text('1080P 高清'), findsOneWidget);
-    await tester.tap(find.text('1080P 高清'));
-    await tester.pumpAndSettle();
+      expect(fakeNotifier.changedEpIndex, 1);
+      expect(find.text('第2话 这不是真正的魔法'), findsOneWidget);
 
-    expect(find.text('画质选择'), findsOneWidget);
-    expect(find.text('720P 高清'), findsOneWidget);
+      // 打开画质面板
+      expect(find.text('1080P 高清'), findsOneWidget);
+      await tester.tap(find.text('1080P 高清'));
+      await tester.pumpAndSettle();
 
-    // 切换到 720P
-    await tester.tap(find.text('720P 高清'));
-    await tester.pumpAndSettle();
+      expect(find.text('画质选择'), findsOneWidget);
+      expect(find.text('720P 高清'), findsOneWidget);
 
-    expect(fakeNotifier.changedQn, 64);
-  });
+      // 切换到 720P
+      await tester.tap(find.text('720P 高清'));
+      await tester.pumpAndSettle();
+
+      expect(fakeNotifier.changedQn, 64);
+    },
+  );
 }

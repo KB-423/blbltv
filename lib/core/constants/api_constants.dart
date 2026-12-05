@@ -61,6 +61,8 @@ class ApiConstants {
   static const String userFavResources = '/x/v3/fav/resource/list';
   static const String bangumiFollow = '/x/space/bangumi/follow/list';
   static const String navStat = '/x/web-interface/nav/stat';
+  static const String followingDynamics =
+      '/x/polymer/web-dynamic/v1/feed/all';
 
   // 搜索
   static const String searchAll = '/x/web-interface/search/all/v2';

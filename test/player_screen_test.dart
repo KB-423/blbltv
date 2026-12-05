@@ -41,16 +41,14 @@ class _FakePlayerNotifier extends PlayerNotifier {
   @override
   Future<void> changeQuality(int targetQn) async {
     changedQn = targetQn;
-    state = state.copyWith(
-      currentQn: targetQn,
-      showQualityPanel: false,
-    );
+    state = state.copyWith(currentQn: targetQn, showQualityPanel: false);
   }
 }
 
 void main() {
-  testWidgets('TvPlayerScreen controls and quality selection test',
-      (WidgetTester tester) async {
+  testWidgets('TvPlayerScreen controls and quality selection test', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -77,6 +75,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      Colors.transparent,
+    );
+
     // 验证控制栏标题与当前清晰度按钮
     expect(find.text('测试播放器大屏视频'), findsOneWidget);
     expect(find.text('1080P 高清'), findsOneWidget);
@@ -94,7 +97,7 @@ void main() {
     // 点击 720P 高清切换画质
     await tester.tap(find.text('720P 高清'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 320));
 
     // 验证触发了画质切换并且画质面板关闭
     expect(fakeNotifier.changedQn, 64);

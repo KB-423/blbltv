@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +69,53 @@ class _FakeRecommendPlayerNotifier extends RecommendPlayerNotifier {
   @override
   void exitPurePlayback() {
     state = state.copyWith(isPurePlayback: false);
+  }
+}
+
+class _TimedRecommendPlayerNotifier extends RecommendPlayerNotifier {
+  _TimedRecommendPlayerNotifier({this.hasCompletedColdBootFocus = false});
+
+  final bool hasCompletedColdBootFocus;
+  Timer? _testIdleTimer;
+  int resetIdleCount = 0;
+  int cancelAllCount = 0;
+
+  @override
+  RecommendPlayerState build() {
+    ref.onDispose(() {
+      _testIdleTimer?.cancel();
+    });
+    return const RecommendPlayerState(
+      isLoading: false,
+      isPurePlayback: false,
+      showControls: false,
+    ).copyWith(hasCompletedColdBootFocus: hasCompletedColdBootFocus);
+  }
+
+  @override
+  Future<void> resumePlayback() async {}
+
+  @override
+  void scheduleHoverPlay(int index) {}
+
+  @override
+  void resetIdleTimer() {
+    resetIdleCount++;
+    _testIdleTimer?.cancel();
+    if (!state.isPurePlayback && !state.showControls) {
+      _testIdleTimer = Timer(const Duration(seconds: 5), () {
+        if (ref.mounted) {
+          state = state.copyWith(isPurePlayback: true);
+        }
+      });
+    }
+  }
+
+  @override
+  void cancelAllTimers() {
+    cancelAllCount++;
+    _testIdleTimer?.cancel();
+    _testIdleTimer = null;
   }
 }
 
@@ -172,6 +221,88 @@ class _AutoPagingHomeFeedNotifier extends HomeFeedNotifier {
 }
 
 void main() {
+  testWidgets('first home card arms idle hide after cold-start focus', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final playerNotifier = _TimedRecommendPlayerNotifier();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(StorageService(prefs)),
+          homeFeedProvider.overrideWith(_TestHomeFeedNotifier.new),
+          recommendPlayerProvider.overrideWith(() => playerNotifier),
+        ],
+        child: MaterialApp(
+          builder: TvFocusRoot.wrap(),
+          home: const TvHomeScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'RecommendRailCard_BVtest0',
+    );
+    expect(playerNotifier.resetIdleCount, greaterThan(0));
+
+    await tester.pump(const Duration(seconds: 5, milliseconds: 200));
+    expect(playerNotifier.state.isPurePlayback, isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('first home card arms idle hide after a previous home session', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final playerNotifier = _TimedRecommendPlayerNotifier(
+      hasCompletedColdBootFocus: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(StorageService(prefs)),
+          homeFeedProvider.overrideWith(_TestHomeFeedNotifier.new),
+          recommendPlayerProvider.overrideWith(() => playerNotifier),
+        ],
+        child: MaterialApp(
+          builder: TvFocusRoot.wrap(),
+          home: const TvHomeScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'RecommendRailCard_BVtest0',
+    );
+    expect(playerNotifier.resetIdleCount, greaterThan(0));
+
+    await tester.pump(const Duration(seconds: 5, milliseconds: 200));
+    expect(playerNotifier.state.isPurePlayback, isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets('TvHomeScreen D-pad refresh and infinite scroll test', (
     WidgetTester tester,
   ) async {

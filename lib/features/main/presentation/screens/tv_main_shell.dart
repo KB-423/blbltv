@@ -11,6 +11,8 @@ import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_ambient_background.dart';
 import '../../../../widgets/tv_image.dart';
+import '../../../home/presentation/providers/recommend_player_provider.dart';
+import '../../../popular/presentation/providers/popular_player_provider.dart';
 import '../providers/nav_rail_focus_provider.dart';
 import '../providers/shell_background_provider.dart';
 import '../widgets/global_tv_video_surface.dart';
@@ -49,6 +51,7 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
     if (path == RoutePaths.channel || path == RoutePaths.partition) {
       return TvFocusId.navChannel;
     }
+    if (path == RoutePaths.dynamics) return TvFocusId.navDynamics;
     if (path == RoutePaths.bangumi) return TvFocusId.navBangumi;
     return TvFocusId.navRecommend;
   }
@@ -125,12 +128,28 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
 
     // 1. 推荐主页：挂载推荐租户全屏视频视窗
     if (isHome) {
-      return const GlobalTvVideoSurface(expectedOwnerId: 'recommend');
+      final showRailScrim = ref.watch(
+        recommendPlayerProvider.select(
+          (state) => !state.isPurePlayback && !state.showControls,
+        ),
+      );
+      return GlobalTvVideoSurface(
+        expectedOwnerId: 'recommend',
+        showScrim: showRailScrim,
+      );
     }
 
     // 2. 热门视频流页：挂载热门租户全屏视频视窗
     if (isPopular) {
-      return const GlobalTvVideoSurface(expectedOwnerId: 'popular');
+      final showRailScrim = ref.watch(
+        popularPlayerProvider.select(
+          (state) => !state.isPurePlayback && !state.showControls,
+        ),
+      );
+      return GlobalTvVideoSurface(
+        expectedOwnerId: 'popular',
+        showScrim: showRailScrim,
+      );
     }
 
     // 3. 番剧专区：严格仅在番剧路由下展示当前番剧海报大图（暗黑半透遮罩）

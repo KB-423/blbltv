@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../providers/home_provider.dart';
@@ -218,8 +219,12 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
             ),
 
             // 4. 全功能播放控制浮层 (OK 键呼出，进度条首焦，长按三连，合集露头)
-            if (showControls)
-              TvRecommendControlOverlay(
+            TvAnimatedOverlaySwitcher(
+              visible: showControls,
+              debugKey: 'home.recommend.controls',
+              duration: tokens.motionSlow,
+              slideOffset: const Offset(0, 0.025),
+              child: TvRecommendControlOverlay(
                 key: const ValueKey('home_control_overlay'),
                 onClose: notifier.closeControls,
                 onSelectVideo: (video) {
@@ -228,6 +233,7 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
                   notifier.enterPurePlayback();
                 },
               ),
+            ),
           ],
         ),
       ),

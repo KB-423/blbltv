@@ -204,6 +204,7 @@ TvFocusId _navIdForPath(String path) {
   if (path == RoutePaths.channel || path == RoutePaths.partition) {
     return TvFocusId.navChannel;
   }
+  if (path == RoutePaths.dynamics) return TvFocusId.navDynamics;
   if (path == RoutePaths.bangumi) return TvFocusId.navBangumi;
   return TvFocusId.navRecommend;
 }

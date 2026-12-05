@@ -259,6 +259,15 @@ class _PrimaryNavigation extends ConsumerWidget {
         ),
         const SizedBox(width: 8),
         _CategoryNavItem(
+          id: TvFocusId.navDynamics,
+          title: '动态',
+          path: RoutePaths.dynamics,
+          currentPath: currentPath,
+          focusNode: service.dynamicsFocusNode,
+          compact: compact,
+        ),
+        const SizedBox(width: 8),
+        _CategoryNavItem(
           id: TvFocusId.navBangumi,
           title: '追番',
           path: RoutePaths.bangumi,
@@ -307,7 +316,13 @@ class _CategoryNavItem extends ConsumerWidget {
       stableKey: id.key,
       selected: _selected,
       focusNode: focusNode,
-      onClick: () => context.go(path),
+      onClick: () {
+        if (_selected) {
+          ref.read(navRailFocusServiceProvider).focusContent();
+          return;
+        }
+        context.go(path);
+      },
       onFocusChange: (focused) {
         final service = ref.read(navRailFocusServiceProvider);
         if (focused) {
@@ -516,6 +531,7 @@ TvFocusId? _contentRegionForPath(String path) {
   if (path == RoutePaths.channel || path == RoutePaths.partition) {
     return TvFocusId.regionChannelMain;
   }
+  if (path == RoutePaths.dynamics) return TvFocusId.regionDynamicsFeed;
   if (path == RoutePaths.live) return TvFocusId.regionLiveGrid;
   if (path == RoutePaths.bangumi) return TvFocusId.regionBangumiGrid;
   if (path == RoutePaths.search) return TvFocusId.regionSearchGrid;

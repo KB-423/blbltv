@@ -44,6 +44,9 @@ class NavRailFocusService {
   final FocusNode channelFocusNode = FocusNode(
     debugLabel: 'CategoryBarChannelTab',
   );
+  final FocusNode dynamicsFocusNode = FocusNode(
+    debugLabel: 'CategoryBarDynamicsTab',
+  );
   final FocusNode bangumiFocusNode = FocusNode(
     debugLabel: 'CategoryBarBangumiTab',
   );
@@ -104,6 +107,7 @@ class NavRailFocusService {
     if (path == RoutePaths.channel || path == RoutePaths.partition) {
       return channelFocusNode;
     }
+    if (path == RoutePaths.dynamics) return dynamicsFocusNode;
     if (path == RoutePaths.bangumi) return bangumiFocusNode;
     return recommendFocusNode;
   }
@@ -154,6 +158,7 @@ class NavRailFocusService {
     recommendFocusNode.dispose();
     popularFocusNode.dispose();
     channelFocusNode.dispose();
+    dynamicsFocusNode.dispose();
     bangumiFocusNode.dispose();
   }
 }

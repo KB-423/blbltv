@@ -43,59 +43,66 @@ class _FakeLivePlayerNotifier extends LivePlayerNotifier {
 }
 
 void main() {
-  testWidgets('TvLivePlayerScreen renders live badge, controls and lifecycle cleanup',
-      (tester) async {
-    tester.view.physicalSize = const Size(1920, 1080);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'TvLivePlayerScreen renders live badge, controls and lifecycle cleanup',
+    (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final storageService = StorageService(prefs);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storageService = StorageService(prefs);
 
-    final fakeNotifier = _FakeLivePlayerNotifier(88888);
+      final fakeNotifier = _FakeLivePlayerNotifier(88888);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storageService),
-          livePlayerProvider(88888).overrideWith(() => fakeNotifier),
-        ],
-        child: MaterialApp(
-          builder: (context, child) =>
-              TvFocusRoot.wrap()(context, child ?? const SizedBox.shrink()),
-          home: const TvLivePlayerScreen(roomId: 88888),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storageService),
+            livePlayerProvider(88888).overrideWith(() => fakeNotifier),
+          ],
+          child: MaterialApp(
+            builder: (context, child) =>
+                TvFocusRoot.wrap()(context, child ?? const SizedBox.shrink()),
+            home: const TvLivePlayerScreen(roomId: 88888),
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    // 验证直播间标题、主播名与在线人数
-    expect(find.text('哔哩哔哩游戏官方直播间'), findsOneWidget);
-    expect(find.text('主播: 哔哩哔哩电竞'), findsOneWidget);
-    expect(find.text('12.8万 人在看'), findsOneWidget);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        Colors.transparent,
+      );
 
-    // 验证直播中徽章
-    expect(find.text('🔴 直播中'), findsOneWidget);
+      // 验证直播间标题、主播名与在线人数
+      expect(find.text('哔哩哔哩游戏官方直播间'), findsOneWidget);
+      expect(find.text('主播: 哔哩哔哩电竞'), findsOneWidget);
+      expect(find.text('12.8万 人在看'), findsOneWidget);
 
-    // 验证直播模式下绝无进度条和快进快退
-    expect(find.byType(TvProgressBar), findsNothing);
-    expect(find.text('-10s'), findsNothing);
-    expect(find.text('+10s'), findsNothing);
+      // 验证直播中徽章
+      expect(find.text('🔴 直播中'), findsOneWidget);
 
-    // 验证播放/暂停按钮
-    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.pause_rounded));
-    await tester.pumpAndSettle();
+      // 验证直播模式下绝无进度条和快进快退
+      expect(find.byType(TvProgressBar), findsNothing);
+      expect(find.text('-10s'), findsNothing);
+      expect(find.text('+10s'), findsNothing);
 
-    expect(fakeNotifier.toggledPlay, isTrue);
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      // 验证播放/暂停按钮
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pumpAndSettle();
 
-    // 验证返回键退出并调用资源掐断
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-    await tester.pumpAndSettle();
+      expect(fakeNotifier.toggledPlay, isTrue);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
 
-    expect(fakeNotifier.audioStopped, isTrue);
-  });
+      // 验证返回键退出并调用资源掐断
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+
+      expect(fakeNotifier.audioStopped, isTrue);
+    },
+  );
 }

@@ -16,8 +16,13 @@ import '../../../../widgets/tv_video_viewport.dart';
 /// 3. 当视频首帧渲染就绪后，通过 AnimatedOpacity 在 280ms 内平滑隐去快照，丝滑恢复动态播放
 class GlobalTvVideoSurface extends ConsumerWidget {
   final String? expectedOwnerId;
+  final bool showScrim;
 
-  const GlobalTvVideoSurface({super.key, this.expectedOwnerId});
+  const GlobalTvVideoSurface({
+    super.key,
+    this.expectedOwnerId,
+    this.showScrim = true,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -80,18 +85,26 @@ class GlobalTvVideoSurface extends ConsumerWidget {
             ),
           ),
         ),
-        IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: AlignmentDirectional.centerStart,
-                end: AlignmentDirectional.centerEnd,
-                colors: [
-                  tokens.canvas.withValues(alpha: 0.68),
-                  tokens.canvas.withValues(alpha: 0.18),
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 0.38, 0.72],
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              key: const ValueKey('global.video.surface.scrim'),
+              opacity: showScrim ? 1.0 : 0.0,
+              duration: resolveTvMotion(context, tokens.motionSlow),
+              curve: tokens.exitCurve,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.centerStart,
+                    end: AlignmentDirectional.centerEnd,
+                    colors: [
+                      tokens.canvas.withValues(alpha: 0.68),
+                      tokens.canvas.withValues(alpha: 0.18),
+                      Colors.transparent,
+                    ],
+                    stops: const [0.0, 0.38, 0.72],
+                  ),
+                ),
               ),
             ),
           ),

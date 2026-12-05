@@ -6,6 +6,7 @@ import '../core/tv_focus/tv_focus.dart';
 import '../features/bangumi/presentation/screens/tv_bangumi_player_screen.dart';
 import '../features/bangumi/presentation/screens/tv_bangumi_screen.dart';
 import '../features/channel/presentation/screens/tv_channel_screen.dart';
+import '../features/dynamics/presentation/screens/tv_dynamics_screen.dart';
 import '../features/home/presentation/screens/tv_home_screen.dart';
 import '../features/live/data/models/live_room_item_model.dart';
 import '../features/live/presentation/screens/tv_live_player_screen.dart';
@@ -79,6 +80,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: RoutePaths.live,
             pageBuilder: (context, state) =>
                 const NoTransitionPage(child: TvLiveScreen()),
+          ),
+          GoRoute(
+            path: RoutePaths.dynamics,
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: TvDynamicsScreen()),
           ),
           GoRoute(
             path: RoutePaths.bangumi,
