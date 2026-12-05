@@ -370,6 +370,12 @@ class TvFocusRuntime
     return target?.stableKey;
   }
 
+  /// 当前主焦 Target 的声明式排序值；Lazy 容器可用它解析获焦项索引。
+  double? get currentTargetFocusOrder {
+    final primary = FocusManager.instance.primaryFocus;
+    return primary == null ? null : _targetForNode(primary)?.focusOrder;
+  }
+
   String? scopeKeyForNode(FocusNode node) {
     return _scopeForNode(node)?.handle.focusStableKey;
   }

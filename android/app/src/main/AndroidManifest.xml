@@ -15,14 +15,17 @@
         android:required="false" />
 
     <application
-        android:label="Bili for TV"
+        android:label="哔哩哔哩TV"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:banner="@drawable/tv_banner"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:banner="@drawable/tv_banner"
             android:launchMode="singleTop"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
@@ -52,6 +55,13 @@
                 <data android:scheme="bili" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ImeDiagnosticsActivity"
+            android:exported="false"
+            android:label="输入法诊断"
+            android:theme="@style/ImeDiagnosticsTheme"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
 
         <!-- Android TV 关键优化：在电视端禁用 Impeller Vulkan，回退使用经过电视SOC工业级验证的 Skia OpenGL ES。
              彻底根治 Mali GPU (MediaTek) 上 mali_gralloc 内存分配失败 (format 0x38) 造成的严重丢帧与卡顿 -->

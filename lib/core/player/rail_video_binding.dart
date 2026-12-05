@@ -98,11 +98,10 @@ class RailVideoBinding {
     return null;
   }
 
-  /// 将导轨滚动到目标下标并在目标卡片真正挂载就绪后将焦点对齐到该卡片节点。
+  /// 先锁定目标槽位，再在目标卡片挂载就绪后提交焦点。
   ///
-  /// 当从纯享模式或控制遮罩回到列表时传 [jumpFirst] = true：
-  /// 立即使用 `jumpTo` 将目标卡片送入视窗，避免 `animateTo` 与单帧 `postFrameCallback`
-  /// 竞态导致 `node.context == null` 而落焦失败或回退到第 0 项。
+  /// 首帧滚动必须同步完成，避免焦点先落到邻项、随后才由动画把 offset 追上。
+  /// [jumpFirst] 保留给调用方的语义兼容；两种恢复路径都采用同一帧内 `jumpTo`。
   static void syncScrollAndFocus({
     required ScrollController scrollController,
     required FocusNode Function(int index) nodeForIndex,
@@ -123,7 +122,7 @@ class RailVideoBinding {
       index: targetIndex,
       itemExtent: itemExtent,
       additionalLeadingExtent: additionalLeadingExtent,
-      animate: !jumpFirst,
+      animate: false,
     );
 
     const int maxAttempts = 6;
@@ -145,16 +144,16 @@ class RailVideoBinding {
         final ctx = node.context;
         final bool isAttached = ctx != null && ctx.mounted;
         if (isAttached && node.canRequestFocus) {
-          if (!node.hasFocus) {
-            node.requestFocus();
-          }
           TvCenterLockedScrollHelper.scrollToFocusedItem(
             controller: scrollController,
             index: targetIndex,
             itemExtent: itemExtent,
             additionalLeadingExtent: additionalLeadingExtent,
-            animate: !jumpFirst,
+            animate: false,
           );
+          if (!node.hasFocus) {
+            node.requestFocus();
+          }
           onSettled?.call();
           return;
         }

@@ -178,6 +178,9 @@ description: 定义推荐/热门背景播放架构保留前提下的全局导航
 
 - 居中锁定使用的 `itemExtent` 必须是完整行距（卡片高度 + 分隔间距），不得只传卡片高度：
   推荐栏为 `78 + 10 + 10 = 98`，热门栏为 `64 + 6 + 6 + 10 = 86`。
+- 居中锁定是 `TvLazyColumn` 的基础能力：使用
+  `TvLazyColumn(focusAlignment: TvLazyFocusAlignment.center)` 声明，LazyColumn 根据当前
+  Target 的 `focusOrder` 自动计算居中槽位。业务页不得在卡片 `onFocusChange` 中重复维护 offset。
 - 卡片以 `ValueKey<String>(bvid)` 标识，`TvLazyColumn` 必须传入
   `findItemIndexCallback`，使队列增删后 Sliver 能复用同一视频的 Element 与状态。
 - 推荐队列上限保持 100，但一旦超限须回落到 80 的低水位，避免每次分页都从头部截断。

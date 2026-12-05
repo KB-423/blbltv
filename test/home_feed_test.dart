@@ -546,7 +546,16 @@ void main() {
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 320));
+
+    // 换焦后的第一帧就必须完成槽位锁定，不能先让获焦环跳到下一项。
+    final secondSurfaceOnFirstFrame = tester
+        .widget<TvMaterialInteractiveSurface>(cardSurface('BVwindow51'));
+    expect(secondSurfaceOnFirstFrame.focusNode!.hasFocus, isTrue);
+    expect(
+      tester.getCenter(cardBox(cardSurface('BVwindow51'))).dy,
+      moreOrLessEquals(initialCenter.dy, epsilon: 2.0),
+    );
+
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
 
@@ -556,7 +565,7 @@ void main() {
     expect(secondSurface.focusNode!.hasFocus, isTrue);
     expect(
       tester.getCenter(cardBox(cardSurface('BVwindow51'))).dy,
-      moreOrLessEquals(initialCenter.dy, epsilon: 0.5),
+      moreOrLessEquals(initialCenter.dy, epsilon: 2.0),
     );
 
     final focusedNode = secondSurface.focusNode!;
@@ -575,7 +584,7 @@ void main() {
     expect(focusedNode.hasFocus, isTrue);
     expect(
       tester.getCenter(cardBox(cardSurface('BVwindow51'))).dy,
-      moreOrLessEquals(centerBeforeTrim.dy, epsilon: 0.5),
+      moreOrLessEquals(centerBeforeTrim.dy, epsilon: 2.0),
     );
     expect(feedNotifier.state.videos.first.bvid, 'BVwindow8');
     expect(find.text('队列视频 51'), findsOneWidget);

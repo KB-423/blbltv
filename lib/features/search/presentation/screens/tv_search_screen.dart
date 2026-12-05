@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/services/tv_ime_service.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 
@@ -34,6 +37,12 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
   final FocusNode _textFieldFocusNode = FocusNode(
     debugLabel: 'SearchTextField',
   );
+  final FocusNode _searchInputFocusNode = FocusNode(debugLabel: 'SearchInput');
+  final FocusNode _clearFocusNode = FocusNode(debugLabel: 'SearchClearAction');
+  final FocusNode _submitFocusNode = FocusNode(
+    debugLabel: 'SearchSubmitAction',
+  );
+  final TvFocusRequester _firstHotWordRequester = TvFocusRequester();
   final ScrollController _scrollController = ScrollController();
   late final TvLazyListState _gridListState;
   final TvLazyListState _hotWordsListState = TvLazyListState();
@@ -43,6 +52,9 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
   NavRailFocusService? _navFocusService;
   Object? _contentFocusRegistration;
   int _initialFocusGeneration = 0;
+  int _imeRequestGeneration = 0;
+  TvImeGateway? _imeGateway;
+  bool _isSearchEditing = false;
 
   @override
   void initState() {
@@ -52,6 +64,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       ownsController: false,
     );
     _searchController.addListener(_onTextChanged);
+    _textFieldFocusNode.addListener(_onTextFieldFocusChanged);
     final focusGeneration = ++_initialFocusGeneration;
     _requestInitialInputFocus(focusGeneration, 0);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,6 +84,17 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     }
   }
 
+  void _onTextFieldFocusChanged() {
+    if (!mounted) return;
+    final isFocused = _textFieldFocusNode.hasFocus;
+    if (_isSearchEditing != isFocused) {
+      setState(() => _isSearchEditing = isFocused);
+    }
+    if (!isFocused) {
+      _hideKeyboard();
+    }
+  }
+
   void _requestInitialInputFocus(int generation, int frame) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _initialFocusGeneration) return;
@@ -81,10 +105,10 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
         }
         return;
       }
-      if (_textFieldFocusNode.context?.mounted == true &&
-          _textFieldFocusNode.canRequestFocus) {
-        _textFieldFocusNode.requestFocus();
-        if (_textFieldFocusNode.hasFocus) return;
+      if (_searchInputFocusNode.context?.mounted == true &&
+          _searchInputFocusNode.canRequestFocus) {
+        _searchInputFocusNode.requestFocus();
+        if (_searchInputFocusNode.hasFocus) return;
       }
       if (frame < 12) {
         _requestInitialInputFocus(generation, frame + 1);
@@ -99,39 +123,122 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     if (registration != null) {
       _navFocusService?.unregisterContentFocusCallback(registration);
     }
-    _closeKeyboard();
+    _imeRequestGeneration++;
+    _isSearchEditing = false;
+    _hideKeyboard();
     _contentFocusMemory.dispose();
     _searchController.removeListener(_onTextChanged);
+    _textFieldFocusNode.removeListener(_onTextFieldFocusChanged);
     _searchController.dispose();
     _textFieldFocusNode.dispose();
+    _searchInputFocusNode.dispose();
+    _clearFocusNode.dispose();
+    _submitFocusNode.dispose();
     _gridListState.dispose();
     _scrollController.dispose();
     _hotWordsListState.dispose();
     super.dispose();
   }
 
-  /// 呼出系统原生软键盘/输入法 (SHOW_FORCED)
+  TvImeGateway _requireImeGateway() {
+    final cached = _imeGateway;
+    if (cached != null) return cached;
+    final gateway = ref.read(tvImeGatewayProvider);
+    _imeGateway = gateway;
+    return gateway;
+  }
+
+  /// 进入文本编辑态并请求电视系统输入法。
   void _openKeyboard() {
+    if (!mounted) return;
+    final generation = ++_imeRequestGeneration;
+    if (!_isSearchEditing) {
+      setState(() => _isSearchEditing = true);
+    }
     _textFieldFocusNode.requestFocus();
+    unawaited(_showKeyboardAfterFocus(generation));
+  }
+
+  Future<void> _showKeyboardAfterFocus(int generation) async {
     try {
-      const MethodChannel('cloud.kitasaitamablues.bili_tv/ime')
-          .invokeMethod('showIme');
-    } catch (e) {
-      debugPrint('[TvSearchScreen] invoke showIme failed: $e');
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted ||
+          generation != _imeRequestGeneration ||
+          !_textFieldFocusNode.hasFocus) {
+        return;
+      }
+      final result = await _requireImeGateway().show();
+      if (!mounted || generation != _imeRequestGeneration) return;
+      if (result case TvImeUnavailable(:final code)) {
+        debugPrint('[TvSearchScreen] IME show unavailable: ${code.name}');
+        _showImeUnavailableNotice(code);
+      }
+    } catch (error) {
+      debugPrint('[TvSearchScreen] IME show failed: $error');
     }
   }
 
+  void _showImeUnavailableNotice(TvImeFailureCode code) {
+    if (!mounted) return;
+    final message = switch (code) {
+      TvImeFailureCode.platformUnavailable => '当前设备没有可用的系统输入法',
+      TvImeFailureCode.requestRejected ||
+      TvImeFailureCode.platformError => '电视输入法暂未响应，请检查系统输入法设置后重试',
+    };
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger
+      ?..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   /// 隐藏软键盘
-  void _closeKeyboard() {
+  void _hideKeyboard() {
+    final gateway = _imeGateway;
+    if (gateway == null) return;
+    unawaited(_hideKeyboardSafely(gateway));
+  }
+
+  Future<void> _hideKeyboardSafely(TvImeGateway gateway) async {
     try {
-      const MethodChannel('cloud.kitasaitamablues.bili_tv/ime')
-          .invokeMethod('hideIme');
-    } catch (_) {}
+      await gateway.hide();
+    } catch (error) {
+      debugPrint('[TvSearchScreen] IME hide failed: $error');
+    }
+  }
+
+  void _exitSearchEditing({TraversalDirection? moveTo}) {
+    _imeRequestGeneration++;
+    if (_isSearchEditing && mounted) {
+      setState(() => _isSearchEditing = false);
+    }
+    _hideKeyboard();
+
+    switch (moveTo) {
+      case TraversalDirection.up:
+        TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
+      case TraversalDirection.down:
+        final state = ref.read(searchProvider);
+        if (state.hotWords.isNotEmpty &&
+            _firstHotWordRequester.requestFocusNow(
+              reason: TvFocusReason.programmatic,
+            )) {
+          return;
+        }
+        if (state.videos.isNotEmpty &&
+            TvFocusCoordinator.instance.focusTo(TvFocusId.regionSearchGrid)) {
+          return;
+        }
+        _submitFocusNode.requestFocus();
+      case TraversalDirection.left:
+      case TraversalDirection.right:
+      case null:
+        _searchInputFocusNode.requestFocus();
+    }
   }
 
   bool _focusSearchInput() {
-    if (!_textFieldFocusNode.canRequestFocus) return false;
-    _textFieldFocusNode.requestFocus();
+    if (!_searchInputFocusNode.canRequestFocus) return false;
+    _searchInputFocusNode.requestFocus();
     return true;
   }
 
@@ -152,221 +259,257 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     final searchState = ref.watch(searchProvider);
     final notifier = ref.read(searchProvider.notifier);
 
-    return TvFocusMemoryBoundary(
-      controller: _contentFocusMemory,
-      child: TvScaffold(
-        header: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const TvPageHeader(
-              eyebrow: '全站查找',
-              title: '全站搜索',
-              description: '输入关键词查找视频、番剧与 UP 主',
-            ),
-            const SizedBox(height: 16),
-            TvFocusGroup(
-              horizontalEdge: TvEdgeBehavior.stop,
-              verticalEdge: TvEdgeBehavior.leave,
-              child: Row(
-                children: [
-                  // TV 优化搜索输入框 (调起系统原生输入法)
-                  Expanded(
-                    child: TvFocusable(
-                      excludeChildFocus: false,
-                      enableEffects: false,
-                      onSelect: _openKeyboard,
-                      onDirection: (direction) {
-                        if (direction == TraversalDirection.up) {
-                          return TvFocusCoordinator.instance.focusTo(
-                            TvFocusId.topSearch,
-                          );
-                        }
-                        return false;
-                      },
-                      builder: (context, isFocused, child) {
-                        final fieldTextColor = isFocused
-                            ? tokens.canvas
-                            : tokens.textPrimary;
-                        final fieldMutedColor = isFocused
-                            ? Color.alphaBlend(
-                                tokens.textMuted.withValues(alpha: 0.56),
-                                tokens.canvas,
-                              )
-                            : tokens.textMuted;
-                        return AnimatedContainer(
-                          duration: resolveTvMotion(
-                            context,
-                            tokens.motionMedium,
-                          ),
-                          curve: tokens.enterCurve,
-                          decoration: BoxDecoration(
-                            color: isFocused
-                                ? tokens.focusFill
-                                : tokens.glassStrong,
-                            borderRadius: tokens.cardRadius,
-                            border: Border.all(
-                              color: isFocused
-                                  ? tokens.focusRing
-                                  : tokens.hairline,
-                              width: isFocused ? 1.2 : 1,
-                            ),
-                            boxShadow: isFocused
-                                ? [
-                                    BoxShadow(
-                                      color: tokens.focusRing.withValues(
-                                        alpha: 0.22,
-                                      ),
-                                      blurRadius: 24,
-                                      spreadRadius: 1,
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: TextField(
-                            focusNode: _textFieldFocusNode,
-                            controller: _searchController,
-                            style: TextStyle(
-                              color: fieldTextColor,
-                              fontSize: 15.5,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: '输入关键词搜索全站视频',
-                              hintStyle: TextStyle(
-                                color: fieldMutedColor,
-                                fontSize: 14,
-                              ),
-                              prefixIcon: Padding(
-                                padding: const EdgeInsetsDirectional.fromSTEB(
-                                  16,
-                                  0,
-                                  8,
-                                  0,
-                                ),
-                                child: Icon(
-                                  Icons.search_rounded,
-                                  color: fieldMutedColor,
-                                  size: 20,
-                                ),
-                              ),
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.symmetric(
-                                vertical: 14,
-                                horizontal: 18,
-                              ),
-                            ),
-                            textInputAction: TextInputAction.search,
-                            onTap: _openKeyboard,
-                            onSubmitted: (text) {
-                              _closeKeyboard();
-                              _submitSearch(text);
-                            },
-                          ),
-                        );
-                      },
-                      child: const SizedBox.shrink(),
-                    ),
-                  ),
-                  if (_searchController.text.isNotEmpty) ...[
-                    const SizedBox(width: 10),
-                    TvIconButton(
-                      key: const ValueKey('search_clear_btn'),
-                      stableKey: 'search.clear',
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                      outlined: true,
-                      onClick: () {
-                        _searchController.clear();
-                        notifier.clear();
-                      },
-                    ),
-                  ],
-                  const SizedBox(width: 12),
-
-                  TvButton(
-                    key: const ValueKey('search_submit_btn'),
-                    stableKey: 'search.submit',
-                    variant: TvButtonVariant.text,
-                    onClick: () => _submitSearch(_searchController.text),
-                    leading: const Icon(Icons.search_rounded, size: 18),
-                    child: const Text('搜索'),
-                  ),
-                ],
+    return TvBackHandler(
+      enabled: _isSearchEditing,
+      onBack: _exitSearchEditing,
+      child: TvFocusMemoryBoundary(
+        controller: _contentFocusMemory,
+        child: TvScaffold(
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const TvPageHeader(
+                eyebrow: '全站查找',
+                title: '全站搜索',
+                description: '输入关键词查找视频、番剧与 UP 主',
               ),
-            ),
-
-            // 真实热搜榜推荐标签栏 (独立 TvFocusGroup，防止横向串焦逃逸到其他结构)
-            if (searchState.hotWords.isNotEmpty) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               TvFocusGroup(
                 horizontalEdge: TvEdgeBehavior.stop,
                 verticalEdge: TvEdgeBehavior.leave,
-                child: SizedBox(
-                  height: 38,
-                  child: TvLazyRow(
-                    state: _hotWordsListState,
-                    focusGroupKey: 'search.hotWords',
-                    memoryKey: 'search.hotWords',
-                    itemCount: searchState.hotWords.length + 1,
-                    spacing: 10,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return Row(
-                          children: [
-                            Text(
-                              '大家在搜',
-                              style: TextStyle(
-                                color: tokens.textMuted,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-
-                      final int rank = index;
-                      final word = searchState.hotWords[index - 1];
-
-                      return TvButton(
-                        stableKey: 'search.hot.$rank.$word',
-                        variant: TvButtonVariant.text,
-                        onClick: () {
-                          _searchController.text = word;
-                          _submitSearch(word);
-                        },
+                child: Row(
+                  children: [
+                    // TV 优化搜索输入框 (调起系统原生输入法)
+                    Expanded(
+                      child: TvFocusable(
+                        focusNode: _searchInputFocusNode,
+                        excludeChildFocus: false,
+                        enableEffects: false,
+                        onSelect: _openKeyboard,
                         onDirection: (direction) {
                           if (direction == TraversalDirection.up) {
-                            return _focusSearchInput();
+                            return TvFocusCoordinator.instance.focusTo(
+                              TvFocusId.topSearch,
+                            );
                           }
                           return false;
                         },
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '$rank',
-                              style: TextStyle(
-                                color: rank <= 3
-                                    ? tokens.warning
-                                    : tokens.textMuted,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                        builder: (context, isFocused, child) {
+                          final fieldTextColor = isFocused
+                              ? tokens.canvas
+                              : tokens.textPrimary;
+                          final fieldMutedColor = isFocused
+                              ? Color.alphaBlend(
+                                  tokens.textMuted.withValues(alpha: 0.56),
+                                  tokens.canvas,
+                                )
+                              : tokens.textMuted;
+                          return AnimatedContainer(
+                            duration: resolveTvMotion(
+                              context,
+                              tokens.motionMedium,
+                            ),
+                            curve: tokens.enterCurve,
+                            decoration: BoxDecoration(
+                              color: isFocused
+                                  ? tokens.focusFill
+                                  : tokens.glassStrong,
+                              borderRadius: tokens.cardRadius,
+                              border: Border.all(
+                                color: isFocused
+                                    ? tokens.focusRing
+                                    : tokens.hairline,
+                                width: isFocused ? 1.2 : 1,
+                              ),
+                              boxShadow: isFocused
+                                  ? [
+                                      BoxShadow(
+                                        color: tokens.focusRing.withValues(
+                                          alpha: 0.22,
+                                        ),
+                                        blurRadius: 24,
+                                        spreadRadius: 1,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Shortcuts(
+                              shortcuts: const <ShortcutActivator, Intent>{
+                                SingleActivator(
+                                  LogicalKeyboardKey.arrowUp,
+                                ): _ExitSearchEditingIntent(
+                                  TraversalDirection.up,
+                                ),
+                                SingleActivator(
+                                  LogicalKeyboardKey.arrowDown,
+                                ): _ExitSearchEditingIntent(
+                                  TraversalDirection.down,
+                                ),
+                              },
+                              child: Actions(
+                                actions: <Type, Action<Intent>>{
+                                  _ExitSearchEditingIntent:
+                                      CallbackAction<_ExitSearchEditingIntent>(
+                                        onInvoke: (intent) {
+                                          _exitSearchEditing(
+                                            moveTo: intent.direction,
+                                          );
+                                          return null;
+                                        },
+                                      ),
+                                },
+                                child: TextField(
+                                  focusNode: _textFieldFocusNode,
+                                  controller: _searchController,
+                                  style: TextStyle(
+                                    color: fieldTextColor,
+                                    fontSize: 15.5,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: '输入关键词搜索全站视频',
+                                    hintStyle: TextStyle(
+                                      color: fieldMutedColor,
+                                      fontSize: 14,
+                                    ),
+                                    prefixIcon: Padding(
+                                      padding:
+                                          const EdgeInsetsDirectional.fromSTEB(
+                                            16,
+                                            0,
+                                            8,
+                                            0,
+                                          ),
+                                      child: Icon(
+                                        Icons.search_rounded,
+                                        color: fieldMutedColor,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(
+                                      vertical: 14,
+                                      horizontal: 18,
+                                    ),
+                                  ),
+                                  textInputAction: TextInputAction.search,
+                                  onTap: _openKeyboard,
+                                  onSubmitted: (text) {
+                                    _exitSearchEditing();
+                                    _submitSearch(text);
+                                  },
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Text(word, style: const TextStyle(fontSize: 13)),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                          );
+                        },
+                        child: const SizedBox.shrink(),
+                      ),
+                    ),
+                    if (_searchController.text.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      TvIconButton(
+                        key: const ValueKey('search_clear_btn'),
+                        stableKey: 'search.clear',
+                        focusNode: _clearFocusNode,
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        outlined: true,
+                        onClick: () {
+                          _searchController.clear();
+                          notifier.clear();
+                        },
+                      ),
+                    ],
+                    const SizedBox(width: 12),
+
+                    TvButton(
+                      key: const ValueKey('search_submit_btn'),
+                      stableKey: 'search.submit',
+                      focusNode: _submitFocusNode,
+                      variant: TvButtonVariant.text,
+                      onClick: () => _submitSearch(_searchController.text),
+                      leading: const Icon(Icons.search_rounded, size: 18),
+                      child: const Text('搜索'),
+                    ),
+                  ],
                 ),
               ),
+
+              // 真实热搜榜推荐标签栏 (独立 TvFocusGroup，防止横向串焦逃逸到其他结构)
+              if (searchState.hotWords.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                TvFocusGroup(
+                  horizontalEdge: TvEdgeBehavior.stop,
+                  verticalEdge: TvEdgeBehavior.leave,
+                  child: SizedBox(
+                    height: 38,
+                    child: TvLazyRow(
+                      state: _hotWordsListState,
+                      focusGroupKey: 'search.hotWords',
+                      memoryKey: 'search.hotWords',
+                      itemCount: searchState.hotWords.length + 1,
+                      spacing: 10,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return Row(
+                            children: [
+                              Text(
+                                '大家在搜',
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+
+                        final int rank = index;
+                        final word = searchState.hotWords[index - 1];
+
+                        return TvButton(
+                          stableKey: 'search.hot.$rank.$word',
+                          requester: index == 1 ? _firstHotWordRequester : null,
+                          variant: TvButtonVariant.text,
+                          onClick: () {
+                            _searchController.text = word;
+                            _submitSearch(word);
+                          },
+                          onDirection: (direction) {
+                            if (direction == TraversalDirection.up) {
+                              return _focusSearchInput();
+                            }
+                            return false;
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$rank',
+                                style: TextStyle(
+                                  color: rank <= 3
+                                      ? tokens.warning
+                                      : tokens.textMuted,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(word, style: const TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
+          body: _buildBody(searchState, notifier),
         ),
-        body: _buildBody(searchState, notifier),
       ),
     );
   }
@@ -490,6 +633,12 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       ),
     );
   }
+}
+
+class _ExitSearchEditingIntent extends Intent {
+  const _ExitSearchEditingIntent(this.direction);
+
+  final TraversalDirection direction;
 }
 
 class _SearchMessage extends StatelessWidget {

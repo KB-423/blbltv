@@ -1,7 +1,7 @@
 # SPEC-011: `mountMedia` 媒体装配状态同步与防冻结起播规范
 
 > **规范状态**：已批准 (APPROVED)  
-> **适用版本**：Bili for TV 1.0.0+  
+> **适用版本**：bilibili TV 1.0.0+  
 > **关联规范**：SPEC-008 (`SPEC_PLAYER_CLEAN_KERNEL_AND_PAGE_STATE_REFACTOR.md`)、SPEC-009 (`SPEC_PLAYER_SURFACE_PREWARM_AND_LIFECYCLE.md`)
 
 ---

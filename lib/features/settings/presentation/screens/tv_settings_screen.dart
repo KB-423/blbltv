@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/services/display_capability_service.dart';
+import '../../../../core/services/tv_ime_service.dart';
 import '../../../../core/storage/storage_service.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
@@ -65,6 +68,20 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
       );
+    }
+  }
+
+  Future<void> _openImeDiagnostics() async {
+    try {
+      final result = await ref.read(tvImeGatewayProvider).openDiagnostics();
+      if (!mounted) return;
+      if (result is TvImeUnavailable) {
+        _showNotice('无法打开原生输入法诊断页，请稍后重试');
+      }
+    } catch (error) {
+      debugPrint('[TvSettingsScreen] Failed to open IME diagnostics: $error');
+      if (!mounted) return;
+      _showNotice('无法打开原生输入法诊断页，请稍后重试');
     }
   }
 
@@ -144,6 +161,14 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
           _showNotice('当前已强制锁定系统硬件加速，遇到不支持规格时自动软解兜底');
         },
       ),
+      _buildInteractiveCard(
+        title: '输入法诊断（原生页面）',
+        subtitle: '绕过 Flutter 输入框与焦点系统，直接测试电视系统输入法能否正常唤起',
+        icon: Icons.keyboard_alt_outlined,
+        badge: '原生测试',
+        badgeColor: tokens.accentCool,
+        onSelect: () => unawaited(_openImeDiagnostics()),
+      ),
       if (authState.isLoggedIn && authState.user != null)
         _buildInteractiveCard(
           title: '登录账号：${authState.user!.uname}',
@@ -159,13 +184,13 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
           },
         ),
       _buildInteractiveCard(
-        title: '关于 Bili for TV',
+        title: '关于 bilibilibili TV',
         subtitle: '版本 v1.0.0 (仅供个人技术研究与大屏跨端架构学习交流，非商业运营)',
         icon: Icons.info_outline_rounded,
         badge: 'v1.0.0',
         badgeColor: tokens.textMuted,
         onSelect: () {
-          _showNotice('Bili for TV 大屏客户端 - 纯技术学习交流开源研究项目');
+          _showNotice('bilibili TV 大屏客户端 - 纯技术学习交流开源研究项目');
         },
       ),
     ];

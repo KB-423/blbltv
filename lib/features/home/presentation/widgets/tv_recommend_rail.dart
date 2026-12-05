@@ -58,6 +58,17 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
     );
   }
 
+  /// 在提交焦点前同步锁定卡片槽位，保证换焦第一帧不先移动到邻项。
+  void _lockCardSlot(int index) {
+    TvCenterLockedScrollHelper.scrollToFocusedItem(
+      controller: _scrollController,
+      index: index,
+      itemExtent: _railItemPitch,
+      additionalLeadingExtent: _railVerticalOverscan,
+      animate: false,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -82,12 +93,6 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
     if (immediateNode.context?.mounted == true &&
         immediateNode.canRequestFocus) {
       immediateNode.requestFocus();
-      TvCenterLockedScrollHelper.scrollToFocusedItem(
-        controller: _scrollController,
-        index: targetIdx,
-        itemExtent: _railItemPitch,
-        additionalLeadingExtent: _railVerticalOverscan,
-      );
       return true;
     }
     final gen = ++_restoreGeneration;
@@ -129,13 +134,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       return true;
     }
 
-    TvCenterLockedScrollHelper.scrollToFocusedItem(
-      controller: _scrollController,
-      index: index,
-      itemExtent: _railItemPitch,
-      additionalLeadingExtent: _railVerticalOverscan,
-      animate: false,
-    );
+    _lockCardSlot(index);
     final generation = ++_navigationGeneration;
     void attemptFocus(int attempt) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -206,13 +205,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       return true;
     }
 
-    TvCenterLockedScrollHelper.scrollToFocusedItem(
-      controller: _scrollController,
-      index: targetIndex,
-      itemExtent: _railItemPitch,
-      additionalLeadingExtent: _railVerticalOverscan,
-      animate: false,
-    );
+    _lockCardSlot(targetIndex);
     final generation = ++_navigationGeneration;
     void attemptFocus(int attempt) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -230,13 +223,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
           }
           return;
         }
-        TvCenterLockedScrollHelper.scrollToFocusedItem(
-          controller: _scrollController,
-          index: latestIndex,
-          itemExtent: _railItemPitch,
-          additionalLeadingExtent: _railVerticalOverscan,
-          animate: false,
-        );
+        _lockCardSlot(latestIndex);
         _focusedBvid = targetVideo.bvid;
         latestNode.requestFocus();
       });
@@ -437,6 +424,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
             Expanded(
               child: TvLazyColumn(
                 state: _railListState,
+                focusAlignment: TvLazyFocusAlignment.center,
                 focusGroupKey: 'home.recommend.list',
                 memoryKey: 'home.recommend.list',
                 itemCount: videos.length + (feedState.isLoadingMore ? 1 : 0),
@@ -494,13 +482,6 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
                         notifier.resetIdleTimer();
                         // 规划 3 秒停留自动切换视频
                         notifier.scheduleHoverPlay(index);
-                        // TV 居中锁定滚动：焦点移动至中间后锁定，列表滑动
-                        TvCenterLockedScrollHelper.scrollToFocusedItem(
-                          controller: _scrollController,
-                          index: index,
-                          itemExtent: _railItemPitch,
-                          additionalLeadingExtent: _railVerticalOverscan,
-                        );
                         // 倒数第 4 项及更后自动触发加载更多
                         if (index >= videos.length - 4) {
                           ref.read(homeFeedProvider.notifier).loadMore();

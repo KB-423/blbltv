@@ -48,6 +48,17 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
     );
   }
 
+  /// 在提交焦点前同步锁定卡片槽位，保证换焦第一帧不先移动到邻项。
+  void _lockCardSlot(int index) {
+    TvCenterLockedScrollHelper.scrollToFocusedItem(
+      controller: _scrollController,
+      index: index,
+      itemExtent: _popularItemPitch,
+      additionalLeadingExtent: _railVerticalOverscan,
+      animate: false,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -72,12 +83,6 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
     if (immediateNode.context?.mounted == true &&
         immediateNode.canRequestFocus) {
       immediateNode.requestFocus();
-      TvCenterLockedScrollHelper.scrollToFocusedItem(
-        controller: _scrollController,
-        index: targetIdx,
-        itemExtent: _popularItemPitch,
-        additionalLeadingExtent: _railVerticalOverscan,
-      );
       return true;
     }
     final gen = ++_restoreGeneration;
@@ -119,13 +124,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
       return true;
     }
 
-    TvCenterLockedScrollHelper.scrollToFocusedItem(
-      controller: _scrollController,
-      index: index,
-      itemExtent: _popularItemPitch,
-      additionalLeadingExtent: _railVerticalOverscan,
-      animate: false,
-    );
+    _lockCardSlot(index);
     final generation = ++_navigationGeneration;
     void attemptFocus(int attempt) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -180,13 +179,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
       return true;
     }
 
-    TvCenterLockedScrollHelper.scrollToFocusedItem(
-      controller: _scrollController,
-      index: targetIndex,
-      itemExtent: _popularItemPitch,
-      additionalLeadingExtent: _railVerticalOverscan,
-      animate: false,
-    );
+    _lockCardSlot(targetIndex);
     final generation = ++_navigationGeneration;
     void attemptFocus(int attempt) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -204,13 +197,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
           }
           return;
         }
-        TvCenterLockedScrollHelper.scrollToFocusedItem(
-          controller: _scrollController,
-          index: latestIndex,
-          itemExtent: _popularItemPitch,
-          additionalLeadingExtent: _railVerticalOverscan,
-          animate: false,
-        );
+        _lockCardSlot(latestIndex);
         _focusedBvid = targetVideo.bvid;
         latestNode.requestFocus();
       });
@@ -334,6 +321,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
             Expanded(
               child: TvLazyColumn(
                 state: _railListState,
+                focusAlignment: TvLazyFocusAlignment.center,
                 focusGroupKey: 'popular.list',
                 memoryKey: 'popular.list',
                 itemCount: videos.length,
@@ -373,13 +361,6 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                         }
                         notifier.resetIdleTimer();
                         notifier.scheduleHoverPlay(index);
-                        // TV 居中锁定滚动：焦点移动至中间后锁定，列表滑动
-                        TvCenterLockedScrollHelper.scrollToFocusedItem(
-                          controller: _scrollController,
-                          index: index,
-                          itemExtent: _popularItemPitch,
-                          additionalLeadingExtent: _railVerticalOverscan,
-                        );
                       } else {
                         // [SPEC-001] 移开该卡片时立即取消悬停切播
                         notifier.cancelHoverPlay();

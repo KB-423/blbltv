@@ -1,7 +1,7 @@
 # SPEC-012: Cinema Liquid Glass v2 统一大屏视觉体系规范
 
 > **规范状态**：已被 `SPEC_TV_SPATIAL_UI_V3.md` 的 **F · Soft Editorial** 方案取代。
-> **适用版本**：Bili for TV 1.1.0+  
+> **适用版本**：bilibili TV 1.1.0+  
 > **关联规范**：SPEC-001 (遥控交互)、SPEC-004 (`Animated*` 动效与 10-foot UI)、SPEC-010 (纯享切台与居中锁定)
 
 > 本文件仅保留为旧版液态玻璃视觉的历史参考。新开发不得再据此恢复重玻璃面板、三列历史网格或旧英文眉题；

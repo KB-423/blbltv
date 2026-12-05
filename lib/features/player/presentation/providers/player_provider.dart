@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -169,7 +170,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
       state = state.copyWith(
         currentUrl: playInfo.playUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
         currentAudioUrl: playInfo.audioUrl,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         currentQn: playInfo.currentQn,
         qualities: playInfo.qualities,
         position: initialPosition,
@@ -179,6 +182,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await _setupController(
         playInfo.playUrl,
         audioUrl: playInfo.audioUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         targetQn: playInfo.currentQn,
         startPosition: initialPosition,
         videoWidth: playInfo.width,
@@ -190,10 +195,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     } catch (e) {
       if (_isDisposed) return;
       debugPrint('[PlayerNotifier] 初始化异常: $e');
-      state = state.copyWith(
-        isLoading: false,
-        error: '视频加载失败: $e',
-      );
+      state = state.copyWith(isLoading: false, error: '视频加载失败: $e');
     }
   }
 
@@ -206,6 +208,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Future<void> _setupController(
     String url, {
     String audioUrl = '',
+    List<String> videoFallbackUrls = const <String>[],
+    List<String> audioFallbackUrls = const <String>[],
     int targetQn = 120,
     Duration startPosition = Duration.zero,
     int videoWidth = 0,
@@ -221,7 +225,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
       if (_isDisposed) return;
 
       final bool isHdrQn = targetQn == 125 || targetQn == 126;
-      final bool isHdrCapable = ref.read(displayCapabilityProvider).isHdrSupported;
+      final bool isHdrCapable = ref
+          .read(displayCapabilityProvider)
+          .isHdrSupported;
       final bool shouldUseHdr = isHdrQn && isHdrCapable;
 
       bool isWaitingInitialSeek = startPosition > Duration.zero;
@@ -264,6 +270,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
         epoch: epoch,
         videoUrl: url,
         audioUrl: audioUrl.isNotEmpty ? audioUrl : null,
+        videoFallbackUrls: videoFallbackUrls,
+        audioFallbackUrls: audioFallbackUrls,
         startPosition: startPosition,
         autoPlay: true,
         isLive: false,
@@ -279,11 +287,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       if (!mounted || _isDisposed) return;
 
       if (!_isDisposed) {
-        state = state.copyWith(
-          isLoading: false,
-          isPlaying: true,
-          error: null,
-        );
+        state = state.copyWith(isLoading: false, isPlaying: true, error: null);
 
         _resetHideControlsTimer();
 
@@ -304,10 +308,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     } catch (e) {
       if (_isDisposed) return;
       debugPrint('[PlayerNotifier] 播放器初始化错误: $e');
-      state = state.copyWith(
-        isLoading: false,
-        error: '视频流解析失败，请尝试切换画质或重试: $e',
-      );
+      state = state.copyWith(isLoading: false, error: '视频流解析失败，请尝试切换画质或重试: $e');
     }
   }
 
@@ -326,7 +327,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
         ? _kernel.currentDurationFor(_ownerId)
         : state.duration;
     final target = cur + Duration(seconds: seconds);
-    _kernel.seekToFor(_ownerId, max > Duration.zero && target > max ? max : target);
+    _kernel.seekToFor(
+      _ownerId,
+      max > Duration.zero && target > max ? max : target,
+    );
     showControlsTemporarily();
   }
 
@@ -335,7 +339,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (_isDisposed) return;
     final cur = currentPosition;
     final target = cur - Duration(seconds: seconds);
-    _kernel.seekToFor(_ownerId, target < Duration.zero ? Duration.zero : target);
+    _kernel.seekToFor(
+      _ownerId,
+      target < Duration.zero ? Duration.zero : target,
+    );
     showControlsTemporarily();
   }
 
@@ -361,10 +368,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
     // 记录切换前精准的播放进度
     final currentPos = currentPosition;
-    state = state.copyWith(
-      isLoading: true,
-      showQualityPanel: false,
-    );
+    state = state.copyWith(isLoading: true, showQualityPanel: false);
 
     try {
       final playInfo = await _repository.fetchPlayUrl(
@@ -379,7 +383,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
       state = state.copyWith(
         currentUrl: playInfo.playUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
         currentAudioUrl: playInfo.audioUrl,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         currentQn: playInfo.currentQn,
         qualities: playInfo.qualities.isNotEmpty
             ? playInfo.qualities
@@ -392,6 +398,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await _setupController(
         playInfo.playUrl,
         audioUrl: playInfo.audioUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         targetQn: playInfo.currentQn,
         startPosition: currentPos,
         videoWidth: playInfo.width,
@@ -400,10 +408,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     } catch (e) {
       if (_isDisposed) return;
       debugPrint('[PlayerNotifier] 切换画质失败: $e');
-      state = state.copyWith(
-        isLoading: false,
-        error: '切换画质失败: $e',
-      );
+      state = state.copyWith(isLoading: false, error: '切换画质失败: $e');
     }
   }
 
@@ -459,10 +464,17 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (_isDisposed || !ref.mounted) return;
     try {
       final partsFuture = _repository.fetchPageList(bvid);
-      final onlineFuture = _repository.fetchOnlineTotal(bvid: bvid, cid: currentCid);
+      final onlineFuture = _repository.fetchOnlineTotal(
+        bvid: bvid,
+        cid: currentCid,
+      );
       final likeFuture = _repository.fetchHasLike(bvid);
 
-      final results = await Future.wait([partsFuture, onlineFuture, likeFuture]);
+      final results = await Future.wait([
+        partsFuture,
+        onlineFuture,
+        likeFuture,
+      ]);
       if (_isDisposed || !ref.mounted) return;
 
       final parts = results[0] as List<VideoPartItem>;
@@ -517,7 +529,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
       state = state.copyWith(
         currentUrl: playInfo.playUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
         currentAudioUrl: playInfo.audioUrl,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         currentQn: playInfo.currentQn,
         qualities: playInfo.qualities,
       );
@@ -525,6 +539,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await _setupController(
         playInfo.playUrl,
         audioUrl: playInfo.audioUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         targetQn: playInfo.currentQn,
         startPosition: Duration.zero,
         videoWidth: playInfo.width,
@@ -590,11 +606,9 @@ class PlayerDebugOverlayNotifier extends Notifier<bool> {
 /// Provider 定义，兼容 Riverpod 3.x 规范，杜绝 legacy 依赖
 final playerDebugOverlayProvider =
     NotifierProvider<PlayerDebugOverlayNotifier, bool>(
-  PlayerDebugOverlayNotifier.new,
-);
+      PlayerDebugOverlayNotifier.new,
+    );
 
 /// Family Provider，基于 bvid 独立创建和管理播放器状态
-final playerProvider =
-    NotifierProvider.autoDispose.family<PlayerNotifier, PlayerState, String>(
-  PlayerNotifier.new,
-);
+final playerProvider = NotifierProvider.autoDispose
+    .family<PlayerNotifier, PlayerState, String>(PlayerNotifier.new);

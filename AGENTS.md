@@ -1,4 +1,4 @@
-# AGENTS.md - Bili for TV 开发与架构规范
+# AGENTS.md - bilibili TV 开发与架构规范
 
 > **适用对象**：所有在此仓库中进行代码编写、架构设计、重构与排错的 AI 编码智能体（AI Agents）及开发者。
 > **项目定位**：基于 Flutter 的第三方大屏客户端（Android TV / 电视盒子 / 投影仪），以遥控器交互与 10-foot UI 为核心体验。

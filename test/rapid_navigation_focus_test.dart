@@ -116,7 +116,7 @@ void main() {
 
     expect(
       focusTrail.last,
-      'SearchTextField',
+      'SearchInput',
       reason:
           '$focusTrail; path=${router.routerDelegate.currentConfiguration.uri}; '
           'search=${find.byType(TvSearchScreen).evaluate().length}; '

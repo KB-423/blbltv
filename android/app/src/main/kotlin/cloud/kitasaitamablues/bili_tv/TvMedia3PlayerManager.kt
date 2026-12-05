@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.SurfaceHolder
@@ -15,6 +16,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -24,9 +26,13 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import io.flutter.plugin.common.EventChannel
@@ -61,6 +67,8 @@ class TvMedia3PlayerManager(
         val epoch: Int,
         val videoUrl: String,
         val audioUrl: String?,
+        val videoFallbackUrls: List<String>,
+        val audioFallbackUrls: List<String>,
         val headers: Map<String, String>,
         val startPositionMs: Long,
         val autoPlay: Boolean,
@@ -102,6 +110,9 @@ class TvMedia3PlayerManager(
 
     private var behindLiveWindowRetries: Int = 0
     private var decoderRetries: Int = 0
+    private var diagnosticBytesLoaded: Long = 0
+    private var diagnosticLastBandwidthBps: Long = 0
+    private var diagnosticLastLogElapsedMs: Long = 0
     private var lastMountParams: MountParams? = null
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
@@ -211,6 +222,132 @@ class TvMedia3PlayerManager(
             .build()
 
         exo.setVideoSurfaceView(surfaceView)
+        exo.addAnalyticsListener(object : AnalyticsListener {
+            override fun onVideoInputFormatChanged(
+                eventTime: AnalyticsListener.EventTime,
+                format: Format,
+                decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
+            ) {
+                Log.i(
+                    TAG,
+                    "diag video-format mime=${format.sampleMimeType} codecs=${format.codecs} " +
+                        "size=${format.width}x${format.height} fps=${format.frameRate} " +
+                        "bitrate=${format.bitrate}"
+                )
+            }
+
+            override fun onAudioInputFormatChanged(
+                eventTime: AnalyticsListener.EventTime,
+                format: Format,
+                decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
+            ) {
+                Log.i(
+                    TAG,
+                    "diag audio-format mime=${format.sampleMimeType} codecs=${format.codecs} " +
+                        "sampleRate=${format.sampleRate} channels=${format.channelCount} " +
+                        "bitrate=${format.bitrate}"
+                )
+            }
+
+            override fun onVideoDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long
+            ) {
+                Log.i(
+                    TAG,
+                    "diag video-decoder name=$decoderName initMs=$initializationDurationMs"
+                )
+            }
+
+            override fun onDroppedVideoFrames(
+                eventTime: AnalyticsListener.EventTime,
+                droppedFrames: Int,
+                elapsedMs: Long
+            ) {
+                Log.w(TAG, "diag dropped-frames count=$droppedFrames elapsedMs=$elapsedMs")
+            }
+
+            override fun onVideoFrameProcessingOffset(
+                eventTime: AnalyticsListener.EventTime,
+                totalProcessingOffsetUs: Long,
+                frameCount: Int
+            ) {
+                if (frameCount >= 30 || totalProcessingOffsetUs >= 2_000_000L) {
+                    Log.w(
+                        TAG,
+                        "diag frame-offset totalUs=$totalProcessingOffsetUs frames=$frameCount"
+                    )
+                }
+            }
+
+            override fun onAudioUnderrun(
+                eventTime: AnalyticsListener.EventTime,
+                bufferSize: Int,
+                bufferSizeMs: Long,
+                elapsedSinceLastFeedMs: Long
+            ) {
+                Log.w(
+                    TAG,
+                    "diag audio-underrun bufferSize=$bufferSize bufferMs=$bufferSizeMs " +
+                        "sinceFeedMs=$elapsedSinceLastFeedMs"
+                )
+            }
+
+            override fun onLoadCompleted(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: LoadEventInfo,
+                mediaLoadData: MediaLoadData
+            ) {
+                diagnosticBytesLoaded += loadEventInfo.bytesLoaded
+                Log.i(
+                    TAG,
+                    "diag load-ok host=${loadEventInfo.uri.host} bytes=${loadEventInfo.bytesLoaded} " +
+                        "durationMs=${loadEventInfo.loadDurationMs} " +
+                        "bufferedMs=${eventTime.totalBufferedDurationMs} " +
+                        "trackType=${mediaLoadData.trackType}"
+                )
+            }
+
+            override fun onLoadError(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: LoadEventInfo,
+                mediaLoadData: MediaLoadData,
+                error: java.io.IOException,
+                wasCanceled: Boolean
+            ) {
+                Log.e(
+                    TAG,
+                    "diag load-error host=${loadEventInfo.uri.host} canceled=$wasCanceled " +
+                        "bufferedMs=${eventTime.totalBufferedDurationMs}",
+                    error
+                )
+            }
+
+            override fun onBandwidthEstimate(
+                eventTime: AnalyticsListener.EventTime,
+                totalBytesLoaded: Int,
+                bitrateEstimate: Long,
+                elapsedMs: Long
+            ) {
+                diagnosticLastBandwidthBps = bitrateEstimate
+            }
+
+            override fun onAudioCodecError(
+                eventTime: AnalyticsListener.EventTime,
+                error: Exception
+            ) {
+                Log.e(TAG, "diag audio-codec-error", error)
+            }
+
+            override fun onVideoCodecError(
+                eventTime: AnalyticsListener.EventTime,
+                error: Exception
+            ) {
+                Log.e(TAG, "diag video-codec-error", error)
+            }
+        })
         exo.addListener(object : Player.Listener {
             override fun onVideoSizeChanged(size: VideoSize) {
                 if (size.width > 0 && size.height > 0) {
@@ -383,6 +520,14 @@ class TvMedia3PlayerManager(
                 val videoUrl = call.argument<String>("videoUrl") ?: ""
                 val audioUrl = call.argument<String>("audioUrl")
                 @Suppress("UNCHECKED_CAST")
+                val videoFallbackUrls =
+                    (call.argument<List<String>>("videoFallbackUrls") ?: emptyList())
+                        .filter { it.isNotBlank() }
+                @Suppress("UNCHECKED_CAST")
+                val audioFallbackUrls =
+                    (call.argument<List<String>>("audioFallbackUrls") ?: emptyList())
+                        .filter { it.isNotBlank() }
+                @Suppress("UNCHECKED_CAST")
                 val headers = call.argument<Map<String, String>>("headers") ?: emptyMap()
                 val startPositionMs = (call.argument<Number>("startPositionMs")?.toLong()) ?: 0L
                 val autoPlay = call.argument<Boolean>("autoPlay") ?: true
@@ -403,6 +548,8 @@ class TvMedia3PlayerManager(
                         epoch = epoch,
                         videoUrl = videoUrl,
                         audioUrl = audioUrl,
+                        videoFallbackUrls = videoFallbackUrls,
+                        audioFallbackUrls = audioFallbackUrls,
                         headers = headers,
                         startPositionMs = startPositionMs,
                         autoPlay = autoPlay,
@@ -495,7 +642,14 @@ class TvMedia3PlayerManager(
     private fun mountMedia(params: MountParams) {
         mainHandler.post {
             if (!isAttached) attachToActivity()
-            Log.i(TAG, "mountMedia epoch=${params.epoch} isLive=${params.isLive} startMs=${params.startPositionMs} video=${params.videoUrl}")
+            Log.i(
+                TAG,
+                "mountMedia epoch=${params.epoch} isLive=${params.isLive} " +
+                    "startMs=${params.startPositionMs} " +
+                    "videoHost=${Uri.parse(params.videoUrl).host} " +
+                    "videoCandidates=${1 + params.videoFallbackUrls.size} " +
+                    "audioCandidates=${if (params.audioUrl.isNullOrBlank()) 0 else 1 + params.audioFallbackUrls.size}"
+            )
             currentEpoch = params.epoch
             firstFrameEmitted = false
             isLiveStream = params.isLive
@@ -504,6 +658,9 @@ class TvMedia3PlayerManager(
             wasPlayingBeforeBackground = params.autoPlay
             behindLiveWindowRetries = 0
             decoderRetries = 0
+            diagnosticBytesLoaded = 0L
+            diagnosticLastBandwidthBps = 0L
+            diagnosticLastLogElapsedMs = 0L
             lastMountParams = params
             updateKeepScreenOn()
             mountMediaInternal(params)
@@ -534,12 +691,31 @@ class TvMedia3PlayerManager(
             .setUserAgent(userAgent)
             .setDefaultRequestProperties(mutableHeaders)
 
-        val dataFactory = DefaultDataSource.Factory(activity, httpFactory)
-        val sourceFactory = DefaultMediaSourceFactory(dataFactory)
+        val videoDataFactory = DefaultDataSource.Factory(
+            activity,
+            CdnFailoverDataSource.Factory(
+                candidateUrls = listOf(params.videoUrl) + params.videoFallbackUrls,
+                httpDataSourceFactory = httpFactory,
+                trackType = "video"
+            )
+        )
+        val videoSourceFactory = DefaultMediaSourceFactory(videoDataFactory)
 
-        val videoSource = sourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(params.videoUrl)))
-        val finalSource = if (!params.audioUrl.isNullOrBlank()) {
-            val audioSource = sourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(params.audioUrl)))
+        val videoSource =
+            videoSourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(params.videoUrl)))
+        val audioUrl = params.audioUrl
+        val finalSource = if (!audioUrl.isNullOrBlank()) {
+            val audioDataFactory = DefaultDataSource.Factory(
+                activity,
+                CdnFailoverDataSource.Factory(
+                    candidateUrls = listOf(audioUrl) + params.audioFallbackUrls,
+                    httpDataSourceFactory = httpFactory,
+                    trackType = "audio"
+                )
+            )
+            val audioSourceFactory = DefaultMediaSourceFactory(audioDataFactory)
+            val audioSource =
+                audioSourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(audioUrl)))
             MergingMediaSource(videoSource, audioSource)
         } else {
             videoSource
@@ -642,6 +818,35 @@ class TvMedia3PlayerManager(
             Player.STATE_READY -> "ready"
             Player.STATE_ENDED -> "ended"
             else -> "idle"
+        }
+
+        val nowElapsedMs = SystemClock.elapsedRealtime()
+        if (nowElapsedMs - diagnosticLastLogElapsedMs >= 5_000L) {
+            diagnosticLastLogElapsedMs = nowElapsedMs
+            val videoFormat = p.videoFormat
+            val audioFormat = p.audioFormat
+            val videoCounters: DecoderCounters? = p.videoDecoderCounters
+            val audioCounters: DecoderCounters? = p.audioDecoderCounters
+            Log.i(
+                TAG,
+                "diag state state=$stateName posMs=$posMs durationMs=$durationMs " +
+                    "bufferedMs=$bufMs bufferedAheadMs=${bufMs - posMs} " +
+                    "video=${videoFormat?.width}x${videoFormat?.height} " +
+                    "fps=${videoFormat?.frameRate} bitrate=${videoFormat?.bitrate} " +
+                    "videoCodec=${videoFormat?.codecs} " +
+                    "audio=${audioFormat?.sampleMimeType} audioBitrate=${audioFormat?.bitrate} " +
+                    "loadedBytes=$diagnosticBytesLoaded bandwidthBps=$diagnosticLastBandwidthBps " +
+                    "videoQueued=${videoCounters?.queuedInputBufferCount} " +
+                    "videoRendered=${videoCounters?.renderedOutputBufferCount} " +
+                    "videoSkipped=${videoCounters?.skippedOutputBufferCount} " +
+                    "videoDropped=${videoCounters?.droppedBufferCount} " +
+                    "videoMaxConsecutiveDropped=${videoCounters?.maxConsecutiveDroppedBufferCount} " +
+                    "videoFrameOffsetUs=${videoCounters?.totalVideoFrameProcessingOffsetUs} " +
+                    "videoFrameOffsetCount=${videoCounters?.videoFrameProcessingOffsetCount} " +
+                    "audioQueued=${audioCounters?.queuedInputBufferCount} " +
+                    "audioRendered=${audioCounters?.renderedOutputBufferCount} " +
+                    "audioDropped=${audioCounters?.droppedBufferCount}"
+            )
         }
 
         emitEvent(

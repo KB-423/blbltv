@@ -3,8 +3,18 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../tv_focus/tv_focus.dart';
+import '../../utils/tv_center_locked_scroll.dart';
 
 typedef TvLazyItemBuilder = Widget Function(BuildContext context, int index);
+
+/// Lazy 主滚动轴上的焦点对齐策略。
+enum TvLazyFocusAlignment {
+  /// 沿用 Flutter 与 TvFocusRuntime 的默认可见性处理。
+  none,
+
+  /// 获焦项固定在居中槽位，列表通过同步 offset 位移切到相邻项。
+  center,
+}
 
 ScrollCacheExtent? _scrollCacheExtent(double? pixels) {
   return pixels == null ? null : ScrollCacheExtent.pixels(pixels);
@@ -92,6 +102,7 @@ class TvLazyColumn extends StatelessWidget {
   final double? cacheExtent;
   final int? Function(Key key)? findItemIndexCallback;
   final Widget? separator;
+  final TvLazyFocusAlignment focusAlignment;
 
   const TvLazyColumn({
     super.key,
@@ -111,28 +122,95 @@ class TvLazyColumn extends StatelessWidget {
     this.cacheExtent,
     this.findItemIndexCallback,
     this.separator,
+    this.focusAlignment = TvLazyFocusAlignment.none,
   });
 
   @override
   Widget build(BuildContext context) {
+    Widget list = ListView.separated(
+      controller: state.controller,
+      reverse: reverse,
+      physics: physics,
+      scrollCacheExtent: _scrollCacheExtent(cacheExtent),
+      findItemIndexCallback: findItemIndexCallback,
+      padding: contentPadding,
+      itemCount: itemCount,
+      itemBuilder: itemBuilder,
+      separatorBuilder: (_, _) => separator ?? SizedBox(height: spacing),
+    );
+    if (focusAlignment == TvLazyFocusAlignment.center) {
+      list = _TvLazyCenterLockedFocus(
+        state: state,
+        focusGroupKey: focusGroupKey,
+        leadingExtent: contentPadding.top,
+        child: list,
+      );
+    }
     return TvFocusGroup(
       stableKey: focusGroupKey,
       memoryKey: memoryKey,
       horizontalEdge: horizontalEdge,
       verticalEdge: verticalEdge,
-      child: ListView.separated(
-        controller: state.controller,
-        reverse: reverse,
-        physics: physics,
-        scrollCacheExtent: _scrollCacheExtent(cacheExtent),
-        findItemIndexCallback: findItemIndexCallback,
-        padding: contentPadding,
-        itemCount: itemCount,
-        itemBuilder: itemBuilder,
-        separatorBuilder: (_, _) => separator ?? SizedBox(height: spacing),
-      ),
+      child: list,
     );
   }
+}
+
+class _TvLazyCenterLockedFocus extends StatefulWidget {
+  const _TvLazyCenterLockedFocus({
+    required this.state,
+    required this.focusGroupKey,
+    required this.leadingExtent,
+    required this.child,
+  });
+
+  final TvLazyListState state;
+  final String focusGroupKey;
+  final double leadingExtent;
+  final Widget child;
+
+  @override
+  State<_TvLazyCenterLockedFocus> createState() =>
+      _TvLazyCenterLockedFocusState();
+}
+
+class _TvLazyCenterLockedFocusState extends State<_TvLazyCenterLockedFocus> {
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_handlePrimaryFocusChanged);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_handlePrimaryFocusChanged);
+    super.dispose();
+  }
+
+  void _handlePrimaryFocusChanged() {
+    if (!mounted) return;
+    final runtime = TvFocusRuntime.current;
+    if (runtime == null || runtime.currentGroupKey != widget.focusGroupKey) {
+      return;
+    }
+    final focusOrder = runtime.currentTargetFocusOrder;
+    if (focusOrder == null ||
+        focusOrder < 0 ||
+        focusOrder != focusOrder.roundToDouble()) {
+      return;
+    }
+
+    TvCenterLockedScrollHelper.scrollToFocusedItem(
+      controller: widget.state.controller,
+      index: focusOrder.round(),
+      itemExtent: widget.state.estimatedItemExtent,
+      additionalLeadingExtent: widget.leadingExtent,
+      animate: false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class TvLazyRow extends StatelessWidget {

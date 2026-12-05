@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+
 import '../../../../models/video/play_url_model.dart';
 import '../../../../models/video/video_part_model.dart';
 
@@ -12,7 +13,9 @@ abstract class PlayerState with _$PlayerState {
     @Default(0) int cid,
     @Default('') String title,
     @Default('') String currentUrl,
+    @Default(<String>[]) List<String> videoFallbackUrls,
     @Default('') String currentAudioUrl,
+    @Default(<String>[]) List<String> audioFallbackUrls,
     @Default(80) int currentQn,
     @Default(<VideoQualityItem>[]) List<VideoQualityItem> qualities,
     @Default(<VideoPartItem>[]) List<VideoPartItem> parts,

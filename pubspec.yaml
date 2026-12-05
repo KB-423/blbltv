@@ -1,6 +1,6 @@
 name: bili_tv
-description: "bilibili for TV."
-version: 1.0.0+1
+description: "bilibilibili TV."
+version: 1.0.0+6
 
 environment:
   sdk: ^3.14.0

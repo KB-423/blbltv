@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/services/codec_capability_service.dart';
@@ -15,10 +16,8 @@ class PlayerRepository {
   final ApiClient _apiClient;
   final DeviceCodecCapability _codecCapability;
 
-  PlayerRepository(
-    this._apiClient, {
-    DeviceCodecCapability? codecCapability,
-  }) : _codecCapability = codecCapability ?? const DeviceCodecCapability();
+  PlayerRepository(this._apiClient, {DeviceCodecCapability? codecCapability})
+    : _codecCapability = codecCapability ?? const DeviceCodecCapability();
 
   /// 获取多 P 选集分 P 列表
   Future<List<VideoPartItem>> fetchPageList(String bvid) async {
@@ -112,10 +111,7 @@ class PlayerRepository {
       final csrf = await _apiClient.getCsrfToken();
       final res = await _apiClient.post<Map<String, dynamic>>(
         ApiConstants.tripleLike,
-        queryParameters: {
-          'bvid': bvid,
-          if (csrf.isNotEmpty) 'csrf': csrf,
-        },
+        queryParameters: {'bvid': bvid, if (csrf.isNotEmpty) 'csrf': csrf},
       );
       final data = res.data;
       return data != null && data['code'] == 0;
@@ -139,7 +135,8 @@ class PlayerRepository {
       if (data != null && data['code'] == 0 && data['data'] != null) {
         final detail = data['data'];
         final title = detail['title'] as String? ?? 'Bilibili 视频';
-        final cid = detail['cid'] as int? ??
+        final cid =
+            detail['cid'] as int? ??
             (detail['pages'] != null && (detail['pages'] as List).isNotEmpty
                 ? detail['pages'][0]['cid'] as int
                 : 0);
@@ -162,17 +159,20 @@ class PlayerRepository {
   }
 
   /// 获取视频完整详情（包括UP主、统计数据、合集/系列信息等）
-  Future<({
-    String title,
-    int cid,
-    int aid,
-    int durationSeconds,
-    String desc,
-    VideoOwner? owner,
-    VideoStat? stat,
-    VideoCollectionModel? ugcSeason,
-    List<VideoPartItem> pages,
-  })> fetchFullVideoDetail(String bvid) async {
+  Future<
+    ({
+      String title,
+      int cid,
+      int aid,
+      int durationSeconds,
+      String desc,
+      VideoOwner? owner,
+      VideoStat? stat,
+      VideoCollectionModel? ugcSeason,
+      List<VideoPartItem> pages,
+    })
+  >
+  fetchFullVideoDetail(String bvid) async {
     try {
       final res = await _apiClient.get<Map<String, dynamic>>(
         ApiConstants.videoDetail,
@@ -185,7 +185,8 @@ class PlayerRepository {
         final detail = data['data'] as Map<String, dynamic>;
         final title = detail['title'] as String? ?? 'Bilibili 视频';
         final aid = detail['aid'] as int? ?? 0;
-        final cid = detail['cid'] as int? ??
+        final cid =
+            detail['cid'] as int? ??
             (detail['pages'] != null && (detail['pages'] as List).isNotEmpty
                 ? detail['pages'][0]['cid'] as int
                 : 0);
@@ -213,15 +214,17 @@ class PlayerRepository {
                 for (final ep in sec['episodes']) {
                   if (ep is Map<String, dynamic>) {
                     final arc = ep['arc'] as Map<String, dynamic>?;
-                    seasonItems.add(VideoItemModel(
-                      id: ep['id'] as int? ?? 0,
-                      bvid: ep['bvid']?.toString() ?? '',
-                      cid: ep['cid'] as int? ?? 0,
-                      title: ep['title']?.toString() ?? '',
-                      pic: arc?['pic']?.toString() ?? '',
-                      duration: arc?['duration'] as int? ?? 0,
-                      owner: owner,
-                    ));
+                    seasonItems.add(
+                      VideoItemModel(
+                        id: ep['id'] as int? ?? 0,
+                        bvid: ep['bvid']?.toString() ?? '',
+                        cid: ep['cid'] as int? ?? 0,
+                        title: ep['title']?.toString() ?? '',
+                        pic: arc?['pic']?.toString() ?? '',
+                        duration: arc?['duration'] as int? ?? 0,
+                        owner: owner,
+                      ),
+                    );
                   }
                 }
               }
@@ -240,9 +243,9 @@ class PlayerRepository {
         final pagesList = detail['pages'] as List?;
         final List<VideoPartItem> pages = pagesList != null
             ? pagesList
-                .whereType<Map<String, dynamic>>()
-                .map(VideoPartItem.fromJson)
-                .toList()
+                  .whereType<Map<String, dynamic>>()
+                  .map(VideoPartItem.fromJson)
+                  .toList()
             : [];
 
         return (
@@ -320,10 +323,7 @@ class PlayerRepository {
   }
 
   /// 投币操作
-  Future<bool> addCoin({
-    required String bvid,
-    int multiply = 1,
-  }) async {
+  Future<bool> addCoin({required String bvid, int multiply = 1}) async {
     try {
       final csrf = await _apiClient.getCsrfToken();
       final res = await _apiClient.post<Map<String, dynamic>>(
@@ -400,8 +400,8 @@ class PlayerRepository {
         // 提取全部可用 DASH 轨
         final List<dynamic> rawVideoList =
             (playData['dash'] != null && playData['dash']['video'] is List)
-                ? (playData['dash']['video'] as List)
-                : const [];
+            ? (playData['dash']['video'] as List)
+            : const [];
 
         // 动态校验流轨硬件硬解支持情况
         final List<Map<String, dynamic>> rawDashTracks = [];
@@ -412,17 +412,18 @@ class PlayerRepository {
         }
         final List<bool> dashTrackSupport =
             await CodecCapabilityService.filterSupportedTracks(
-          rawDashTracks,
-          capability: _codecCapability,
-        );
+              rawDashTracks,
+              capability: _codecCapability,
+            );
 
         // 统计各清晰度是否有当前设备硬件硬解支持的流轨
         // 若当前稿件的某个清晰度所有轨均超出硬件硬解吞吐（例如某稿件仅提供 4K 120fps 超规格流，而电视硬件最高仅支持 4K 60fps），
         // 则动态将该清晰度标记为不支持，防止用户误点黑屏
         final Set<int> hardwareSupportedQns = {};
         for (int i = 0; i < rawDashTracks.length; i++) {
-          final isSupported =
-              i < dashTrackSupport.length ? dashTrackSupport[i] : true;
+          final isSupported = i < dashTrackSupport.length
+              ? dashTrackSupport[i]
+              : true;
           if (isSupported) {
             final id = rawDashTracks[i]['id'] as int? ?? 0;
             if (id > 0) {
@@ -440,17 +441,23 @@ class PlayerRepository {
 
           // 8K(127) 依据设备是否支持 8K 硬解决定；
           // 其他清晰度依据当前稿件是否有硬件支持流决定
-          final bool isSupported = (q != 127 || _codecCapability.supports8k) &&
-              (hardwareSupportedQns.isEmpty || hardwareSupportedQns.contains(q));
-          qualities.add(VideoQualityItem(
-            qn: q,
-            desc: desc,
-            isHardwareSupported: isSupported,
-          ));
+          final bool isSupported =
+              (q != 127 || _codecCapability.supports8k) &&
+              (hardwareSupportedQns.isEmpty ||
+                  hardwareSupportedQns.contains(q));
+          qualities.add(
+            VideoQualityItem(
+              qn: q,
+              desc: desc,
+              isHardwareSupported: isSupported,
+            ),
+          );
         }
 
         String playUrl = '';
         String audioUrl = '';
+        List<String> videoFallbackUrls = const <String>[];
+        List<String> audioFallbackUrls = const <String>[];
         Map<String, dynamic>? selectedVideo;
 
         // 1. 优先提取 DASH 音视频分离流
@@ -463,14 +470,22 @@ class PlayerRepository {
           selectedVideo = await _selectBestCodecTrack(videoList, qn);
 
           if (selectedVideo != null) {
-            // 通过 VideoUrlResolver 剔除并过滤 MCDN / PCDN 节点，重写为官方高速镜像
-            playUrl = VideoUrlResolver.resolveUrl(selectedVideo);
+            // 备用 upgcxcode 地址优先，baseUrl 与清洗后的 MCDN 地址作为后续回退。
+            final videoUrls = VideoUrlResolver.resolveUrls(selectedVideo);
+            if (videoUrls.isNotEmpty) {
+              playUrl = videoUrls.first;
+              videoFallbackUrls = videoUrls.skip(1).toList(growable: false);
+            }
           }
 
           // 提取最高品质音轨并过滤 MCDN
           if (audioList.isNotEmpty && audioList.first is Map<String, dynamic>) {
             final firstAudio = audioList.first as Map<String, dynamic>;
-            audioUrl = VideoUrlResolver.resolveUrl(firstAudio);
+            final audioUrls = VideoUrlResolver.resolveUrls(firstAudio);
+            if (audioUrls.isNotEmpty) {
+              audioUrl = audioUrls.first;
+              audioFallbackUrls = audioUrls.skip(1).toList(growable: false);
+            }
           }
         }
 
@@ -478,13 +493,28 @@ class PlayerRepository {
         if (playUrl.isEmpty) {
           final List<dynamic>? durlList = playData['durl'];
           if (durlList != null && durlList.isNotEmpty) {
-            final raw = durlList[0]['url'] as String? ?? '';
-            playUrl = VideoUrlResolver.cleanUrl(raw);
+            final firstDurl = durlList.first;
+            if (firstDurl is Map<String, dynamic>) {
+              final rawUrls = <String>[
+                firstDurl['url'] as String? ?? '',
+                ..._readStringList(
+                  firstDurl['backup_url'] ?? firstDurl['backupUrl'],
+                ),
+              ];
+              final resolvedUrls = VideoUrlResolver.normalizeUrls(rawUrls);
+              if (resolvedUrls.isNotEmpty) {
+                playUrl = resolvedUrls.first;
+                videoFallbackUrls = resolvedUrls
+                    .skip(1)
+                    .toList(growable: false);
+              }
+            }
           }
         }
 
         if (playUrl.isNotEmpty) {
-          final int actualQn = (selectedVideo != null && selectedVideo['id'] is int)
+          final int actualQn =
+              (selectedVideo != null && selectedVideo['id'] is int)
               ? (selectedVideo['id'] as int)
               : currentQn;
           final int streamWidth =
@@ -496,7 +526,9 @@ class PlayerRepository {
             bvid: bvid,
             cid: cid,
             playUrl: playUrl,
+            videoFallbackUrls: videoFallbackUrls,
             audioUrl: audioUrl,
+            audioFallbackUrls: audioFallbackUrls,
             currentQn: actualQn,
             qualities: qualities,
             width: streamWidth,
@@ -552,9 +584,9 @@ class PlayerRepository {
     // 动态调用 Android MediaCodecList 校验，防止超规格轨 (8K 或超吞吐极限的 4K 120fps) 导致硬件驱动报错崩溃
     final List<bool> supportList =
         await CodecCapabilityService.filterSupportedTracks(
-      candidateTracks,
-      capability: _codecCapability,
-    );
+          candidateTracks,
+          capability: _codecCapability,
+        );
 
     final List<Map<String, dynamic>> validTracks = [];
     for (int i = 0; i < candidateTracks.length; i++) {
@@ -650,8 +682,7 @@ class PlayerRepository {
   Future<Map<String, dynamic>?> selectBestCodecTrack(
     List<dynamic> videoList,
     int targetQn,
-  ) =>
-      _selectBestCodecTrack(videoList, targetQn);
+  ) => _selectBestCodecTrack(videoList, targetQn);
 
   /// 向 B 站官方上报播放进度与心跳，使视频正式进入用户的观看历史记录
   Future<void> reportHeartbeat({
@@ -681,10 +712,25 @@ class PlayerRepository {
         ),
       );
       debugPrint(
-          '[PlayerRepository] 成功上报播放心跳: bvid=$bvid, playedTime=$playedTime');
+        '[PlayerRepository] 成功上报播放心跳: bvid=$bvid, playedTime=$playedTime',
+      );
     } catch (e) {
       debugPrint('[PlayerRepository] 上报播放心跳失败 (不影响播放): $e');
     }
+  }
+
+  List<String> _readStringList(dynamic value) {
+    if (value is List) {
+      return value
+          .whereType<Object>()
+          .map((item) => item.toString())
+          .where((item) => item.isNotEmpty)
+          .toList(growable: false);
+    }
+    if (value is String && value.isNotEmpty) {
+      return <String>[value];
+    }
+    return const <String>[];
   }
 
   /// 清晰度数值映射描述

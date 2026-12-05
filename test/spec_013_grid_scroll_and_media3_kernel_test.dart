@@ -30,6 +30,8 @@ class _FakeMedia3Backend implements TvPlayerBackend {
     required int epoch,
     required String videoUrl,
     String? audioUrl,
+    List<String> videoFallbackUrls = const <String>[],
+    List<String> audioFallbackUrls = const <String>[],
     Map<String, String> headers = const {},
     Duration startPosition = Duration.zero,
     bool autoPlay = true,
@@ -87,8 +89,9 @@ class _FakeMedia3Backend implements TvPlayerBackend {
 
 void main() {
   group('SPEC-013: 网格 D-Pad 自动滚动与 Media3 单例并发原子性测试', () {
-    testWidgets('TvFocusGroup + GridView.builder 连续按向下键可滚动突破首屏并持续下移焦点',
-        (tester) async {
+    testWidgets('TvFocusGroup + GridView.builder 连续按向下键可滚动突破首屏并持续下移焦点', (
+      tester,
+    ) async {
       final scrollController = ScrollController();
       int? focusedIndex;
 
@@ -107,11 +110,11 @@ void main() {
                     cacheExtent: 720,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      childAspectRatio: 1.2,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
-                    ),
+                          crossAxisCount: 3,
+                          childAspectRatio: 1.2,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                        ),
                     itemCount: 18,
                     itemBuilder: (context, index) {
                       return TvFocusable(
@@ -150,74 +153,88 @@ void main() {
       scrollController.dispose();
     });
 
-    test('claimPlayer 强制复位音量 100.0，旧页面 stopAudioFor 无法误杀新所有者，且过期 epoch 首帧事件被拦截',
-        () async {
-      final fakeBackend = _FakeMedia3Backend();
-      GlobalPlayerManager.debugOverrideBackend = fakeBackend;
+    test(
+      'claimPlayer 强制复位音量 100.0，旧页面 stopAudioFor 无法误杀新所有者，且过期 epoch 首帧事件被拦截',
+      () async {
+        final fakeBackend = _FakeMedia3Backend();
+        GlobalPlayerManager.debugOverrideBackend = fakeBackend;
 
-      final container = ProviderContainer();
-      addTearDown(() {
-        GlobalPlayerManager.debugOverrideBackend = null;
-        container.dispose();
-      });
+        final container = ProviderContainer();
+        addTearDown(() {
+          GlobalPlayerManager.debugOverrideBackend = null;
+          container.dispose();
+        });
 
-      final manager = container.read(globalPlayerManagerProvider.notifier);
+        final manager = container.read(globalPlayerManagerProvider.notifier);
 
-      // 1. 全屏播放器绑定并静音退出
-      final playerEpoch = await manager.bindOwner('player:BV1');
-      await manager.mountMedia(
-        ownerId: 'player:BV1',
-        epoch: playerEpoch,
-        videoUrl: 'https://v/1.m4s',
-        audioUrl: 'https://a/1.m4s',
-      );
-      manager.stopAudio();
-      await Future<void>.delayed(Duration.zero);
-
-      // 2. 推荐流抢占播放器：必须强制复位 volume = 100.0
-      await manager.claimPlayer(
-        ownerId: 'recommend',
-        session: const PlaybackSession(
-          sessionId: 'rec_1',
-          ownerId: 'recommend',
-          videoUrl: 'https://v/rec.m4s',
-          audioUrl: 'https://a/rec.m4s',
-        ),
-      );
-
-      expect(fakeBackend.lastVolume, 100.0);
-      expect(container.read(globalPlayerManagerProvider).volume, 100.0);
-      expect(container.read(globalPlayerManagerProvider).activeOwnerId, 'recommend');
-      expect(container.read(globalPlayerManagerProvider).isFirstFrameRendered, isFalse);
-
-      // 3. 过时的全屏播放器 dispose 调用 stopAudioFor('player:BV1')，绝不能误杀推荐流
-      final stopBefore = fakeBackend.stopCount;
-      manager.stopAudioFor('player:BV1');
-      await Future<void>.delayed(Duration.zero);
-      expect(fakeBackend.stopCount, stopBefore);
-      expect(container.read(globalPlayerManagerProvider).isPlaying, isTrue);
-
-      // 4. 过时 epoch 的 firstFrame 事件不得掀开当前封面
-      fakeBackend.emit(
-        TvBackendEvent(
-          type: TvBackendEventType.firstFrame,
+        // 1. 全屏播放器绑定并静音退出
+        final playerEpoch = await manager.bindOwner('player:BV1');
+        await manager.mountMedia(
+          ownerId: 'player:BV1',
           epoch: playerEpoch,
-        ),
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(container.read(globalPlayerManagerProvider).isFirstFrameRendered, isFalse);
+          videoUrl: 'https://v/1.m4s',
+          audioUrl: 'https://a/1.m4s',
+        );
+        manager.stopAudio();
+        await Future<void>.delayed(Duration.zero);
 
-      // 5. 当前 epoch 的 firstFrame 事件精确掀开封面
-      fakeBackend.emit(
-        TvBackendEvent(
-          type: TvBackendEventType.firstFrame,
-          epoch: fakeBackend.currentEpoch,
-          videoWidth: 1920,
-          videoHeight: 1080,
-        ),
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(container.read(globalPlayerManagerProvider).isFirstFrameRendered, isTrue);
-    });
+        // 2. 推荐流抢占播放器：必须强制复位 volume = 100.0
+        await manager.claimPlayer(
+          ownerId: 'recommend',
+          session: const PlaybackSession(
+            sessionId: 'rec_1',
+            ownerId: 'recommend',
+            videoUrl: 'https://v/rec.m4s',
+            audioUrl: 'https://a/rec.m4s',
+          ),
+        );
+
+        expect(fakeBackend.lastVolume, 100.0);
+        expect(container.read(globalPlayerManagerProvider).volume, 100.0);
+        expect(
+          container.read(globalPlayerManagerProvider).activeOwnerId,
+          'recommend',
+        );
+        expect(
+          container.read(globalPlayerManagerProvider).isFirstFrameRendered,
+          isFalse,
+        );
+
+        // 3. 过时的全屏播放器 dispose 调用 stopAudioFor('player:BV1')，绝不能误杀推荐流
+        final stopBefore = fakeBackend.stopCount;
+        manager.stopAudioFor('player:BV1');
+        await Future<void>.delayed(Duration.zero);
+        expect(fakeBackend.stopCount, stopBefore);
+        expect(container.read(globalPlayerManagerProvider).isPlaying, isTrue);
+
+        // 4. 过时 epoch 的 firstFrame 事件不得掀开当前封面
+        fakeBackend.emit(
+          TvBackendEvent(
+            type: TvBackendEventType.firstFrame,
+            epoch: playerEpoch,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          container.read(globalPlayerManagerProvider).isFirstFrameRendered,
+          isFalse,
+        );
+
+        // 5. 当前 epoch 的 firstFrame 事件精确掀开封面
+        fakeBackend.emit(
+          TvBackendEvent(
+            type: TvBackendEventType.firstFrame,
+            epoch: fakeBackend.currentEpoch,
+            videoWidth: 1920,
+            videoHeight: 1080,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          container.read(globalPlayerManagerProvider).isFirstFrameRendered,
+          isTrue,
+        );
+      },
+    );
   });
 }

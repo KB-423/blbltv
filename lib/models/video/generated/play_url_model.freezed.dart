@@ -292,7 +292,7 @@ as bool,
 /// @nodoc
 mixin _$VideoPlayInfo {
 
- String get bvid; int get cid; String get title; String get playUrl; String get audioUrl; int get currentQn; List<VideoQualityItem> get qualities; int get durationSeconds; int get width; int get height;
+ String get bvid; int get cid; String get title; String get playUrl; List<String> get videoFallbackUrls; String get audioUrl; List<String> get audioFallbackUrls; int get currentQn; List<VideoQualityItem> get qualities; int get durationSeconds; int get width; int get height;
 /// Create a copy of VideoPlayInfo
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -306,20 +306,20 @@ $VideoPlayInfoCopyWith<VideoPlayInfo> get copyWith => _$VideoPlayInfoCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as VideoPlayInfo;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is VideoPlayInfo&&(identical(other.bvid, _this.bvid) || other.bvid == _this.bvid)&&(identical(other.cid, _this.cid) || other.cid == _this.cid)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.playUrl, _this.playUrl) || other.playUrl == _this.playUrl)&&(identical(other.audioUrl, _this.audioUrl) || other.audioUrl == _this.audioUrl)&&(identical(other.currentQn, _this.currentQn) || other.currentQn == _this.currentQn)&&const DeepCollectionEquality().equals(other.qualities, _this.qualities)&&(identical(other.durationSeconds, _this.durationSeconds) || other.durationSeconds == _this.durationSeconds)&&(identical(other.width, _this.width) || other.width == _this.width)&&(identical(other.height, _this.height) || other.height == _this.height));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is VideoPlayInfo&&(identical(other.bvid, _this.bvid) || other.bvid == _this.bvid)&&(identical(other.cid, _this.cid) || other.cid == _this.cid)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.playUrl, _this.playUrl) || other.playUrl == _this.playUrl)&&const DeepCollectionEquality().equals(other.videoFallbackUrls, _this.videoFallbackUrls)&&(identical(other.audioUrl, _this.audioUrl) || other.audioUrl == _this.audioUrl)&&const DeepCollectionEquality().equals(other.audioFallbackUrls, _this.audioFallbackUrls)&&(identical(other.currentQn, _this.currentQn) || other.currentQn == _this.currentQn)&&const DeepCollectionEquality().equals(other.qualities, _this.qualities)&&(identical(other.durationSeconds, _this.durationSeconds) || other.durationSeconds == _this.durationSeconds)&&(identical(other.width, _this.width) || other.width == _this.width)&&(identical(other.height, _this.height) || other.height == _this.height));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as VideoPlayInfo;
-  return Object.hash(runtimeType,_this.bvid,_this.cid,_this.title,_this.playUrl,_this.audioUrl,_this.currentQn,const DeepCollectionEquality().hash(_this.qualities),_this.durationSeconds,_this.width,_this.height);
+  return Object.hash(runtimeType,_this.bvid,_this.cid,_this.title,_this.playUrl,const DeepCollectionEquality().hash(_this.videoFallbackUrls),_this.audioUrl,const DeepCollectionEquality().hash(_this.audioFallbackUrls),_this.currentQn,const DeepCollectionEquality().hash(_this.qualities),_this.durationSeconds,_this.width,_this.height);
 }
 
 @override
 String toString() {
   final _this = this as VideoPlayInfo;
-  return 'VideoPlayInfo(bvid: ${_this.bvid}, cid: ${_this.cid}, title: ${_this.title}, playUrl: ${_this.playUrl}, audioUrl: ${_this.audioUrl}, currentQn: ${_this.currentQn}, qualities: ${_this.qualities}, durationSeconds: ${_this.durationSeconds}, width: ${_this.width}, height: ${_this.height})';
+  return 'VideoPlayInfo(bvid: ${_this.bvid}, cid: ${_this.cid}, title: ${_this.title}, playUrl: ${_this.playUrl}, videoFallbackUrls: ${_this.videoFallbackUrls}, audioUrl: ${_this.audioUrl}, audioFallbackUrls: ${_this.audioFallbackUrls}, currentQn: ${_this.currentQn}, qualities: ${_this.qualities}, durationSeconds: ${_this.durationSeconds}, width: ${_this.width}, height: ${_this.height})';
 }
 
 
@@ -330,7 +330,7 @@ abstract mixin class $VideoPlayInfoCopyWith<$Res>  {
   factory $VideoPlayInfoCopyWith(VideoPlayInfo value, $Res Function(VideoPlayInfo) _then) = _$VideoPlayInfoCopyWithImpl;
 @useResult
 $Res call({
- String bvid, int cid, String title, String playUrl, String audioUrl, int currentQn, List<VideoQualityItem> qualities, int durationSeconds, int width, int height
+ String bvid, int cid, String title, String playUrl, List<String> videoFallbackUrls, String audioUrl, List<String> audioFallbackUrls, int currentQn, List<VideoQualityItem> qualities, int durationSeconds, int width, int height
 });
 
 
@@ -347,14 +347,16 @@ class _$VideoPlayInfoCopyWithImpl<$Res>
 
 /// Create a copy of VideoPlayInfo
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? bvid = null,Object? cid = null,Object? title = null,Object? playUrl = null,Object? audioUrl = null,Object? currentQn = null,Object? qualities = null,Object? durationSeconds = null,Object? width = null,Object? height = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? bvid = null,Object? cid = null,Object? title = null,Object? playUrl = null,Object? videoFallbackUrls = null,Object? audioUrl = null,Object? audioFallbackUrls = null,Object? currentQn = null,Object? qualities = null,Object? durationSeconds = null,Object? width = null,Object? height = null,}) {
   return _then(VideoPlayInfo(
 bvid: null == bvid ? _self.bvid : bvid // ignore: cast_nullable_to_non_nullable
 as String,cid: null == cid ? _self.cid : cid // ignore: cast_nullable_to_non_nullable
 as int,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,playUrl: null == playUrl ? _self.playUrl : playUrl // ignore: cast_nullable_to_non_nullable
-as String,audioUrl: null == audioUrl ? _self.audioUrl : audioUrl // ignore: cast_nullable_to_non_nullable
-as String,currentQn: null == currentQn ? _self.currentQn : currentQn // ignore: cast_nullable_to_non_nullable
+as String,videoFallbackUrls: null == videoFallbackUrls ? _self.videoFallbackUrls : videoFallbackUrls // ignore: cast_nullable_to_non_nullable
+as List<String>,audioUrl: null == audioUrl ? _self.audioUrl : audioUrl // ignore: cast_nullable_to_non_nullable
+as String,audioFallbackUrls: null == audioFallbackUrls ? _self.audioFallbackUrls : audioFallbackUrls // ignore: cast_nullable_to_non_nullable
+as List<String>,currentQn: null == currentQn ? _self.currentQn : currentQn // ignore: cast_nullable_to_non_nullable
 as int,qualities: null == qualities ? _self.qualities : qualities // ignore: cast_nullable_to_non_nullable
 as List<VideoQualityItem>,durationSeconds: null == durationSeconds ? _self.durationSeconds : durationSeconds // ignore: cast_nullable_to_non_nullable
 as int,width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable
@@ -444,10 +446,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String bvid,  int cid,  String title,  String playUrl,  String audioUrl,  int currentQn,  List<VideoQualityItem> qualities,  int durationSeconds,  int width,  int height)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String bvid,  int cid,  String title,  String playUrl,  List<String> videoFallbackUrls,  String audioUrl,  List<String> audioFallbackUrls,  int currentQn,  List<VideoQualityItem> qualities,  int durationSeconds,  int width,  int height)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _VideoPlayInfo() when $default != null:
-return $default(_that.bvid,_that.cid,_that.title,_that.playUrl,_that.audioUrl,_that.currentQn,_that.qualities,_that.durationSeconds,_that.width,_that.height);case _:
+return $default(_that.bvid,_that.cid,_that.title,_that.playUrl,_that.videoFallbackUrls,_that.audioUrl,_that.audioFallbackUrls,_that.currentQn,_that.qualities,_that.durationSeconds,_that.width,_that.height);case _:
   return orElse();
 
 }
@@ -465,10 +467,10 @@ return $default(_that.bvid,_that.cid,_that.title,_that.playUrl,_that.audioUrl,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String bvid,  int cid,  String title,  String playUrl,  String audioUrl,  int currentQn,  List<VideoQualityItem> qualities,  int durationSeconds,  int width,  int height)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String bvid,  int cid,  String title,  String playUrl,  List<String> videoFallbackUrls,  String audioUrl,  List<String> audioFallbackUrls,  int currentQn,  List<VideoQualityItem> qualities,  int durationSeconds,  int width,  int height)  $default,) {final _that = this;
 switch (_that) {
 case _VideoPlayInfo():
-return $default(_that.bvid,_that.cid,_that.title,_that.playUrl,_that.audioUrl,_that.currentQn,_that.qualities,_that.durationSeconds,_that.width,_that.height);case _:
+return $default(_that.bvid,_that.cid,_that.title,_that.playUrl,_that.videoFallbackUrls,_that.audioUrl,_that.audioFallbackUrls,_that.currentQn,_that.qualities,_that.durationSeconds,_that.width,_that.height);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -485,10 +487,10 @@ return $default(_that.bvid,_that.cid,_that.title,_that.playUrl,_that.audioUrl,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String bvid,  int cid,  String title,  String playUrl,  String audioUrl,  int currentQn,  List<VideoQualityItem> qualities,  int durationSeconds,  int width,  int height)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String bvid,  int cid,  String title,  String playUrl,  List<String> videoFallbackUrls,  String audioUrl,  List<String> audioFallbackUrls,  int currentQn,  List<VideoQualityItem> qualities,  int durationSeconds,  int width,  int height)?  $default,) {final _that = this;
 switch (_that) {
 case _VideoPlayInfo() when $default != null:
-return $default(_that.bvid,_that.cid,_that.title,_that.playUrl,_that.audioUrl,_that.currentQn,_that.qualities,_that.durationSeconds,_that.width,_that.height);case _:
+return $default(_that.bvid,_that.cid,_that.title,_that.playUrl,_that.videoFallbackUrls,_that.audioUrl,_that.audioFallbackUrls,_that.currentQn,_that.qualities,_that.durationSeconds,_that.width,_that.height);case _:
   return null;
 
 }
@@ -500,14 +502,28 @@ return $default(_that.bvid,_that.cid,_that.title,_that.playUrl,_that.audioUrl,_t
 @JsonSerializable()
 
 class _VideoPlayInfo implements VideoPlayInfo {
-  const _VideoPlayInfo({this.bvid = '', this.cid = 0, this.title = '', this.playUrl = '', this.audioUrl = '', this.currentQn = 80,  List<VideoQualityItem> qualities = const <VideoQualityItem>[], this.durationSeconds = 0, this.width = 0, this.height = 0}): _qualities = qualities;
+  const _VideoPlayInfo({this.bvid = '', this.cid = 0, this.title = '', this.playUrl = '',  List<String> videoFallbackUrls = const <String>[], this.audioUrl = '',  List<String> audioFallbackUrls = const <String>[], this.currentQn = 80,  List<VideoQualityItem> qualities = const <VideoQualityItem>[], this.durationSeconds = 0, this.width = 0, this.height = 0}): _videoFallbackUrls = videoFallbackUrls,_audioFallbackUrls = audioFallbackUrls,_qualities = qualities;
   factory _VideoPlayInfo.fromJson(Map<String, dynamic> json) => _$VideoPlayInfoFromJson(json);
 
 @override@JsonKey() final  String bvid;
 @override@JsonKey() final  int cid;
 @override@JsonKey() final  String title;
 @override@JsonKey() final  String playUrl;
+ final  List<String> _videoFallbackUrls;
+@override@JsonKey() List<String> get videoFallbackUrls {
+  if (_videoFallbackUrls is EqualUnmodifiableListView) return _videoFallbackUrls;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_videoFallbackUrls);
+}
+
 @override@JsonKey() final  String audioUrl;
+ final  List<String> _audioFallbackUrls;
+@override@JsonKey() List<String> get audioFallbackUrls {
+  if (_audioFallbackUrls is EqualUnmodifiableListView) return _audioFallbackUrls;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_audioFallbackUrls);
+}
+
 @override@JsonKey() final  int currentQn;
  final  List<VideoQualityItem> _qualities;
 @override@JsonKey() List<VideoQualityItem> get qualities {
@@ -533,18 +549,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _VideoPlayInfo&&(identical(other.bvid, bvid) || other.bvid == bvid)&&(identical(other.cid, cid) || other.cid == cid)&&(identical(other.title, title) || other.title == title)&&(identical(other.playUrl, playUrl) || other.playUrl == playUrl)&&(identical(other.audioUrl, audioUrl) || other.audioUrl == audioUrl)&&(identical(other.currentQn, currentQn) || other.currentQn == currentQn)&&const DeepCollectionEquality().equals(other.qualities, _qualities)&&(identical(other.durationSeconds, durationSeconds) || other.durationSeconds == durationSeconds)&&(identical(other.width, width) || other.width == width)&&(identical(other.height, height) || other.height == height));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _VideoPlayInfo&&(identical(other.bvid, bvid) || other.bvid == bvid)&&(identical(other.cid, cid) || other.cid == cid)&&(identical(other.title, title) || other.title == title)&&(identical(other.playUrl, playUrl) || other.playUrl == playUrl)&&const DeepCollectionEquality().equals(other.videoFallbackUrls, _videoFallbackUrls)&&(identical(other.audioUrl, audioUrl) || other.audioUrl == audioUrl)&&const DeepCollectionEquality().equals(other.audioFallbackUrls, _audioFallbackUrls)&&(identical(other.currentQn, currentQn) || other.currentQn == currentQn)&&const DeepCollectionEquality().equals(other.qualities, _qualities)&&(identical(other.durationSeconds, durationSeconds) || other.durationSeconds == durationSeconds)&&(identical(other.width, width) || other.width == width)&&(identical(other.height, height) || other.height == height));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,bvid,cid,title,playUrl,audioUrl,currentQn,const DeepCollectionEquality().hash(_qualities),durationSeconds,width,height);
+    return Object.hash(runtimeType,bvid,cid,title,playUrl,const DeepCollectionEquality().hash(_videoFallbackUrls),audioUrl,const DeepCollectionEquality().hash(_audioFallbackUrls),currentQn,const DeepCollectionEquality().hash(_qualities),durationSeconds,width,height);
 }
 
 @override
 String toString() {
-    return 'VideoPlayInfo(bvid: $bvid, cid: $cid, title: $title, playUrl: $playUrl, audioUrl: $audioUrl, currentQn: $currentQn, qualities: $qualities, durationSeconds: $durationSeconds, width: $width, height: $height)';
+    return 'VideoPlayInfo(bvid: $bvid, cid: $cid, title: $title, playUrl: $playUrl, videoFallbackUrls: $videoFallbackUrls, audioUrl: $audioUrl, audioFallbackUrls: $audioFallbackUrls, currentQn: $currentQn, qualities: $qualities, durationSeconds: $durationSeconds, width: $width, height: $height)';
 }
 
 
@@ -555,7 +571,7 @@ abstract mixin class _$VideoPlayInfoCopyWith<$Res> implements $VideoPlayInfoCopy
   factory _$VideoPlayInfoCopyWith(_VideoPlayInfo value, $Res Function(_VideoPlayInfo) _then) = __$VideoPlayInfoCopyWithImpl;
 @override @useResult
 $Res call({
- String bvid, int cid, String title, String playUrl, String audioUrl, int currentQn, List<VideoQualityItem> qualities, int durationSeconds, int width, int height
+ String bvid, int cid, String title, String playUrl, List<String> videoFallbackUrls, String audioUrl, List<String> audioFallbackUrls, int currentQn, List<VideoQualityItem> qualities, int durationSeconds, int width, int height
 });
 
 
@@ -572,14 +588,16 @@ class __$VideoPlayInfoCopyWithImpl<$Res>
 
 /// Create a copy of VideoPlayInfo
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? bvid = null,Object? cid = null,Object? title = null,Object? playUrl = null,Object? audioUrl = null,Object? currentQn = null,Object? qualities = null,Object? durationSeconds = null,Object? width = null,Object? height = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? bvid = null,Object? cid = null,Object? title = null,Object? playUrl = null,Object? videoFallbackUrls = null,Object? audioUrl = null,Object? audioFallbackUrls = null,Object? currentQn = null,Object? qualities = null,Object? durationSeconds = null,Object? width = null,Object? height = null,}) {
   return _then(_VideoPlayInfo(
 bvid: null == bvid ? _self.bvid : bvid // ignore: cast_nullable_to_non_nullable
 as String,cid: null == cid ? _self.cid : cid // ignore: cast_nullable_to_non_nullable
 as int,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,playUrl: null == playUrl ? _self.playUrl : playUrl // ignore: cast_nullable_to_non_nullable
-as String,audioUrl: null == audioUrl ? _self.audioUrl : audioUrl // ignore: cast_nullable_to_non_nullable
-as String,currentQn: null == currentQn ? _self.currentQn : currentQn // ignore: cast_nullable_to_non_nullable
+as String,videoFallbackUrls: null == videoFallbackUrls ? _self._videoFallbackUrls : videoFallbackUrls // ignore: cast_nullable_to_non_nullable
+as List<String>,audioUrl: null == audioUrl ? _self.audioUrl : audioUrl // ignore: cast_nullable_to_non_nullable
+as String,audioFallbackUrls: null == audioFallbackUrls ? _self._audioFallbackUrls : audioFallbackUrls // ignore: cast_nullable_to_non_nullable
+as List<String>,currentQn: null == currentQn ? _self.currentQn : currentQn // ignore: cast_nullable_to_non_nullable
 as int,qualities: null == qualities ? _self._qualities : qualities // ignore: cast_nullable_to_non_nullable
 as List<VideoQualityItem>,durationSeconds: null == durationSeconds ? _self.durationSeconds : durationSeconds // ignore: cast_nullable_to_non_nullable
 as int,width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable

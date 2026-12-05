@@ -108,15 +108,15 @@ class GlobalPlayerKernelState {
       activeSession: activeSession ?? this.activeSession,
       isPlaying: isPlaying ?? this.isPlaying,
       isBuffering: isBuffering ?? this.isBuffering,
-      isFirstFrameRendered:
-          isFirstFrameRendered ?? this.isFirstFrameRendered,
+      isFirstFrameRendered: isFirstFrameRendered ?? this.isFirstFrameRendered,
       isCompleted: isCompleted ?? this.isCompleted,
       position: position ?? this.position,
       duration: duration ?? this.duration,
       speed: speed ?? this.speed,
       volume: volume ?? this.volume,
-      snapshotBytes:
-          clearSnapshot ? null : (snapshotBytes ?? this.snapshotBytes),
+      snapshotBytes: clearSnapshot
+          ? null
+          : (snapshotBytes ?? this.snapshotBytes),
       pendingCoverUrl: clearPendingCover
           ? null
           : (pendingCoverUrl ?? this.pendingCoverUrl),
@@ -131,8 +131,8 @@ class GlobalPlayerKernelState {
 /// 全局单例播放器管理提供者
 final globalPlayerManagerProvider =
     NotifierProvider<GlobalPlayerManager, GlobalPlayerKernelState>(
-  GlobalPlayerManager.new,
-);
+      GlobalPlayerManager.new,
+    );
 
 /// 全局单例播放内核（基于 Android 原生 Media3 ExoPlayer + 串行单通道状态机）。
 ///
@@ -145,8 +145,9 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
   static TvPlayerBackend? debugOverrideBackend;
   static bool debugDisableNativeChannel = false;
 
-  static const MethodChannel _lifecycleChannel =
-      MethodChannel('cloud.kitasaitamablues.bili_tv/lifecycle');
+  static const MethodChannel _lifecycleChannel = MethodChannel(
+    'cloud.kitasaitamablues.bili_tv/lifecycle',
+  );
 
   TvPlayerBackend? _backend;
   StreamSubscription<TvBackendEvent>? _backendSub;
@@ -221,7 +222,8 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
 
   void _initKernel() {
     if (_backend != null) return;
-    final backend = debugOverrideBackend ??
+    final backend =
+        debugOverrideBackend ??
         ((Platform.isAndroid && !debugDisableNativeChannel)
             ? MethodChannelTvPlayerBackend()
             : NoopTvPlayerBackend());
@@ -279,11 +281,13 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
           _lastVideoWidth = event.videoWidth;
           _lastVideoHeight = event.videoHeight;
         }
-        final bool unlockFirstFrame = !state.isFirstFrameRendered &&
+        final bool unlockFirstFrame =
+            !state.isFirstFrameRendered &&
             (event.firstFrameRendered ||
                 (event.isPlaying &&
                     event.position > Duration.zero &&
-                    (_lastVideoWidth > 0 || state.activeSession?.isLive == true)));
+                    (_lastVideoWidth > 0 ||
+                        state.activeSession?.isLive == true)));
 
         state = state.copyWith(
           position: event.position,
@@ -292,8 +296,9 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
               : state.duration,
           isPlaying: event.isPlaying,
           isBuffering: event.isBuffering,
-          isFirstFrameRendered:
-              unlockFirstFrame ? true : state.isFirstFrameRendered,
+          isFirstFrameRendered: unlockFirstFrame
+              ? true
+              : state.isFirstFrameRendered,
           clearPendingCover: unlockFirstFrame,
           clearError: unlockFirstFrame,
         );
@@ -365,6 +370,8 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
     required int epoch,
     required String? videoUrl,
     String? audioUrl,
+    List<String> videoFallbackUrls = const <String>[],
+    List<String> audioFallbackUrls = const <String>[],
     bool embeddedAudio = false,
     Duration startPosition = Duration.zero,
     bool autoPlay = true,
@@ -417,7 +424,9 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
         currentIndex: existing?.currentIndex ?? 0,
         currentVideo: existing?.currentVideo,
         videoUrl: videoUrl,
+        videoFallbackUrls: videoFallbackUrls,
         audioUrl: audioUrl,
+        audioFallbackUrls: audioFallbackUrls,
         coverUrl: existing?.coverUrl,
         lastPosition: startPosition,
         quality: existing?.quality ?? 80,
@@ -445,6 +454,8 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
         epoch: epoch,
         videoUrl: hasVideo ? videoUrl! : (audioUrl ?? ''),
         audioUrl: hasVideo ? audioUrl : null,
+        videoFallbackUrls: hasVideo ? videoFallbackUrls : const <String>[],
+        audioFallbackUrls: audioFallbackUrls,
         headers: headers,
         startPosition: startPosition,
         autoPlay: autoPlay,
@@ -515,6 +526,8 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
         epoch: epoch,
         videoUrl: videoUrl,
         audioUrl: session.audioUrl,
+        videoFallbackUrls: session.videoFallbackUrls,
+        audioFallbackUrls: session.audioFallbackUrls,
         headers: headers,
         startPosition: session.lastPosition,
         autoPlay: autoPlay,
@@ -532,8 +545,7 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
     required String ownerId,
     required PlaybackSession session,
     bool autoPlay = true,
-  }) =>
-      claimPlayer(ownerId: ownerId, session: session, autoPlay: autoPlay);
+  }) => claimPlayer(ownerId: ownerId, session: session, autoPlay: autoPlay);
 
   /// 切换视频前第 0 毫秒接管封面并中止旧流声画。
   void prepareForSwitch({
@@ -703,10 +715,7 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
       _activeMountEpoch = _ownerEpoch;
       _hasLoadedMedia = false;
       await _backend?.stop(hideSurface: true);
-      state = state.copyWith(
-        isPlaying: false,
-        isFirstFrameRendered: false,
-      );
+      state = state.copyWith(isPlaying: false, isFirstFrameRendered: false);
     });
   }
 
@@ -716,10 +725,7 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
       _activeMountEpoch = _ownerEpoch;
       _hasLoadedMedia = false;
       await _backend?.stop(hideSurface: true);
-      state = state.copyWith(
-        isPlaying: false,
-        isFirstFrameRendered: false,
-      );
+      state = state.copyWith(isPlaying: false, isFirstFrameRendered: false);
     });
   }
 
@@ -749,7 +755,9 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
       actualRenderedFps: 0.0,
       width: _lastVideoWidth,
       height: _lastVideoHeight,
-      sourceColorSpace: qn == 126 ? 'Dolby Vision' : (qn == 125 ? 'HDR10/HLG' : 'SDR BT.709'),
+      sourceColorSpace: qn == 126
+          ? 'Dolby Vision'
+          : (qn == 125 ? 'HDR10/HLG' : 'SDR BT.709'),
       colorRenderMode: 'Native SurfaceView (Zero-Copy)',
       bitrate: 'DASH Auto',
       isPlaying: state.isPlaying,

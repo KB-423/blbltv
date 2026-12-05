@@ -5,12 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// 底层播放引擎向上汇报的标准化事件类型。
-enum TvBackendEventType {
-  state,
-  firstFrame,
-  completed,
-  error,
-}
+enum TvBackendEventType { state, firstFrame, completed, error }
 
 /// 底层播放引擎的标准化状态/事件消息。
 class TvBackendEvent {
@@ -52,6 +47,8 @@ abstract class TvPlayerBackend {
     required int epoch,
     required String videoUrl,
     String? audioUrl,
+    List<String> videoFallbackUrls = const <String>[],
+    List<String> audioFallbackUrls = const <String>[],
     Map<String, String> headers = const {},
     Duration startPosition = Duration.zero,
     bool autoPlay = true,
@@ -84,10 +81,12 @@ abstract class TvPlayerBackend {
 
 /// Android 原生 Media3 (ExoPlayer) 通道实现。
 class MethodChannelTvPlayerBackend implements TvPlayerBackend {
-  static const MethodChannel _methodChannel =
-      MethodChannel('cloud.kitasaitamablues.bili_tv/media3_player');
-  static const EventChannel _eventChannel =
-      EventChannel('cloud.kitasaitamablues.bili_tv/media3_events');
+  static const MethodChannel _methodChannel = MethodChannel(
+    'cloud.kitasaitamablues.bili_tv/media3_player',
+  );
+  static const EventChannel _eventChannel = EventChannel(
+    'cloud.kitasaitamablues.bili_tv/media3_events',
+  );
 
   final StreamController<TvBackendEvent> _eventController =
       StreamController<TvBackendEvent>.broadcast();
@@ -126,10 +125,7 @@ class MethodChannelTvPlayerBackend implements TvPlayerBackend {
         break;
       case 'completed':
         _eventController.add(
-          TvBackendEvent(
-            type: TvBackendEventType.completed,
-            epoch: epoch,
-          ),
+          TvBackendEvent(type: TvBackendEventType.completed, epoch: epoch),
         );
         break;
       case 'error':
@@ -182,6 +178,8 @@ class MethodChannelTvPlayerBackend implements TvPlayerBackend {
     required int epoch,
     required String videoUrl,
     String? audioUrl,
+    List<String> videoFallbackUrls = const <String>[],
+    List<String> audioFallbackUrls = const <String>[],
     Map<String, String> headers = const {},
     Duration startPosition = Duration.zero,
     bool autoPlay = true,
@@ -196,6 +194,8 @@ class MethodChannelTvPlayerBackend implements TvPlayerBackend {
       'epoch': epoch,
       'videoUrl': videoUrl,
       'audioUrl': audioUrl,
+      'videoFallbackUrls': videoFallbackUrls,
+      'audioFallbackUrls': audioFallbackUrls,
       'headers': headers,
       'startPositionMs': startPosition.inMilliseconds,
       'autoPlay': autoPlay,
@@ -231,8 +231,8 @@ class MethodChannelTvPlayerBackend implements TvPlayerBackend {
 
   @override
   Future<void> setSurfaceFit(BoxFit fit) => _safeInvoke('setSurfaceFit', {
-        'fitMode': fit == BoxFit.cover ? 'cover' : 'contain',
-      });
+    'fitMode': fit == BoxFit.cover ? 'cover' : 'contain',
+  });
 
   @override
   Future<void> setSurfaceVisible(bool visible) =>
@@ -261,6 +261,8 @@ class NoopTvPlayerBackend implements TvPlayerBackend {
     required int epoch,
     required String videoUrl,
     String? audioUrl,
+    List<String> videoFallbackUrls = const <String>[],
+    List<String> audioFallbackUrls = const <String>[],
     Map<String, String> headers = const {},
     Duration startPosition = Duration.zero,
     bool autoPlay = true,

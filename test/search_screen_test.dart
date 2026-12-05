@@ -7,6 +7,7 @@ import 'package:bili_tv/models/video/video_item_model.dart';
 import 'package:bili_tv/features/search/presentation/providers/search_provider.dart';
 import 'package:bili_tv/features/search/presentation/providers/search_state.dart';
 import 'package:bili_tv/features/search/presentation/screens/tv_search_screen.dart';
+import 'package:bili_tv/core/services/tv_ime_service.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
 import 'package:bili_tv/features/main/presentation/widgets/tv_top_bar.dart';
 import 'package:bili_tv/features/user/presentation/providers/auth_provider.dart';
@@ -58,6 +59,31 @@ class _StaticAuthNotifier extends AuthNotifier {
   AuthState build() => const AuthState(isCheckingLogin: false);
 }
 
+class _FakeTvImeGateway implements TvImeGateway {
+  _FakeTvImeGateway({this.showResult = const TvImeShown()});
+
+  final TvImeResult showResult;
+  int showCount = 0;
+  int hideCount = 0;
+
+  @override
+  Future<TvImeResult> show() async {
+    showCount++;
+    return showResult;
+  }
+
+  @override
+  Future<TvImeResult> hide() async {
+    hideCount++;
+    return const TvImeHidden();
+  }
+
+  @override
+  Future<TvImeResult> openDiagnostics() async {
+    return const TvImeDiagnosticsOpened();
+  }
+}
+
 void main() {
   testWidgets('TvSearchScreen input, hot words and video results test', (
     WidgetTester tester,
@@ -69,10 +95,14 @@ void main() {
     final fakeNotifier = _FakeSearchNotifier(
       const SearchState(hotWords: ['黑神话悟空', '2026新番', '4K风景演示']),
     );
+    final imeGateway = _FakeTvImeGateway();
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [searchProvider.overrideWith(() => fakeNotifier)],
+        overrides: [
+          searchProvider.overrideWith(() => fakeNotifier),
+          tvImeGatewayProvider.overrideWithValue(imeGateway),
+        ],
         child: MaterialApp(
           builder: TvFocusRoot.wrap(),
           home: const TvSearchScreen(),
@@ -126,12 +156,14 @@ void main() {
     final fakeNotifier = _FakeSearchNotifier(
       const SearchState(hotWords: ['黑神话悟空', '2026新番']),
     );
+    final imeGateway = _FakeTvImeGateway();
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           searchProvider.overrideWith(() => fakeNotifier),
           authProvider.overrideWith(_StaticAuthNotifier.new),
+          tvImeGatewayProvider.overrideWithValue(imeGateway),
         ],
         child: MaterialApp(
           builder: TvFocusRoot.wrap(),
@@ -160,7 +192,7 @@ void main() {
     await tester.pump();
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchTextField');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
 
     TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
     await tester.pump();
@@ -173,13 +205,147 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(FocusManager.instance.primaryFocus, isNot(same(beforeDown)));
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchTextField');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
 
     TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
     await tester.pump();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
+  });
+
+  testWidgets('search input opens IME and exits editing with D-Pad or back', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final fakeNotifier = _FakeSearchNotifier(
+      const SearchState(hotWords: ['黑神话悟空', '2026新番']),
+    );
+    final imeGateway = _FakeTvImeGateway();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          searchProvider.overrideWith(() => fakeNotifier),
+          authProvider.overrideWith(_StaticAuthNotifier.new),
+          tvImeGatewayProvider.overrideWithValue(imeGateway),
+        ],
+        child: MaterialApp(
+          builder: TvFocusRoot.wrap(),
+          home: TvBackRoot(
+            child: Scaffold(
+              body: Column(
+                children: [
+                  const TvTopHeader(currentPath: RoutePaths.search),
+                  const Expanded(child: TvSearchScreen()),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
+    expect(imeGateway.showCount, 0);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchTextField');
+    expect(imeGateway.showCount, 1);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+
+    expect(
+      TvFocusRuntime.current?.diagnosticsSnapshot.currentTargetKey,
+      'search.hot.1.黑神话悟空',
+    );
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'TopSearchAction');
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchTextField');
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
+    expect(imeGateway.hideCount, greaterThan(0));
+  });
+
+  testWidgets('search input reports an unavailable TV IME', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final fakeNotifier = _FakeSearchNotifier(
+      const SearchState(hotWords: ['黑神话悟空']),
+    );
+    final imeGateway = _FakeTvImeGateway(
+      showResult: const TvImeUnavailable(TvImeFailureCode.platformError),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          searchProvider.overrideWith(() => fakeNotifier),
+          tvImeGatewayProvider.overrideWithValue(imeGateway),
+        ],
+        child: MaterialApp(
+          builder: TvFocusRoot.wrap(),
+          home: const Scaffold(body: TvSearchScreen()),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(find.text('电视输入法暂未响应，请检查系统输入法设置后重试'), findsOneWidget);
   });
 }

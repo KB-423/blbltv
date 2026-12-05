@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
+import android.view.View
+import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.TransparencyMode
@@ -26,6 +28,16 @@ class MainActivity : FlutterActivity() {
 
     private var media3PlayerManager: TvMedia3PlayerManager? = null
     private var lifecycleChannel: MethodChannel? = null
+
+    private fun isImeVisible(view: View): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return view.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+        }
+        val visibleFrame = android.graphics.Rect()
+        view.getWindowVisibleDisplayFrame(visibleFrame)
+        val rootHeight = view.rootView.height
+        return rootHeight > 0 && rootHeight - visibleFrame.bottom > rootHeight * 0.15
+    }
 
     override fun getTransparencyMode(): TransparencyMode {
         return TransparencyMode.transparent
@@ -181,16 +193,79 @@ class MainActivity : FlutterActivity() {
                 "showIme" -> {
                     Handler(Looper.getMainLooper()).postDelayed({
                         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                        if (imm == null) {
+                            result.success(false)
+                            return@postDelayed
+                        }
+
                         val view = currentFocus ?: window.decorView
-                        imm?.showSoftInput(view, InputMethodManager.SHOW_FORCED)
-                    }, 100)
-                    result.success(true)
+                        if (!view.hasFocus() && view.isFocusable) {
+                            view.requestFocus()
+                        }
+
+                        fun showWithRetry(remainingAttempts: Int, canToggle: Boolean) {
+                            if (isImeVisible(view)) {
+                                result.success(true)
+                                return
+                            }
+                            if (remainingAttempts > 0) {
+                                imm.showSoftInput(view, InputMethodManager.SHOW_FORCED)
+                                Handler(Looper.getMainLooper()).postDelayed(
+                                    { showWithRetry(remainingAttempts - 1, canToggle) },
+                                    80
+                                )
+                                return
+                            }
+
+                            if (canToggle) {
+                                // Some TV firmwares ignore showSoftInput even after the
+                                // input connection is active. Toggle once before failing.
+                                imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
+                                Handler(Looper.getMainLooper()).postDelayed(
+                                    { showWithRetry(4, false) },
+                                    80
+                                )
+                                return
+                            }
+                            result.success(false)
+                        }
+
+                        imm.showSoftInput(view, InputMethodManager.SHOW_FORCED)
+                        Handler(Looper.getMainLooper()).postDelayed(
+                            {
+                                showWithRetry(4, true)
+                            },
+                            80
+                        )
+                    }, 120)
                 }
                 "hideIme" -> {
                     val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                     val view = currentFocus ?: window.decorView
-                    imm?.hideSoftInputFromWindow(view.windowToken, 0)
-                    result.success(true)
+                    if (imm == null) {
+                        result.success(false)
+                    } else {
+                        val hidden = imm.hideSoftInputFromWindow(view.windowToken, 0)
+                        result.success(hidden || !isImeVisible(view))
+                    }
+                }
+                "openImeDiagnostics" -> {
+                    try {
+                        startActivity(
+                            android.content.Intent(
+                                this,
+                                ImeDiagnosticsActivity::class.java
+                            )
+                        )
+                        result.success(true)
+                    } catch (error: Exception) {
+                        android.util.Log.e(
+                            "TvImeBridge",
+                            "Unable to open native IME diagnostics",
+                            error
+                        )
+                        result.success(false)
+                    }
                 }
                 else -> result.notImplemented()
             }

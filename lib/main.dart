@@ -5,6 +5,7 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'core/services/codec_capability_service.dart';
 import 'core/services/display_capability_service.dart';
 import 'core/services/tv_focus_tracker.dart';
+import 'core/services/tv_ime_service.dart';
 import 'core/services/tv_log_service.dart';
 import 'core/storage/storage_service.dart';
 import 'core/theme/tv_theme.dart';
@@ -12,6 +13,7 @@ import 'core/tv_focus/tv_focus.dart';
 import 'core/tv_ui/material/tv_material_theme.dart';
 import 'features/main/presentation/providers/nav_rail_focus_provider.dart';
 import 'features/splash/presentation/widgets/tv_splash_page.dart';
+import 'native/method_channel_tv_ime_gateway.dart';
 import 'router/app_router.dart';
 import 'router/route_paths.dart';
 import 'widgets/tv_status_view.dart';
@@ -115,6 +117,9 @@ class _BiliTvBootstrapState extends State<_BiliTvBootstrap> {
           storageServiceProvider.overrideWithValue(dependencies.storage),
           rawDisplayCapabilityProvider.overrideWithValue(dependencies.display),
           codecCapabilityProvider.overrideWithValue(dependencies.codec),
+          tvImeGatewayProvider.overrideWithValue(
+            const MethodChannelTvImeGateway(),
+          ),
         ],
         child: const BiliTvApp(),
       );
@@ -173,7 +178,7 @@ class BiliTvApp extends ConsumerWidget {
     };
 
     return MaterialApp.router(
-      title: 'Bili for TV',
+      title: '云视听小电视',
       debugShowCheckedModeBanner: false,
       theme: TvTheme.darkTheme,
       themeAnimationStyle: AnimationStyle.noAnimation,
