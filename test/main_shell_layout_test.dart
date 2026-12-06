@@ -502,12 +502,23 @@ void main() {
         expect(find.byType(TvTopHeader), findsOneWidget);
         expect(find.byType(TvCategoryBar), findsNothing);
         expect(find.text('BILI TV'), findsNothing);
-        expect(find.text('搜索'), findsNothing);
-        expect(find.text('历史'), findsNothing);
-        expect(find.text('推荐'), findsOneWidget);
+        // 缩略态下左侧主导航与工具按钮在动画下收起（opacity = 0），仅保留右侧头像与时间
+        final navOpacity = tester.widget<AnimatedOpacity>(
+          find.descendant(
+            of: find.byType(TvTopHeader),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        );
+        expect(navOpacity.opacity, 0.0);
+        expect(find.byKey(const Key('home_child_content')), findsOneWidget);
+
+        // 恢复展开后可立即重落焦同一 FocusNode
+        container.read(topBarDisplayModeProvider.notifier).showFull();
+        await tester.pump(const Duration(milliseconds: 300));
+        TvFocusCoordinator.instance.focusTo(TvFocusId.navRecommend);
+        await tester.pump();
         expect(FocusManager.instance.primaryFocus, same(focusedBeforeCompact));
         expect(focusedBeforeCompact!.hasFocus, isTrue);
-        expect(find.byKey(const Key('home_child_content')), findsOneWidget);
 
         // hidden 才卸载命令栏，页面内容保持挂载。
         container.read(topBarDisplayModeProvider.notifier).hide();

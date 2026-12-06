@@ -360,6 +360,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                           return;
                         }
                         notifier.resetIdleTimer();
+                        ref.read(topBarDisplayModeProvider.notifier).showCompact();
                         notifier.scheduleHoverPlay(index);
                       } else {
                         // [SPEC-001] 移开该卡片时立即取消悬停切播
@@ -391,8 +392,8 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                     onSelect: () {
                       notifier.cancelHoverPlay();
                       if (isCurrentPlaying) {
-                        // [SPEC-002] 已经在播放中：按 OK 切换 播放/暂停，绝不重新拉流打烂音画同步
-                        notifier.togglePlay();
+                        // 当前已在播放该视频：按 OK 隐藏导轨进入纯享全屏，不暂停播放
+                        notifier.enterPurePlayback();
                       } else {
                         notifier.playAt(index);
                       }

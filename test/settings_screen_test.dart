@@ -27,6 +27,16 @@ class _FakeTvImeGateway implements TvImeGateway {
     openDiagnosticsCount++;
     return openResult;
   }
+
+  @override
+  Stream<TvInlineImeEvent> get inlineEvents => const Stream.empty();
+
+  @override
+  Future<TvImeResult> startInline({String initialText = ''}) async =>
+      const TvImeShown();
+
+  @override
+  Future<void> stopInline() async {}
 }
 
 void main() {

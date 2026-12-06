@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,8 +65,28 @@ class _FakeTvImeGateway implements TvImeGateway {
   _FakeTvImeGateway({this.showResult = const TvImeShown()});
 
   final TvImeResult showResult;
+  final StreamController<TvInlineImeEvent> _inlineController =
+      StreamController<TvInlineImeEvent>.broadcast();
   int showCount = 0;
   int hideCount = 0;
+  int startInlineCount = 0;
+  int stopInlineCount = 0;
+
+  void emitInline(TvInlineImeEvent event) => _inlineController.add(event);
+
+  @override
+  Stream<TvInlineImeEvent> get inlineEvents => _inlineController.stream;
+
+  @override
+  Future<TvImeResult> startInline({String initialText = ''}) async {
+    startInlineCount++;
+    return showResult;
+  }
+
+  @override
+  Future<void> stopInline() async {
+    stopInlineCount++;
+  }
 
   @override
   Future<TvImeResult> show() async {
@@ -113,11 +135,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // 验证搜索标题、输入框、热搜推荐词
-    expect(find.text('全站搜索'), findsOneWidget);
+    // 验证搜索输入框与热搜推荐词（无冗余大标题与探索占位卡片）
+    expect(find.byType(TextField), findsOneWidget);
     expect(find.text('黑神话悟空'), findsOneWidget);
     expect(find.text('2026新番'), findsOneWidget);
-    expect(find.text('探索精彩视频'), findsOneWidget);
+    expect(find.text('探索精彩视频'), findsNothing);
 
     // 点击热搜推荐词 “黑神话悟空”
     await tester.tap(find.text('黑神话悟空'));
@@ -253,7 +275,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
-    expect(imeGateway.showCount, 0);
+    expect(imeGateway.startInlineCount, 0);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
     await tester.pump();
@@ -261,12 +283,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
 
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchTextField');
-    expect(imeGateway.showCount, 1);
+    expect(imeGateway.startInlineCount, 1);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    // 隐形原生 EditText 实时同步输入文本
+    imeGateway.emitInline(const TvInlineImeTextChanged('塞尔达'));
     await tester.pump();
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      '塞尔达',
+    );
+
+    // 编辑态按向下键切走焦点到热搜词
+    imeGateway.emitInline(const TvInlineImeExited('down'));
     await tester.pump();
 
     expect(
@@ -286,9 +314,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
-    await tester.pump();
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+    // 编辑态按向上键切走焦点到顶栏搜索项
+    imeGateway.emitInline(const TvInlineImeExited('up'));
     await tester.pump();
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'TopSearchAction');
 
@@ -303,14 +330,26 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchTextField');
 
-    await tester.binding.handlePopRoute();
+    // 编辑态按向右键切走焦点到清除或搜索按钮
+    imeGateway.emitInline(const TvInlineImeExited('right'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 20));
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchClearAction');
 
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
-    expect(imeGateway.hideCount, greaterThan(0));
+    // 重新进入编辑态并提交搜索
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    imeGateway.emitInline(const TvInlineImeSubmitted('塞尔达'));
+    await tester.pump();
+    expect(fakeNotifier.searchCallCount, 1);
+    expect(fakeNotifier.lastQuery, '塞尔达');
+    expect(imeGateway.stopInlineCount, greaterThan(0));
   });
 
   testWidgets('search input reports an unavailable TV IME', (tester) async {

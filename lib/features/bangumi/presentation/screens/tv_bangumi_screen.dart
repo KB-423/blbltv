@@ -7,7 +7,6 @@ import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_image.dart';
-import '../../../../widgets/tv_page_header.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
@@ -89,14 +88,13 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
     final feedState = ref.watch(bangumiFeedProvider);
 
     return TvScaffold(
-      header: TvPageHeader(
-        eyebrow: '番剧与影视',
-        title: '追番 / 影视',
-        description: '新番连载与电影片单',
-        trailing: TvFocusGroup(
+      header: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: TvFocusGroup(
           horizontalEdge: TvEdgeBehavior.stop,
           verticalEdge: TvEdgeBehavior.leave,
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               TvButton(
                 stableKey: 'bangumi.refresh',

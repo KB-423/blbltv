@@ -247,7 +247,7 @@ void main() {
     }
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
-    expect(container.read(topBarDisplayModeProvider), TopBarDisplayMode.full);
+    expect(container.read(topBarDisplayModeProvider), TopBarDisplayMode.compact);
 
     final firstRailIndex = focusTrail.indexWhere(
       (label) => label?.startsWith('RecommendRailCard_') ?? false,

@@ -4,12 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/services/codec_capability_service.dart';
 import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/services/tv_ime_service.dart';
 import '../../../../core/storage/storage_service.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
-import '../../../../widgets/tv_page_header.dart';
+import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../user/presentation/providers/auth_provider.dart';
 
@@ -22,8 +25,29 @@ class TvSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
-  static const List<int> _qualityOptions = [120, 112, 80, 64];
   final TvLazyListState _settingsListState = TvLazyListState();
+
+  List<int> _availableQualityOptions(
+    DisplayHdrCapability displayCap,
+    DeviceCodecCapability codecCap,
+  ) {
+    return <int>[
+      if (displayCap.hasDolbyVision && codecCap.supports4k) 126,
+      if (displayCap.isHdrSupported && codecCap.supports4k) 125,
+      if (codecCap.supports4k) 120,
+      112,
+      80,
+      64,
+    ];
+  }
+
+  int _resolveEffectiveQn(int storedQn, List<int> available) {
+    if (available.contains(storedQn)) return storedQn;
+    for (final qn in available) {
+      if (qn <= storedQn) return qn;
+    }
+    return available.last;
+  }
 
   @override
   void dispose() {
@@ -33,6 +57,10 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
 
   String _getQualityName(int qn) {
     switch (qn) {
+      case 126:
+        return '杜比视界 (HDR 硬件直通)';
+      case 125:
+        return 'HDR 真彩 (10-bit 硬件直通)';
       case 120:
         return '4K 超清 (大会员专享)';
       case 112:
@@ -48,6 +76,10 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
 
   String _getQualityBadge(int qn) {
     switch (qn) {
+      case 126:
+        return '杜比视界';
+      case 125:
+        return 'HDR 真彩';
       case 120:
         return '4K 超清';
       case 112:
@@ -91,7 +123,15 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
     final storage = ref.watch(storageServiceProvider);
     final authState = ref.watch(authProvider);
     final displayCapability = ref.watch(displayCapabilityProvider);
-    final currentQn = storage.preferredQuality;
+    final codecCapability = ref.watch(codecCapabilityProvider);
+    final availableQualities = _availableQualityOptions(
+      displayCapability,
+      codecCapability,
+    );
+    final currentQn = _resolveEffectiveQn(
+      storage.preferredQuality,
+      availableQualities,
+    );
     final settingsItems = <Widget>[
       _buildInteractiveCard(
         title: '显示设备 HDR / 杜比视界支持',
@@ -142,9 +182,9 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
         badge: _getQualityBadge(currentQn),
         badgeColor: tokens.accentCool,
         onSelect: () async {
-          final currentIndex = _qualityOptions.indexOf(currentQn);
-          final nextIndex = (currentIndex + 1) % _qualityOptions.length;
-          final nextQn = _qualityOptions[nextIndex];
+          final currentIndex = availableQualities.indexOf(currentQn);
+          final nextIndex = (currentIndex + 1) % availableQualities.length;
+          final nextQn = availableQualities[nextIndex];
           await storage.setPreferredQuality(nextQn);
           if (!mounted) return;
           setState(() {});
@@ -182,6 +222,15 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
             if (!mounted) return;
             _showNotice('已退出当前账号登录');
           },
+        )
+      else
+        _buildInteractiveCard(
+          title: '账号登录',
+          subtitle: '扫码登录同步历史、收藏与追番',
+          icon: Icons.qr_code_2_rounded,
+          badge: '去登录',
+          badgeColor: tokens.accent,
+          onSelect: () => context.go(RoutePaths.user),
         ),
       _buildInteractiveCard(
         title: '关于 bilibilibili TV',
@@ -196,11 +245,6 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
     ];
 
     return TvScaffold(
-      header: const TvPageHeader(
-        eyebrow: '播放与系统',
-        title: '系统与播放设置',
-        description: '调整大屏画质、硬件解码与账号偏好',
-      ),
       body: TvLazyColumn(
         state: _settingsListState,
         itemCount: settingsItems.length,

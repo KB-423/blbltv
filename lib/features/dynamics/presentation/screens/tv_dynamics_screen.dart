@@ -8,7 +8,6 @@ import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_image.dart';
-import '../../../../widgets/tv_page_header.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
@@ -133,14 +132,6 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
     return TvFocusMemoryBoundary(
       controller: _contentFocusMemory,
       child: TvScaffold(
-        header: TvPageHeader(
-          eyebrow: 'FOLLOWING',
-          title: '动态',
-          description: authState.isLoggedIn
-              ? '关注 UP 主的投稿、图文与直播更新'
-              : '登录后查看你关注的人最近分享了什么',
-          trailing: const _FollowingBadge(),
-        ),
         body: _animatedBodySwitch(
           context,
           authState.isLoggedIn

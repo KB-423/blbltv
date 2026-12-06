@@ -8,7 +8,7 @@ sealed class TvImeResult {
   const TvImeResult();
 }
 
-/// The platform IME window is visible.
+/// The platform IME window is visible or inline native proxy started.
 final class TvImeShown extends TvImeResult {
   const TvImeShown();
 }
@@ -30,6 +30,29 @@ final class TvImeUnavailable extends TvImeResult {
   final TvImeFailureCode code;
 }
 
+/// Events emitted by the invisible Android-native inline EditText proxy.
+sealed class TvInlineImeEvent {
+  const TvInlineImeEvent();
+}
+
+final class TvInlineImeTextChanged extends TvInlineImeEvent {
+  const TvInlineImeTextChanged(this.text);
+
+  final String text;
+}
+
+final class TvInlineImeSubmitted extends TvInlineImeEvent {
+  const TvInlineImeSubmitted(this.text);
+
+  final String text;
+}
+
+final class TvInlineImeExited extends TvInlineImeEvent {
+  const TvInlineImeExited(this.direction);
+
+  final String direction;
+}
+
 /// Capability boundary for showing and hiding the platform IME.
 abstract interface class TvImeGateway {
   /// Requests the platform IME and reports whether it became visible.
@@ -40,6 +63,15 @@ abstract interface class TvImeGateway {
 
   /// Opens the Android-native keyboard diagnostics page.
   Future<TvImeResult> openDiagnostics();
+
+  /// Stream of live text, submit, and directional-exit events from the invisible native EditText.
+  Stream<TvInlineImeEvent> get inlineEvents;
+
+  /// Starts the invisible native EditText IME session without showing any extra popup UI.
+  Future<TvImeResult> startInline({String initialText = ''});
+
+  /// Stops the invisible native EditText IME session and returns focus to FlutterView.
+  Future<void> stopInline();
 }
 
 /// Injected platform IME boundary. The composition root supplies the live impl.

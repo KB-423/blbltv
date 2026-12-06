@@ -494,7 +494,6 @@ void main() {
         // Check right selection cards
         expect(find.text('精选视频 1'), findsOneWidget);
         expect(find.text('精选视频 2'), findsOneWidget);
-        expect(find.text('2 个视频'), findsOneWidget);
       },
     );
   });

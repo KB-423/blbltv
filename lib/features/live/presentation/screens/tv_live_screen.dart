@@ -8,7 +8,6 @@ import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_image.dart';
-import '../../../../widgets/tv_page_header.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
@@ -85,14 +84,13 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
     final feedState = ref.watch(liveFeedProvider);
 
     return TvScaffold(
-      header: TvPageHeader(
-        eyebrow: '正在直播',
-        title: '直播专区',
-        description: '正在发生的大屏现场',
-        trailing: TvFocusGroup(
+      header: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: TvFocusGroup(
           horizontalEdge: TvEdgeBehavior.stop,
           verticalEdge: TvEdgeBehavior.leave,
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               TvButton(
                 stableKey: 'live.refresh',

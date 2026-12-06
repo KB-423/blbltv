@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
-import '../../../../widgets/tv_page_header.dart';
 import '../../../../widgets/tv_scaffold.dart';
-import '../../../../widgets/tv_section_paging_view.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../providers/auth_provider.dart';
@@ -14,9 +11,8 @@ import '../widgets/tv_bangumi_tab.dart';
 import '../widgets/tv_favorites_tab.dart';
 import '../widgets/tv_history_tab.dart';
 import '../widgets/tv_login_panel.dart';
-import '../widgets/tv_user_header.dart';
 
-/// TV 个人中心屏幕 (Cinema Liquid Glass v2 大气影院片库风格)
+/// TV 历史 / 收藏 / 追番片库屏幕：进入后直出内容，无冗余标题与二级入口按钮。
 class TvUserScreen extends ConsumerStatefulWidget {
   const TvUserScreen({super.key});
 
@@ -25,16 +21,11 @@ class TvUserScreen extends ConsumerStatefulWidget {
 }
 
 class _TvUserScreenState extends ConsumerState<TvUserScreen> {
-  final GlobalKey<TvSectionPagingViewState> _pagingKey =
-      GlobalKey<TvSectionPagingViewState>();
   final TvFocusMemoryController _contentFocusMemory = TvFocusMemoryController(
     debugLabel: 'UserContentFocusMemory',
   );
   final FocusNode _loginRefreshFocusNode = FocusNode(
     debugLabel: 'UserLoginRefresh',
-  );
-  final FocusNode _assetsEntryFocusNode = FocusNode(
-    debugLabel: 'UserAssetsEntry',
   );
   NavRailFocusService? _navFocusService;
   Object? _contentFocusRegistration;
@@ -68,70 +59,26 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
     }
     _contentFocusMemory.dispose();
     _loginRefreshFocusNode.dispose();
-    _assetsEntryFocusNode.dispose();
     super.dispose();
   }
 
   bool _restoreContentFocus() {
     if (_contentFocusMemory.restore()) return true;
-    final fallback = ref.read(authProvider).isLoggedIn
-        ? _assetsEntryFocusNode
-        : _loginRefreshFocusNode;
-    if (!fallback.canRequestFocus) return false;
-    fallback.requestFocus();
-    return true;
+    if (!ref.read(authProvider).isLoggedIn &&
+        _loginRefreshFocusNode.canRequestFocus) {
+      _loginRefreshFocusNode.requestFocus();
+      return true;
+    }
+    return false;
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
-    final tokens = TvDesignSystem.of(context);
 
     return TvFocusMemoryBoundary(
       controller: _contentFocusMemory,
-      child: TvScaffold(
-        header: TvPageHeader(
-          eyebrow: '我的空间',
-          title: '个人中心',
-          description: authState.isLoggedIn && authState.user != null
-              ? '已登录 · ${authState.user!.uname}'
-              : '登录后同步历史、收藏与追番',
-          trailing: DecoratedBox(
-            decoration: BoxDecoration(
-              color: tokens.glass,
-              borderRadius: tokens.pillRadius,
-              border: Border.all(color: tokens.hairline),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    authState.isLoggedIn
-                        ? Icons.verified_user_rounded
-                        : Icons.person_outline_rounded,
-                    size: 15,
-                    color: authState.isLoggedIn
-                        ? tokens.success
-                        : tokens.textSecondary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    authState.isLoggedIn ? '账号已连接' : '游客模式',
-                    style: TextStyle(
-                      color: tokens.textSecondary,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        body: _buildBody(authState),
-      ),
+      child: TvScaffold(body: _buildBody(authState)),
     );
   }
 
@@ -144,42 +91,9 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
       return TvLoginPanel(refreshFocusNode: _loginRefreshFocusNode);
     }
 
-    final user = authState.user!;
-
-    return TvSectionPagingView(
-      key: _pagingKey,
-      sections: [_buildUserOverviewSection(user), _buildUserAssetsSection()],
-    );
-  }
-
-  Widget _buildUserOverviewSection(dynamic user) {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TvUserHeader(user: user),
-          const SizedBox(height: 22),
-          TvButton(
-            stableKey: 'user.assets.enter',
-            variant: TvButtonVariant.outlined,
-            autofocus: true,
-            focusNode: _assetsEntryFocusNode,
-            onClick: () {
-              _pagingKey.currentState?.nextSection();
-            },
-            leading: const Icon(Icons.arrow_downward_rounded, size: 20),
-            child: const Text('观看历史 · 我的收藏 · 我的追番'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildUserAssetsSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 统一单色液态玻璃分类标签栏（彻底去除粉渐变/白块反差混杂）
         TvTabRow(
           stableKey: 'user.assets.tabs',
           tabs: [
@@ -195,9 +109,7 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
             });
           },
         ),
-
         const SizedBox(height: 16),
-
         Expanded(child: _buildCurrentTab(_selectedTabIndex)),
       ],
     );

@@ -81,10 +81,11 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
     final displayMode = ref.watch(topBarDisplayModeProvider);
     final navService = ref.read(navRailFocusServiceProvider);
     final width = MediaQuery.sizeOf(context).width;
-    final isCompact = displayMode == TopBarDisplayMode.compact || width < 720;
-    final showUtilityLabels = !isCompact && width >= 900;
-    final showAccountName = !isCompact && width >= 1180;
-    final showMembership = !isCompact && width >= 1180;
+    final isCompact = displayMode == TopBarDisplayMode.compact;
+    final narrowLayout = width < 720;
+    final showUtilityLabels = !isCompact && !narrowLayout && width >= 900;
+    final showAccountName = !isCompact && !narrowLayout && width >= 1180;
+    final showMembership = !isCompact && !narrowLayout && width >= 1180;
 
     return AnimatedContainer(
       duration: resolveTvMotion(context, tokens.motionMedium),
@@ -104,59 +105,100 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
         child: Row(
           children: [
             Expanded(
-              child: _PrimaryNavigation(
-                currentPath: widget.currentPath,
-                compact: isCompact,
+              child: IgnorePointer(
+                ignoring: isCompact,
+                child: AnimatedOpacity(
+                  duration: resolveTvMotion(context, tokens.motionFast),
+                  curve: tokens.enterCurve,
+                  opacity: isCompact ? 0.0 : 1.0,
+                  child: AnimatedSlide(
+                    duration: resolveTvMotion(context, tokens.motionMedium),
+                    curve: tokens.enterCurve,
+                    offset: isCompact ? const Offset(0, -0.35) : Offset.zero,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _PrimaryNavigation(
+                            currentPath: widget.currentPath,
+                            compact: narrowLayout,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        _TopBarAction(
+                          id: TvFocusId.topSearch,
+                          focusNode: navService.searchFocusNode,
+                          icon: Icons.search_rounded,
+                          label: showUtilityLabels ? '搜索' : null,
+                          selected: widget.currentPath == RoutePaths.search,
+                          onSelect: () => _navigateOrFocus(RoutePaths.search),
+                          contentPath: widget.currentPath,
+                        ),
+                        const SizedBox(width: 4),
+                        _TopBarAction(
+                          id: TvFocusId.topHistory,
+                          focusNode: navService.historyFocusNode,
+                          icon: Icons.history_rounded,
+                          label: showUtilityLabels ? '历史' : null,
+                          selected: widget.currentPath == RoutePaths.user,
+                          onSelect: () => _navigateOrFocus(RoutePaths.user),
+                          contentPath: widget.currentPath,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-            _TopBarAction(
-              id: TvFocusId.topSearch,
-              focusNode: navService.searchFocusNode,
-              icon: Icons.search_rounded,
-              label: showUtilityLabels ? '搜索' : null,
-              selected: widget.currentPath == RoutePaths.search,
-              onSelect: () => _navigateOrFocus(RoutePaths.search),
-              contentPath: widget.currentPath,
-            ),
-            const SizedBox(width: 4),
-            _TopBarAction(
-              id: TvFocusId.topHistory,
-              focusNode: navService.historyFocusNode,
-              icon: Icons.history_rounded,
-              label: showUtilityLabels ? '历史' : null,
-              selected: widget.currentPath == RoutePaths.user,
-              onSelect: () => _navigateOrFocus(RoutePaths.user),
-              contentPath: widget.currentPath,
-            ),
-            const SizedBox(width: 4),
-            _AccountAction(
-              authState: authState,
-              focusNode: navService.avatarFocusNode,
-              compact: !showAccountName,
-              contentPath: widget.currentPath,
-            ),
-            AnimatedSwitcher(
-              duration: resolveTvMotion(context, tokens.motionFast),
-              switchInCurve: tokens.enterCurve,
-              switchOutCurve: tokens.exitCurve,
-              child: showMembership
-                  ? Padding(
-                      key: const ValueKey('membership.full'),
-                      padding: const EdgeInsetsDirectional.only(start: 8),
-                      child: _MembershipBadge(authState: authState),
-                    )
-                  : const SizedBox.shrink(key: ValueKey('membership.compact')),
-            ),
-            SizedBox(width: isCompact ? 8 : 14),
-            Text(
-              _currentTime.isNotEmpty ? _currentTime : '--:--',
-              style: TextStyle(
-                color: tokens.textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.9,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            AnimatedContainer(
+              duration: resolveTvMotion(context, tokens.motionMedium),
+              curve: tokens.enterCurve,
+              padding: EdgeInsets.symmetric(
+                horizontal: isCompact ? 10 : 0,
+                vertical: 4,
+              ),
+              decoration: BoxDecoration(
+                color: isCompact ? tokens.glass : Colors.transparent,
+                borderRadius: tokens.pillRadius,
+                border: Border.all(
+                  color: isCompact ? tokens.hairline : Colors.transparent,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _AccountAction(
+                    authState: authState,
+                    focusNode: navService.avatarFocusNode,
+                    compact: !showAccountName,
+                    contentPath: widget.currentPath,
+                  ),
+                  AnimatedSwitcher(
+                    duration: resolveTvMotion(context, tokens.motionFast),
+                    switchInCurve: tokens.enterCurve,
+                    switchOutCurve: tokens.exitCurve,
+                    child: showMembership
+                        ? Padding(
+                            key: const ValueKey('membership.full'),
+                            padding: const EdgeInsetsDirectional.only(start: 8),
+                            child: _MembershipBadge(authState: authState),
+                          )
+                        : const SizedBox.shrink(
+                            key: ValueKey('membership.compact'),
+                          ),
+                  ),
+                  SizedBox(width: isCompact ? 8 : 14),
+                  Text(
+                    _currentTime.isNotEmpty ? _currentTime : '--:--',
+                    style: TextStyle(
+                      color: tokens.textSecondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.9,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -431,7 +473,8 @@ class _AccountAction extends ConsumerWidget {
       stableKey: TvFocusId.topAvatar.key,
       focusNode: focusNode,
       variant: TvButtonVariant.text,
-      onClick: () => context.go(RoutePaths.user),
+      selected: contentPath == RoutePaths.settings,
+      onClick: () => context.go(RoutePaths.settings),
       onFocusChange: (focused) {
         if (focused) {
           final service = ref.read(navRailFocusServiceProvider);

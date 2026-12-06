@@ -207,21 +207,13 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // 验证区域 0 显示，包含用户信息概览
-      expect(find.text('已登录 · 测试电视用户'), findsOneWidget);
-      expect(find.text('观看历史 · 我的收藏 · 我的追番'), findsOneWidget);
-
-      // 模拟遥控器点击确定键进入 Section 1
-      final enterButton = find.text('观看历史 · 我的收藏 · 我的追番');
-      await tester.tap(enterButton);
-      await tester.pumpAndSettle();
-
-      // 验证成功进入 Section 1，展示分类标签栏 (观看历史、我的收藏、我的追番)
+      // 进入历史页直接展示分类标签栏与历史记录卡片列表，无冗余二级按钮
+      expect(find.text('观看历史 · 我的收藏 · 我的追番'), findsNothing);
       expect(find.text('观看历史'), findsOneWidget);
       expect(find.text('我的收藏'), findsOneWidget);
       expect(find.text('我的追番'), findsOneWidget);
 
-      // 验证历史记录卡片列表在 Section 1 中直接渲染，没有内层嵌套 DpadRegion 拦截
+      // 验证历史记录卡片列表直接渲染，没有内层嵌套 DpadRegion 拦截
       expect(find.text('历史记录卡片1'), findsOneWidget);
       expect(find.text('历史记录卡片2'), findsOneWidget);
 

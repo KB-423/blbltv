@@ -12,7 +12,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../router/route_paths.dart';
-import '../../../../widgets/tv_page_header.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../home/presentation/widgets/tv_video_card.dart';
@@ -54,6 +53,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
   int _initialFocusGeneration = 0;
   int _imeRequestGeneration = 0;
   TvImeGateway? _imeGateway;
+  StreamSubscription<TvInlineImeEvent>? _inlineImeSub;
   bool _isSearchEditing = false;
 
   @override
@@ -125,6 +125,8 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     }
     _imeRequestGeneration++;
     _isSearchEditing = false;
+    _inlineImeSub?.cancel();
+    _inlineImeSub = null;
     _hideKeyboard();
     _contentFocusMemory.dispose();
     _searchController.removeListener(_onTextChanged);
@@ -145,36 +147,67 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     if (cached != null) return cached;
     final gateway = ref.read(tvImeGatewayProvider);
     _imeGateway = gateway;
+    _inlineImeSub?.cancel();
+    _inlineImeSub = gateway.inlineEvents.listen(_handleInlineImeEvent);
     return gateway;
   }
 
-  /// 进入文本编辑态并请求电视系统输入法。
+  void _handleInlineImeEvent(TvInlineImeEvent event) {
+    if (!mounted) return;
+    switch (event) {
+      case TvInlineImeTextChanged(:final text):
+        if (_searchController.text != text) {
+          _searchController.value = TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          );
+        }
+      case TvInlineImeSubmitted(:final text):
+        final normalized = text.trim();
+        _searchController.value = TextEditingValue(
+          text: normalized,
+          selection: TextSelection.collapsed(offset: normalized.length),
+        );
+        _exitSearchEditing();
+        _submitSearch(normalized);
+      case TvInlineImeExited(:final direction):
+        final moveTo = switch (direction) {
+          'up' => TraversalDirection.up,
+          'down' => TraversalDirection.down,
+          'left' => TraversalDirection.left,
+          'right' => TraversalDirection.right,
+          _ => null,
+        };
+        _exitSearchEditing(moveTo: moveTo);
+    }
+  }
+
+  /// 通过隐形原生 EditText 原位唤起电视系统输入法（无额外弹窗）。
   void _openKeyboard() {
     if (!mounted) return;
     final generation = ++_imeRequestGeneration;
     if (!_isSearchEditing) {
       setState(() => _isSearchEditing = true);
     }
-    _textFieldFocusNode.requestFocus();
-    unawaited(_showKeyboardAfterFocus(generation));
+    unawaited(_startInlineKeyboard(generation));
   }
 
-  Future<void> _showKeyboardAfterFocus(int generation) async {
+  Future<void> _startInlineKeyboard(int generation) async {
     try {
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted ||
-          generation != _imeRequestGeneration ||
-          !_textFieldFocusNode.hasFocus) {
-        return;
-      }
-      final result = await _requireImeGateway().show();
+      final result = await _requireImeGateway().startInline(
+        initialText: _searchController.text,
+      );
       if (!mounted || generation != _imeRequestGeneration) return;
       if (result case TvImeUnavailable(:final code)) {
-        debugPrint('[TvSearchScreen] IME show unavailable: ${code.name}');
+        debugPrint('[TvSearchScreen] inline IME unavailable: ${code.name}');
+        setState(() => _isSearchEditing = false);
         _showImeUnavailableNotice(code);
       }
     } catch (error) {
-      debugPrint('[TvSearchScreen] IME show failed: $error');
+      debugPrint('[TvSearchScreen] inline IME start failed: $error');
+      if (mounted && generation == _imeRequestGeneration) {
+        setState(() => _isSearchEditing = false);
+      }
     }
   }
 
@@ -200,6 +233,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
 
   Future<void> _hideKeyboardSafely(TvImeGateway gateway) async {
     try {
+      await gateway.stopInline();
       await gateway.hide();
     } catch (error) {
       debugPrint('[TvSearchScreen] IME hide failed: $error');
@@ -229,8 +263,18 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
           return;
         }
         _submitFocusNode.requestFocus();
-      case TraversalDirection.left:
       case TraversalDirection.right:
+        if (_searchController.text.isNotEmpty &&
+            _clearFocusNode.canRequestFocus) {
+          _clearFocusNode.requestFocus();
+          return;
+        }
+        if (_submitFocusNode.canRequestFocus) {
+          _submitFocusNode.requestFocus();
+          return;
+        }
+        _searchInputFocusNode.requestFocus();
+      case TraversalDirection.left:
       case null:
         _searchInputFocusNode.requestFocus();
     }
@@ -268,12 +312,6 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
           header: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const TvPageHeader(
-                eyebrow: '全站查找',
-                title: '全站搜索',
-                description: '输入关键词查找视频、番剧与 UP 主',
-              ),
-              const SizedBox(height: 16),
               TvFocusGroup(
                 horizontalEdge: TvEdgeBehavior.stop,
                 verticalEdge: TvEdgeBehavior.leave,
@@ -361,6 +399,8 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                                 child: TextField(
                                   focusNode: _textFieldFocusNode,
                                   controller: _searchController,
+                                  readOnly: true,
+                                  showCursor: _isSearchEditing,
                                   style: TextStyle(
                                     color: fieldTextColor,
                                     fontSize: 15.5,
@@ -527,13 +567,9 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       );
     }
 
-    // 未执行搜索时的欢迎与指引页
+    // 未执行搜索时保持留白，不渲染多余引导占位卡片
     if (!searchState.hasSearched) {
-      return const _SearchMessage(
-        icon: Icons.travel_explore_rounded,
-        title: '探索精彩视频',
-        description: '按遥控器 OK 激活输入框打开电视输入法，或选择上方热搜直接检索',
-      );
+      return const SizedBox.shrink();
     }
 
     // 搜索结果为空

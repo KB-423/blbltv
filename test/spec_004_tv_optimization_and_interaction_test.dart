@@ -12,6 +12,7 @@ import 'package:bili_tv/features/search/presentation/screens/tv_search_screen.da
 import 'package:bili_tv/features/user/presentation/screens/tv_user_screen.dart';
 import 'package:bili_tv/features/user/presentation/providers/auth_provider.dart';
 import 'package:bili_tv/features/user/presentation/providers/auth_state.dart';
+import 'package:bili_tv/features/user/presentation/providers/user_content_provider.dart';
 import 'package:bili_tv/models/user/user_info_model.dart';
 import 'package:bili_tv/widgets/tv_section_paging_view.dart';
 
@@ -234,6 +235,7 @@ void main() {
         ProviderScope(
           overrides: [
             authProvider.overrideWith(() => _FakeAuthNotifier(loggedState)),
+            userHistoryProvider.overrideWith((ref) => Future.value(const [])),
           ],
           child: MaterialApp(
             builder: TvFocusRoot.wrap(),
@@ -244,14 +246,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      // 验证 Section 0 用户头部与指引
-      expect(find.text('大屏极客UP'), findsAtLeastNWidgets(1));
-      expect(find.text('观看历史 · 我的收藏 · 我的追番'), findsOneWidget);
-
-      // 按向下键进入 Section 1 资产
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pump(const Duration(milliseconds: 350));
-
+      // 登录后直接展示观看历史 / 我的收藏 / 我的追番，无需二级入口按钮
+      expect(find.text('观看历史 · 我的收藏 · 我的追番'), findsNothing);
       expect(find.text('观看历史'), findsOneWidget);
       expect(find.text('我的收藏'), findsOneWidget);
       expect(find.text('我的追番'), findsOneWidget);

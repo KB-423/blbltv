@@ -478,6 +478,11 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
                         }
                         if (!hasCompletedColdBoot) {
                           notifier.markColdBootFocusCompleted();
+                        } else {
+                          ref.read(topBarDisplayModeProvider.notifier).showCompact();
+                        }
+                        if (index > 0) {
+                          ref.read(topBarDisplayModeProvider.notifier).showCompact();
                         }
                         notifier.resetIdleTimer();
                         // 规划 3 秒停留自动切换视频
@@ -507,8 +512,8 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
                     onSelect: () {
                       notifier.cancelHoverPlay();
                       if (isCurrentlyPlaying) {
-                        // [SPEC-002] 已经在播放中：按 OK 切换 播放/暂停，绝不重新拉流打烂音画同步
-                        notifier.togglePlay();
+                        // 当前已在播放该视频：按 OK 隐藏导轨进入纯享全屏，不暂停播放
+                        notifier.enterPurePlayback();
                       } else {
                         notifier.playAt(index);
                       }

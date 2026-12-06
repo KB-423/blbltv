@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import '../core/services/tv_ime_service.dart';
@@ -9,6 +11,62 @@ final class MethodChannelTvImeGateway implements TvImeGateway {
   static const MethodChannel _channel = MethodChannel(
     'cloud.kitasaitamablues.bili_tv/ime',
   );
+
+  static final StreamController<TvInlineImeEvent> _inlineController =
+      StreamController<TvInlineImeEvent>.broadcast();
+  static bool _handlerRegistered = false;
+
+  static void _ensureHandler() {
+    if (_handlerRegistered) return;
+    _handlerRegistered = true;
+    _channel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'onInlineTextChanged':
+          _inlineController.add(
+            TvInlineImeTextChanged((call.arguments as String?) ?? ''),
+          );
+        case 'onInlineSubmit':
+          _inlineController.add(
+            TvInlineImeSubmitted((call.arguments as String?) ?? ''),
+          );
+        case 'onInlineExit':
+          _inlineController.add(
+            TvInlineImeExited((call.arguments as String?) ?? 'back'),
+          );
+      }
+    });
+  }
+
+  @override
+  Stream<TvInlineImeEvent> get inlineEvents {
+    _ensureHandler();
+    return _inlineController.stream;
+  }
+
+  @override
+  Future<TvImeResult> startInline({String initialText = ''}) async {
+    _ensureHandler();
+    try {
+      final started = await _channel.invokeMethod<bool>(
+        'startInlineIme',
+        <String, dynamic>{'initialText': initialText},
+      );
+      return started == true
+          ? const TvImeShown()
+          : const TvImeUnavailable(TvImeFailureCode.requestRejected);
+    } on MissingPluginException {
+      return const TvImeUnavailable(TvImeFailureCode.platformUnavailable);
+    } on PlatformException {
+      return const TvImeUnavailable(TvImeFailureCode.platformError);
+    }
+  }
+
+  @override
+  Future<void> stopInline() async {
+    try {
+      await _channel.invokeMethod<bool>('stopInlineIme');
+    } catch (_) {}
+  }
 
   @override
   Future<TvImeResult> show() async {

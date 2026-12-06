@@ -10,9 +10,11 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -28,6 +30,19 @@ class MainActivity : FlutterActivity() {
 
     private var media3PlayerManager: TvMedia3PlayerManager? = null
     private var lifecycleChannel: MethodChannel? = null
+    private var inlineImeProxy: TvInlineNativeImeProxy? = null
+    private val imeHandler = Handler(Looper.getMainLooper())
+
+    private fun findFlutterView(root: View?): FlutterView? {
+        if (root == null) return null
+        if (root is FlutterView) return root
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                findFlutterView(root.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
+    }
 
     private fun isImeVisible(view: View): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -188,60 +203,106 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
 
         // 1. 输入法软键盘通道
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, IME_CHANNEL).setMethodCallHandler { call, result ->
+        val imeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, IME_CHANNEL)
+        inlineImeProxy?.dispose()
+        inlineImeProxy = TvInlineNativeImeProxy(
+            activity = this,
+            onTextChanged = { text ->
+                imeChannel.invokeMethod("onInlineTextChanged", text)
+            },
+            onSubmit = { text ->
+                imeChannel.invokeMethod("onInlineSubmit", text)
+            },
+            onExit = { direction ->
+                imeChannel.invokeMethod("onInlineExit", direction)
+            },
+        )
+        imeChannel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "startInlineIme" -> {
+                    val initialText = call.argument<String>("initialText").orEmpty()
+                    val started = inlineImeProxy?.start(initialText) == true
+                    result.success(started)
+                }
+                "stopInlineIme" -> {
+                    inlineImeProxy?.stop()
+                    result.success(true)
+                }
                 "showIme" -> {
-                    Handler(Looper.getMainLooper()).postDelayed({
+                    imeHandler.removeCallbacksAndMessages(null)
+                    imeHandler.postDelayed({
                         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                         if (imm == null) {
                             result.success(false)
                             return@postDelayed
                         }
 
-                        val view = currentFocus ?: window.decorView
+                        val contentRoot = findViewById<View>(android.R.id.content)
+                        val view: View = findFlutterView(contentRoot) ?: currentFocus ?: window.decorView
                         if (!view.hasFocus() && view.isFocusable) {
                             view.requestFocus()
                         }
 
-                        fun showWithRetry(remainingAttempts: Int, canToggle: Boolean) {
-                            if (isImeVisible(view)) {
-                                result.success(true)
-                                return
-                            }
-                            if (remainingAttempts > 0) {
-                                imm.showSoftInput(view, InputMethodManager.SHOW_FORCED)
-                                Handler(Looper.getMainLooper()).postDelayed(
-                                    { showWithRetry(remainingAttempts - 1, canToggle) },
-                                    80
-                                )
-                                return
-                            }
-
-                            if (canToggle) {
-                                // Some TV firmwares ignore showSoftInput even after the
-                                // input connection is active. Toggle once before failing.
-                                imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
-                                Handler(Looper.getMainLooper()).postDelayed(
-                                    { showWithRetry(4, false) },
-                                    80
-                                )
-                                return
-                            }
-                            result.success(false)
+                        var replied = false
+                        fun replyOnce(visible: Boolean) {
+                            if (replied) return
+                            replied = true
+                            result.success(visible)
                         }
 
-                        imm.showSoftInput(view, InputMethodManager.SHOW_FORCED)
-                        Handler(Looper.getMainLooper()).postDelayed(
-                            {
-                                showWithRetry(4, true)
-                            },
-                            80
+                        if (!imm.isActive(view)) {
+                            imm.restartInput(view)
+                        }
+                        val firstAccepted = imm.showSoftInput(view, InputMethodManager.SHOW_FORCED)
+                        android.util.Log.i(
+                            "TvImeBridge",
+                            "showIme target=${view.javaClass.simpleName} focused=${view.hasFocus()} " +
+                                "active=${imm.isActive(view)} accepted=$firstAccepted visible=${isImeVisible(view)}"
                         )
+
+                        fun pollVisibility(remainingAttempts: Int) {
+                            if (isFinishing || isDestroyed) {
+                                replyOnce(false)
+                                return
+                            }
+                            if (isImeVisible(view)) {
+                                android.util.Log.i("TvImeBridge", "showIme visible after polling")
+                                replyOnce(true)
+                                return
+                            }
+                            if (remainingAttempts <= 0) {
+                                android.util.Log.w(
+                                    "TvImeBridge",
+                                    "showIme timed out target=${view.javaClass.simpleName} " +
+                                        "focused=${view.hasFocus()} active=${imm.isActive(view)}"
+                                )
+                                replyOnce(false)
+                                return
+                            }
+                            // Re-issue SHOW_FORCED once midway for slow-starting TV IMEs (e.g. Sogou TV ~1.5s)
+                            if (remainingAttempts == 12) {
+                                if (!view.hasFocus() && view.isFocusable) {
+                                    view.requestFocus()
+                                }
+                                if (!imm.isActive(view)) {
+                                    imm.restartInput(view)
+                                }
+                                imm.showSoftInput(view, InputMethodManager.SHOW_FORCED)
+                            }
+                            imeHandler.postDelayed(
+                                { pollVisibility(remainingAttempts - 1) },
+                                120
+                            )
+                        }
+
+                        imeHandler.postDelayed({ pollVisibility(18) }, 120)
                     }, 120)
                 }
                 "hideIme" -> {
+                    imeHandler.removeCallbacksAndMessages(null)
                     val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                    val view = currentFocus ?: window.decorView
+                    val contentRoot = findViewById<View>(android.R.id.content)
+                    val view: View = findFlutterView(contentRoot) ?: currentFocus ?: window.decorView
                     if (imm == null) {
                         result.success(false)
                     } else {
@@ -409,6 +470,9 @@ class MainActivity : FlutterActivity() {
                 lifecycleChannel?.invokeMethod("onAppDestroy", null)
             } catch (_: Exception) {}
         }
+        imeHandler.removeCallbacksAndMessages(null)
+        inlineImeProxy?.dispose()
+        inlineImeProxy = null
         lifecycleChannel = null
         media3PlayerManager?.dispose()
         media3PlayerManager = null

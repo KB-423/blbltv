@@ -8,7 +8,6 @@ import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/utils/tv_center_locked_scroll.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_status_view.dart';
-import '../../../../widgets/tv_page_header.dart';
 import '../../../home/presentation/widgets/tv_video_card.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../../data/models/channel_item_model.dart';
@@ -448,37 +447,6 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(bottom: 16),
-              child: TvPageHeader(
-                eyebrow: '探索',
-                title:
-                    '${state.currentMainChannel.name} · ${state.currentSubChannel.name}',
-                description: '浏览当前分区的最新视频',
-                trailing: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: tokens.glass,
-                    borderRadius: tokens.pillRadius,
-                    border: Border.all(color: tokens.hairline),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    child: Text(
-                      '${videos.length} 个视频',
-                      style: TextStyle(
-                        color: tokens.textSecondary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
             // 视频卡片网格 (4列)
             Expanded(
               child: TvFocusGroup(
