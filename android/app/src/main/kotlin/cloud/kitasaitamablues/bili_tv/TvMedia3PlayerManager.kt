@@ -203,7 +203,7 @@ class TvMedia3PlayerManager(
             .build()
 
         val renderersFactory = DefaultRenderersFactory(activity)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
             .setEnableDecoderFallback(true)
 
         val audioAttributes = AudioAttributes.Builder()
@@ -221,6 +221,9 @@ class TvMedia3PlayerManager(
             .setSeekParameters(SeekParameters.DEFAULT)
             .build()
 
+        // 禁用 HDMI 自动帧率探测切换，避免部分 4K 电视在 24/25/30/60fps 源连续播放时出现黑/白闪帧
+        exo.videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
+        exo.videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
         exo.setVideoSurfaceView(surfaceView)
         exo.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoInputFormatChanged(
@@ -691,14 +694,18 @@ class TvMedia3PlayerManager(
             .setUserAgent(userAgent)
             .setDefaultRequestProperties(mutableHeaders)
 
-        val videoDataFactory = DefaultDataSource.Factory(
-            activity,
-            CdnFailoverDataSource.Factory(
-                candidateUrls = listOf(params.videoUrl) + params.videoFallbackUrls,
-                httpDataSourceFactory = httpFactory,
-                trackType = "video"
+        val videoDataFactory = if (params.isLive || params.videoFallbackUrls.isEmpty()) {
+            DefaultDataSource.Factory(activity, httpFactory)
+        } else {
+            DefaultDataSource.Factory(
+                activity,
+                CdnFailoverDataSource.Factory(
+                    candidateUrls = listOf(params.videoUrl) + params.videoFallbackUrls,
+                    httpDataSourceFactory = httpFactory,
+                    trackType = "video"
+                )
             )
-        )
+        }
         val videoSourceFactory = DefaultMediaSourceFactory(videoDataFactory)
 
         val videoSource =

@@ -10,6 +10,7 @@ class RoutePaths {
   static const String partition = '/partition';
   static const String dynamics = '/dynamics';
   static const String bangumi = '/bangumi';
+  static const String cinema = '/cinema';
   static const String search = '/search';
   static const String user = '/user';
   static const String settings = '/settings';

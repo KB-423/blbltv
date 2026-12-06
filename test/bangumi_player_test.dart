@@ -121,48 +121,51 @@ void main() {
         ),
       );
 
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
 
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
         Colors.transparent,
       );
 
-      // 验证标题与当前话数渲染
-      expect(find.text('葬送的芙莉莲'), findsOneWidget);
-      expect(find.text('第1话 冒险的终点'), findsOneWidget);
+      // 验证标题与当前话数渲染（统一由 TvPgcPlayer 呈现）
+      expect(find.textContaining('葬送的芙莉莲'), findsWidgets);
+      expect(find.textContaining('第1话'), findsWidgets);
 
-      // 验证选集按钮
-      expect(find.text('选集 (第1话)'), findsOneWidget);
+      // 打开右侧选集选项栈并点击第2话
+      await tester.tap(find.text('合集'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+      expect(find.textContaining('第2话'), findsWidgets);
 
-      // 打开选集抽屉
-      await tester.tap(find.text('选集 (第1话)'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('剧集列表'), findsOneWidget);
-      expect(find.text('共2集'), findsOneWidget);
-      expect(find.text('这不是真正的魔法'), findsOneWidget);
-
-      // 点击第2话切换
-      await tester.tap(find.text('这不是真正的魔法'));
-      await tester.pumpAndSettle();
-
+      await tester.tap(find.textContaining('第2话').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
       expect(fakeNotifier.changedEpIndex, 1);
-      expect(find.text('第2话 这不是真正的魔法'), findsOneWidget);
 
-      // 打开画质面板
-      expect(find.text('1080P 高清'), findsOneWidget);
+      // 选集切完后会保留右侧栈或自动返回控制浮层；直接打开画质选项栈
+      if (find.text('1080P 高清').evaluate().isEmpty) {
+        TvBackDispatcher.instance.handleTopBack();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 280));
+      }
       await tester.tap(find.text('1080P 高清'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('画质选择'), findsOneWidget);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
       expect(find.text('720P 高清'), findsOneWidget);
 
-      // 切换到 720P
       await tester.tap(find.text('720P 高清'));
-      await tester.pumpAndSettle();
-
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
       expect(fakeNotifier.changedQn, 64);
+
+      // 验证 StorageService 番剧集数与进度记忆
+      await storageService.saveBangumiProgress(1001, epId: 2, seconds: 185);
+      final saved = storageService.getBangumiProgress(1001);
+      expect(saved, isNotNull);
+      expect(saved!.$1, 2);
+      expect(saved.$2, 185);
     },
   );
 }

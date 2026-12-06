@@ -433,7 +433,12 @@ class TvFocusRuntime
     if (withinGroup != null) return withinGroup;
 
     if (currentRect != null &&
-        _tryScrollAndFocusNext(currentNode, currentRect, direction)) {
+        _tryScrollAndFocusNext(
+          currentNode,
+          currentRect,
+          direction,
+          ownerGroup: group,
+        )) {
       return true;
     }
 
@@ -504,6 +509,15 @@ class TvFocusRuntime
           excludedStableKey: group.stableKey,
         );
         if (parentMove != null) return parentMove;
+        if (currentRect != null &&
+            _tryScrollAndFocusNext(
+              currentNode,
+              currentRect,
+              direction,
+              ownerGroup: parent,
+            )) {
+          return true;
+        }
         return _handleGroupBoundary(
           group: parent,
           scope: scope,
@@ -1030,20 +1044,33 @@ class TvFocusRuntime
   bool _tryScrollAndFocusNext(
     FocusNode currentNode,
     Rect currentRect,
-    TraversalDirection direction,
-  ) {
+    TraversalDirection direction, {
+    _TvGroupRecord? ownerGroup,
+  }) {
     final context = currentNode.context;
     if (context == null || !context.mounted) return false;
-    final scrollable = Scrollable.maybeOf(context);
-    if (scrollable == null) return false;
-
-    final verticalScroll =
-        scrollable.axisDirection == AxisDirection.down ||
-        scrollable.axisDirection == AxisDirection.up;
     final verticalDirection =
         direction == TraversalDirection.up ||
         direction == TraversalDirection.down;
-    if (verticalScroll != verticalDirection) return false;
+
+    ScrollableState? scrollable;
+    BuildContext? searchContext = context;
+    while (searchContext != null && searchContext.mounted) {
+      final candidate = Scrollable.maybeOf(searchContext);
+      if (candidate == null) break;
+      final isVertical =
+          candidate.axisDirection == AxisDirection.down ||
+          candidate.axisDirection == AxisDirection.up;
+      final candidateGroup = _groupForScrollable(candidate);
+      final matchesOwner =
+          ownerGroup == null || identical(candidateGroup, ownerGroup);
+      if (isVertical == verticalDirection && matchesOwner) {
+        scrollable = candidate;
+        break;
+      }
+      searchContext = candidate.context;
+    }
+    if (scrollable == null) return false;
 
     final position = scrollable.position;
     if (!position.hasPixels || !position.hasContentDimensions) return false;
@@ -1065,22 +1092,42 @@ class TvFocusRuntime
     );
     position.jumpTo(targetPixels);
 
+    final matchedScrollable = scrollable;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_active || generation != _scrollGeneration) return;
       final target = _targetForNode(currentNode);
-      final group = target == null
+      final currentGroup = target == null
           ? _groupForNode(currentNode)
           : _groupForNode(target.node);
+      final scrollGroup =
+          _groupForScrollable(matchedScrollable) ?? currentGroup;
       final scope = _scopeForNode(currentNode);
       final refreshedRect = _rectOf(currentNode) ?? currentRect;
-      final candidates = group != null
-          ? _candidatesForGroup(group)
-          : _candidatesForScope(scope!);
+      final candidates = scrollGroup != null
+          ? _candidatesForGroup(scrollGroup)
+          : scope != null
+          ? _candidatesForScope(scope)
+          : const <_TvCandidateMove>[];
+      String? excludedKey = target?.stableKey;
+      if (scrollGroup != null &&
+          currentGroup != null &&
+          !identical(scrollGroup, currentGroup)) {
+        _TvGroupRecord? cursor = currentGroup;
+        while (cursor != null &&
+            !identical(cursor.parentGroup, scrollGroup.handle)) {
+          cursor = cursor.parentGroup == null
+              ? null
+              : _groupsByHandle[cursor.parentGroup];
+        }
+        if (cursor != null) {
+          excludedKey = cursor.stableKey;
+        }
+      }
       final best = TvFocusSpatialResolver.findInDirection(
         currentRect: refreshedRect,
         direction: direction,
         candidates: candidates.map((candidate) => candidate.candidate),
-        excludedStableKey: target?.stableKey,
+        excludedStableKey: excludedKey,
       );
       if (best == null) return;
       final move = candidates.firstWhere(
@@ -1094,41 +1141,67 @@ class TvFocusRuntime
   void _ensureNodeVisible(FocusNode node) {
     final context = node.context;
     if (context == null || !context.mounted) return;
-    final scrollable = Scrollable.maybeOf(context);
-    if (scrollable == null) return;
-    final scrollableBox = scrollable.context.findRenderObject();
     final nodeBox = context.findRenderObject();
-    if (scrollableBox is! RenderBox ||
-        nodeBox is! RenderBox ||
-        !scrollableBox.attached ||
-        !nodeBox.attached ||
-        !scrollableBox.hasSize ||
-        !nodeBox.hasSize) {
+    if (nodeBox is! RenderBox || !nodeBox.attached || !nodeBox.hasSize) {
       return;
     }
-    final viewportRect = MatrixUtils.transformRect(
-      scrollableBox.getTransformTo(null),
-      Offset.zero & scrollableBox.size,
-    );
     final nodeRect = MatrixUtils.transformRect(
       nodeBox.getTransformTo(null),
       Offset.zero & nodeBox.size,
     );
-    final vertical =
-        scrollable.axisDirection == AxisDirection.down ||
-        scrollable.axisDirection == AxisDirection.up;
-    final needsScroll = vertical
-        ? nodeRect.top < viewportRect.top + 12.0 ||
-              nodeRect.bottom > viewportRect.bottom - 12.0
-        : nodeRect.left < viewportRect.left + 12.0 ||
-              nodeRect.right > viewportRect.right - 12.0;
-    if (!needsScroll) return;
-    Scrollable.ensureVisible(
-      context,
-      alignment: 0.38,
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-    );
+
+    BuildContext? searchContext = context;
+    RenderBox targetBox = nodeBox;
+    while (searchContext != null && searchContext.mounted) {
+      final scrollable = Scrollable.maybeOf(searchContext);
+      if (scrollable == null) break;
+      final scrollableBox = scrollable.context.findRenderObject();
+      if (scrollableBox is RenderBox &&
+          scrollableBox.attached &&
+          scrollableBox.hasSize) {
+        final viewportRect = MatrixUtils.transformRect(
+          scrollableBox.getTransformTo(null),
+          Offset.zero & scrollableBox.size,
+        );
+        final vertical =
+            scrollable.axisDirection == AxisDirection.down ||
+            scrollable.axisDirection == AxisDirection.up;
+        final pivotAlignment =
+            _groupForScrollable(scrollable)?.handle.focusPivotAlignment;
+        if (pivotAlignment != null) {
+          scrollable.position.ensureVisible(
+            targetBox,
+            alignment: pivotAlignment.clamp(0.0, 1.0),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          );
+        } else {
+          final needsScroll = vertical
+              ? nodeRect.top < viewportRect.top + 12.0 ||
+                    nodeRect.bottom > viewportRect.bottom - 12.0
+              : nodeRect.left < viewportRect.left + 12.0 ||
+                    nodeRect.right > viewportRect.right - 12.0;
+          if (needsScroll) {
+            scrollable.position.ensureVisible(
+              targetBox,
+              alignment: 0.38,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+            );
+          }
+        }
+        targetBox = scrollableBox;
+      }
+      searchContext = scrollable.context;
+    }
+  }
+
+  _TvGroupRecord? _groupForScrollable(ScrollableState scrollable) {
+    final ctx = scrollable.context;
+    if (!ctx.mounted) return null;
+    final focusNode = Focus.maybeOf(ctx);
+    if (focusNode == null) return null;
+    return _groupsByNode[focusNode] ?? _groupForNode(focusNode);
   }
 
   void _onPrimaryFocusChanged() {

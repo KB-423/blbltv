@@ -150,56 +150,41 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
                 ),
               ),
             ),
-            AnimatedContainer(
-              duration: resolveTvMotion(context, tokens.motionMedium),
-              curve: tokens.enterCurve,
-              padding: EdgeInsets.symmetric(
-                horizontal: isCompact ? 10 : 0,
-                vertical: 4,
-              ),
-              decoration: BoxDecoration(
-                color: isCompact ? tokens.glass : Colors.transparent,
-                borderRadius: tokens.pillRadius,
-                border: Border.all(
-                  color: isCompact ? tokens.hairline : Colors.transparent,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _AccountAction(
+                  authState: authState,
+                  focusNode: navService.avatarFocusNode,
+                  compact: !showAccountName,
+                  contentPath: widget.currentPath,
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _AccountAction(
-                    authState: authState,
-                    focusNode: navService.avatarFocusNode,
-                    compact: !showAccountName,
-                    contentPath: widget.currentPath,
+                AnimatedSwitcher(
+                  duration: resolveTvMotion(context, tokens.motionFast),
+                  switchInCurve: tokens.enterCurve,
+                  switchOutCurve: tokens.exitCurve,
+                  child: showMembership
+                      ? Padding(
+                          key: const ValueKey('membership.full'),
+                          padding: const EdgeInsetsDirectional.only(start: 8),
+                          child: _MembershipBadge(authState: authState),
+                        )
+                      : const SizedBox.shrink(
+                          key: ValueKey('membership.compact'),
+                        ),
+                ),
+                SizedBox(width: isCompact ? 10 : 14),
+                Text(
+                  _currentTime.isNotEmpty ? _currentTime : '--:--',
+                  style: TextStyle(
+                    color: tokens.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.9,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                  AnimatedSwitcher(
-                    duration: resolveTvMotion(context, tokens.motionFast),
-                    switchInCurve: tokens.enterCurve,
-                    switchOutCurve: tokens.exitCurve,
-                    child: showMembership
-                        ? Padding(
-                            key: const ValueKey('membership.full'),
-                            padding: const EdgeInsetsDirectional.only(start: 8),
-                            child: _MembershipBadge(authState: authState),
-                          )
-                        : const SizedBox.shrink(
-                            key: ValueKey('membership.compact'),
-                          ),
-                  ),
-                  SizedBox(width: isCompact ? 8 : 14),
-                  Text(
-                    _currentTime.isNotEmpty ? _currentTime : '--:--',
-                    style: TextStyle(
-                      color: tokens.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.9,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -261,63 +246,76 @@ class _PrimaryNavigation extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final service = ref.watch(navRailFocusServiceProvider);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _CategoryNavItem(
-          id: TvFocusId.navRecommend,
-          title: '推荐',
-          path: RoutePaths.home,
-          currentPath: currentPath,
-          focusNode: service.recommendFocusNode,
-          compact: compact,
-        ),
-        const SizedBox(width: 8),
-        _CategoryNavItem(
-          id: TvFocusId.navPopular,
-          title: '热门',
-          path: RoutePaths.popular,
-          currentPath: currentPath,
-          focusNode: service.popularFocusNode,
-          compact: compact,
-        ),
-        const SizedBox(width: 8),
-        _CategoryNavItem(
-          id: TvFocusId.navLive,
-          title: '直播',
-          path: RoutePaths.live,
-          currentPath: currentPath,
-          focusNode: service.liveFocusNode,
-          compact: compact,
-        ),
-        const SizedBox(width: 8),
-        _CategoryNavItem(
-          id: TvFocusId.navChannel,
-          title: '频道',
-          path: RoutePaths.channel,
-          currentPath: currentPath,
-          focusNode: service.channelFocusNode,
-          compact: compact,
-        ),
-        const SizedBox(width: 8),
-        _CategoryNavItem(
-          id: TvFocusId.navDynamics,
-          title: '动态',
-          path: RoutePaths.dynamics,
-          currentPath: currentPath,
-          focusNode: service.dynamicsFocusNode,
-          compact: compact,
-        ),
-        const SizedBox(width: 8),
-        _CategoryNavItem(
-          id: TvFocusId.navBangumi,
-          title: '追番',
-          path: RoutePaths.bangumi,
-          currentPath: currentPath,
-          focusNode: service.bangumiFocusNode,
-          compact: compact,
-        ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _CategoryNavItem(
+            id: TvFocusId.navRecommend,
+            title: '推荐',
+            path: RoutePaths.home,
+            currentPath: currentPath,
+            focusNode: service.recommendFocusNode,
+            compact: compact,
+          ),
+          const SizedBox(width: 6),
+          _CategoryNavItem(
+            id: TvFocusId.navPopular,
+            title: '热门',
+            path: RoutePaths.popular,
+            currentPath: currentPath,
+            focusNode: service.popularFocusNode,
+            compact: compact,
+          ),
+          const SizedBox(width: 6),
+          _CategoryNavItem(
+            id: TvFocusId.navLive,
+            title: '直播',
+            path: RoutePaths.live,
+            currentPath: currentPath,
+            focusNode: service.liveFocusNode,
+            compact: compact,
+          ),
+          const SizedBox(width: 6),
+          _CategoryNavItem(
+            id: TvFocusId.navChannel,
+            title: '频道',
+            path: RoutePaths.channel,
+            currentPath: currentPath,
+            focusNode: service.channelFocusNode,
+            compact: compact,
+          ),
+          const SizedBox(width: 6),
+          _CategoryNavItem(
+            id: TvFocusId.navDynamics,
+            title: '动态',
+            path: RoutePaths.dynamics,
+            currentPath: currentPath,
+            focusNode: service.dynamicsFocusNode,
+            compact: compact,
+          ),
+          const SizedBox(width: 6),
+          _CategoryNavItem(
+            id: TvFocusId.navBangumi,
+            title: '追番',
+            path: RoutePaths.bangumi,
+            currentPath: currentPath,
+            focusNode: service.bangumiFocusNode,
+            compact: compact,
+          ),
+          const SizedBox(width: 6),
+          _CategoryNavItem(
+            id: TvFocusId.navCinema,
+            title: '影视',
+            path: RoutePaths.cinema,
+            currentPath: currentPath,
+            focusNode: service.cinemaFocusNode,
+            compact: compact,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -484,22 +482,25 @@ class _AccountAction extends ConsumerWidget {
         }
       },
       onDirection: (direction) => _handleNavDown(ref, direction, contentPath),
-      leading: ClipOval(
-        child: user != null && user.face.isNotEmpty
-            ? TvImage(
-                imageUrl: user.face,
-                width: 26,
-                height: 26,
-                fit: BoxFit.cover,
-              )
-            : const SizedBox(
-                width: 26,
-                height: 26,
-                child: DecoratedBox(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 12,
+        vertical: 6,
+      ),
+      leading: SizedBox.square(
+        dimension: 28,
+        child: ClipOval(
+          child: user != null && user.face.isNotEmpty
+              ? TvImage(
+                  imageUrl: user.face,
+                  width: 28,
+                  height: 28,
+                  fit: BoxFit.cover,
+                )
+              : const DecoratedBox(
                   decoration: BoxDecoration(color: Color(0x24242D3A)),
                   child: Icon(Icons.person_rounded, size: 16),
                 ),
-              ),
+        ),
       ),
       child: AnimatedSwitcher(
         duration: resolveTvMotion(context, tokens.motionFast),
@@ -577,6 +578,7 @@ TvFocusId? _contentRegionForPath(String path) {
   if (path == RoutePaths.dynamics) return TvFocusId.regionDynamicsFeed;
   if (path == RoutePaths.live) return TvFocusId.regionLiveGrid;
   if (path == RoutePaths.bangumi) return TvFocusId.regionBangumiGrid;
+  if (path == RoutePaths.cinema) return TvFocusId.regionCinemaShelf;
   if (path == RoutePaths.search) return TvFocusId.regionSearchGrid;
   return null;
 }

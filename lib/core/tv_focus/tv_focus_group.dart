@@ -30,6 +30,7 @@ class TvFocusGroup extends StatefulWidget {
   final ValueChanged<bool>? onFocusChange;
   final TvFocusId? Function(TraversalDirection direction)? onExit;
   final bool enabled;
+  final double? pivotAlignment;
   final String? debugLabel;
   final Widget child;
 
@@ -53,6 +54,7 @@ class TvFocusGroup extends StatefulWidget {
     this.onFocusChange,
     this.onExit,
     this.enabled = true,
+    this.pivotAlignment,
     this.debugLabel,
     required this.child,
   });
@@ -92,6 +94,9 @@ class _TvFocusGroupState extends State<TvFocusGroup>
 
   @override
   bool get focusEnabled => widget.enabled;
+
+  @override
+  double? get focusPivotAlignment => widget.pivotAlignment;
 
   @override
   TvEnterBehavior get focusEnterBehavior => widget.enter;
@@ -135,13 +140,20 @@ class _TvFocusGroupState extends State<TvFocusGroup>
     super.didUpdateWidget(oldWidget);
     final nextStableKey =
         widget.stableKey ?? widget.memoryKey ?? widget.id?.key ?? _stableKey;
-    if (nextStableKey != _stableKey) {
-      _unregister();
-      _stableKey = nextStableKey;
-      _groupNode.debugLabel = _stableKey;
-      _groupRequester.attachGroup(this, token: _token, stableKey: _stableKey);
+    final stableKeyChanged = nextStableKey != _stableKey;
+    final idChanged = widget.id != oldWidget.id;
+    if (stableKeyChanged || idChanged) {
+      if (oldWidget.id != null) {
+        TvFocusCoordinator.instance.unregister(oldWidget.id!, _token);
+      }
+      if (stableKeyChanged) {
+        _unregister();
+        _stableKey = nextStableKey;
+        _groupNode.debugLabel = _stableKey;
+        _groupRequester.attachGroup(this, token: _token, stableKey: _stableKey);
+      }
+      _scheduleRegistration();
     }
-    _scheduleRegistration();
   }
 
   void _scheduleRegistration() {

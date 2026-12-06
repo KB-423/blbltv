@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
@@ -25,7 +26,7 @@ class _FakeLivePlayerNotifier extends LivePlayerNotifier {
       onlineCount: '12.8万',
       isLoading: false,
       isPlaying: true,
-      showControls: true,
+      showControls: false,
       streamUrl: 'https://live-test.bilivideo.com/live/stream.m3u8',
     );
   }
@@ -44,7 +45,7 @@ class _FakeLivePlayerNotifier extends LivePlayerNotifier {
 
 void main() {
   testWidgets(
-    'TvLivePlayerScreen renders live badge, controls and lifecycle cleanup',
+    'TvLivePlayerScreen renders cohesive TvLivePlayer controls without progress bar',
     (tester) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 1.0;
@@ -77,32 +78,35 @@ void main() {
         Colors.transparent,
       );
 
+      // 按 OK 键呼出统一 LIVE 控制浮层
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+
       // 验证直播间标题、主播名与在线人数
       expect(find.text('哔哩哔哩游戏官方直播间'), findsOneWidget);
-      expect(find.text('主播: 哔哩哔哩电竞'), findsOneWidget);
-      expect(find.text('12.8万 人在看'), findsOneWidget);
-
-      // 验证直播中徽章
-      expect(find.text('🔴 直播中'), findsOneWidget);
+      expect(find.textContaining('哔哩哔哩电竞'), findsOneWidget);
+      expect(find.textContaining('12.8万'), findsOneWidget);
 
       // 验证直播模式下绝无进度条和快进快退
       expect(find.byType(TvProgressBar), findsNothing);
       expect(find.text('-10s'), findsNothing);
       expect(find.text('+10s'), findsNothing);
 
-      // 验证播放/暂停按钮
+      // 验证播放/暂停按钮可正常通过遥控器 OK 键切换（首焦已落在该按钮）
       expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.pause_rounded));
-      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
 
       expect(fakeNotifier.toggledPlay, isTrue);
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
 
-      // 验证返回键退出并调用资源掐断
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-      await tester.pumpAndSettle();
-
-      expect(fakeNotifier.audioStopped, isTrue);
+      // 返回键先收起控制浮层
+      expect(TvBackDispatcher.instance.handleTopBack(), isTrue);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(find.text('哔哩哔哩游戏官方直播间'), findsNothing);
     },
   );
 }

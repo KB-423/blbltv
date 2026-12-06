@@ -111,9 +111,11 @@ class LiveRepository {
           final streamList =
               playurlInfo['playurl']['stream'] as List<dynamic>? ?? [];
 
-          String? hlsAvcUrl;
+          String? hlsTsAvcUrl;
+          String? hlsFmp4AvcUrl;
           String? hlsOtherUrl;
-          String? flvUrl;
+          String? flvAvcUrl;
+          String? flvOtherUrl;
 
           for (final stream in streamList) {
             if (stream is! Map) continue;
@@ -137,24 +139,36 @@ class LiveRepository {
                   final host = urlInfo['host']?.toString() ?? '';
                   final extra = urlInfo['extra']?.toString() ?? '';
                   final fullUrl = '$host$baseUrl$extra';
+                  final isAvc = codecName == 'avc' || codecName == 'h264';
 
-                  if (protocol == 'http_hls' ||
-                      formatName == 'fmp4' ||
-                      formatName == 'ts') {
-                    if (codecName == 'avc' || codecName == 'h264') {
-                      hlsAvcUrl ??= fullUrl;
+                  if (protocol == 'http_hls') {
+                    if (formatName == 'ts' && isAvc) {
+                      hlsTsAvcUrl ??= fullUrl;
+                    } else if (formatName == 'fmp4' && isAvc) {
+                      hlsFmp4AvcUrl ??= fullUrl;
                     } else {
                       hlsOtherUrl ??= fullUrl;
                     }
+                  } else if (formatName == 'flv') {
+                    if (isAvc) {
+                      flvAvcUrl ??= fullUrl;
+                    } else {
+                      flvOtherUrl ??= fullUrl;
+                    }
                   } else {
-                    flvUrl ??= fullUrl;
+                    flvOtherUrl ??= fullUrl;
                   }
                 }
               }
             }
           }
 
-          final finalUrl = hlsAvcUrl ?? hlsOtherUrl ?? flvUrl;
+          final finalUrl =
+              hlsTsAvcUrl ??
+              hlsFmp4AvcUrl ??
+              hlsOtherUrl ??
+              flvAvcUrl ??
+              flvOtherUrl;
           if (finalUrl != null && finalUrl.isNotEmpty) {
             return finalUrl;
           }

@@ -10,8 +10,8 @@ import 'package:bili_tv/features/home/presentation/providers/home_state.dart';
 import 'package:bili_tv/features/home/presentation/providers/recommend_player_provider.dart';
 import 'package:bili_tv/features/home/presentation/providers/recommend_player_state.dart';
 import 'package:bili_tv/features/home/presentation/screens/tv_home_screen.dart';
-import 'package:bili_tv/features/home/presentation/widgets/tv_recommend_control_overlay.dart';
 import 'package:bili_tv/features/home/presentation/widgets/tv_recommend_rail.dart';
+import 'package:bili_tv/features/player/presentation/ugc/tv_ugc_control_overlay.dart';
 import 'package:bili_tv/features/popular/presentation/providers/popular_player_provider.dart';
 import 'package:bili_tv/features/popular/presentation/providers/popular_provider.dart';
 import 'package:bili_tv/features/popular/presentation/widgets/tv_popular_rail.dart';
@@ -317,10 +317,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(TvRecommendControlOverlay), findsOneWidget);
+      expect(find.byType(TvUgcControlOverlay), findsOneWidget);
       expect(
         FocusManager.instance.primaryFocus?.debugLabel,
-        'RecommendProgressBar',
+        'UgcProgressBarFocus',
       );
 
       // 按上方向键 -> 从进度条上移至第一行点赞/操作栏
@@ -328,38 +328,29 @@ void main() {
       await tester.pump();
       final likeRowFocus = FocusManager.instance.primaryFocus;
       expect(likeRowFocus, isNotNull);
-      expect(likeRowFocus!.debugLabel, isNot('RecommendProgressBar'));
+      expect(likeRowFocus!.debugLabel, isNot('UgcProgressBarFocus'));
 
       // 按下方向键 -> 返回进度条行
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
       expect(
         FocusManager.instance.primaryFocus?.debugLabel,
-        'RecommendProgressBar',
+        'UgcProgressBarFocus',
       );
 
-      // 再按下方向键 -> 进入快捷设置行（弹幕/画质/倍速/设置）
+      // 再按下方向键 -> 进入功能行（弹幕/画质/倍速/设置）
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
       final quickSettingsFocus = FocusManager.instance.primaryFocus;
       expect(quickSettingsFocus, isNotNull);
-      expect(quickSettingsFocus!.debugLabel, isNot('RecommendProgressBar'));
+      expect(quickSettingsFocus!.debugLabel, isNot('UgcProgressBarFocus'));
 
-      // 再按下方向键 -> 落焦到底部合集露头条
+      // 再按下方向键 -> 滚动进入推荐卡片组首张卡片
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
       expect(
         FocusManager.instance.primaryFocus?.debugLabel,
-        'RecommendCollectionsPeek',
-      );
-
-      // 继续按下方向键 -> 展开合集抽屉并落焦首个合集卡片
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(
-        FocusManager.instance.primaryFocus?.debugLabel,
-        'RecommendFirstCollectionCard',
+        'UgcCardGroupFirst.1',
       );
     });
   });

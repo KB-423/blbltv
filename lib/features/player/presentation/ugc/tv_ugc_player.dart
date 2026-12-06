@@ -1,0 +1,441 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/danmaku/tv_danmaku_overlay.dart';
+import '../../../../core/theme/tv_design_system.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
+import '../../../../widgets/tv_status_view.dart';
+import '../../../../widgets/tv_video_viewport.dart';
+import 'tv_ugc_control_overlay.dart';
+import 'tv_ugc_player_contract.dart';
+import 'tv_ugc_right_option_stack.dart';
+
+/// 普通投稿视频（UGC）独立整页播放器组件
+///
+/// 按视频类型封装，可直接用于：
+/// - 全屏独立视频路由（[renderVideoViewport] = true）
+/// - 首页推荐 / 热门页嵌入态（[renderVideoViewport] = false，底层由 GlobalTvVideoSurface 承载画面）
+///
+/// 内置统一交互状态机：
+/// - 播放中 & 无浮层按 OK → 暂停并呼出控制浮层（首焦落进度条）
+/// - 浮层显示 & 焦在进度条按 OK → 隐藏浮层并恢复播放
+/// - 暂停中 & 无浮层按 OK → 不显示浮层，直接恢复播放
+/// - 右侧选项栈（画质/倍速/合集/详情/设置）打开时自动隐藏底部控制栏
+class TvUgcPlayer extends ConsumerStatefulWidget {
+  final TvUgcPlayerData data;
+  final TvUgcPlayerActions actions;
+
+  /// 是否由本组件渲染底层视频画面与弹幕（独立路由为 true；壳内嵌入态为 false）
+  final bool renderVideoViewport;
+
+  /// 当本组件作为纯享/全屏层激活时，是否接管画布焦点与遥控器按键
+  final bool active;
+
+  /// 可选外部视频画布焦点节点（便于宿主在进入纯享态时主动落焦）
+  final FocusNode? canvasFocusNode;
+
+  /// 纯享无浮层状态下，画布上收到左右/上方向键时的自定义回调（例如推荐页呼出视频栏）
+  final TvDirectionCallback? onCanvasDirection;
+
+  /// 浮层显隐变化回调（便于宿主同步状态）
+  final ValueChanged<bool>? onOverlayVisibilityChanged;
+
+  /// 是否初始显示控制浮层
+  final bool initialShowControls;
+
+  const TvUgcPlayer({
+    super.key,
+    required this.data,
+    required this.actions,
+    this.renderVideoViewport = true,
+    this.active = true,
+    this.canvasFocusNode,
+    this.onCanvasDirection,
+    this.onOverlayVisibilityChanged,
+    this.initialShowControls = false,
+  });
+
+  @override
+  ConsumerState<TvUgcPlayer> createState() => _TvUgcPlayerState();
+}
+
+class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
+  FocusNode? _ownedCanvasFocusNode;
+  Timer? _autoHideTimer;
+
+  bool _showControls = false;
+  TvUgcRightSheetKind? _activeRightSheet;
+  bool _showShareQr = false;
+
+  // 长按 OK 2x 倍速播放状态
+  Timer? _boostHoldTimer;
+  bool _isSpeedBoostActive = false;
+  double _speedBeforeBoost = 1.0;
+  bool _suppressNextCanvasSelect = false;
+
+  FocusNode get _canvasFocusNode =>
+      widget.canvasFocusNode ??
+      (_ownedCanvasFocusNode ??= FocusNode(debugLabel: 'TvUgcPlayerCanvas'));
+
+  bool get _hasAnyOverlay =>
+      _showControls || _activeRightSheet != null || _showShareQr;
+
+  @override
+  void initState() {
+    super.initState();
+    _showControls = widget.initialShowControls;
+    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    if (_showControls) {
+      _resetAutoHideTimer();
+    }
+  }
+
+  @override
+  void didUpdateWidget(TvUgcPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data.bvid != widget.data.bvid) {
+      _autoHideTimer?.cancel();
+      _activeRightSheet = null;
+      _showShareQr = false;
+    }
+    if (!widget.active && _hasAnyOverlay) {
+      _closeAllOverlays(requestCanvasFocus: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+    _autoHideTimer?.cancel();
+    _endSpeedBoost(restore: false);
+    _ownedCanvasFocusNode?.dispose();
+    super.dispose();
+  }
+
+  bool _isOkKey(LogicalKeyboardKey key) {
+    return key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.gameButtonA;
+  }
+
+  void _endSpeedBoost({required bool restore}) {
+    _boostHoldTimer?.cancel();
+    _boostHoldTimer = null;
+    if (_isSpeedBoostActive) {
+      _isSpeedBoostActive = false;
+      if (restore) {
+        widget.actions.onSelectSpeed(_speedBeforeBoost);
+      }
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  bool _handleHardwareKey(KeyEvent event) {
+    if (!mounted || !widget.active) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+
+    // 纯享无浮层播放时：长按 OK 触发 2x>> 倍速，松开恢复原倍速
+    if (!_hasAnyOverlay && _isOkKey(event.logicalKey)) {
+      if (event is KeyDownEvent && widget.data.isPlaying) {
+        _boostHoldTimer?.cancel();
+        _boostHoldTimer = Timer(const Duration(milliseconds: 380), () {
+          if (!mounted || !widget.active || _hasAnyOverlay) return;
+          if (!widget.data.isPlaying) return;
+          _speedBeforeBoost = widget.data.speed;
+          _isSpeedBoostActive = true;
+          _suppressNextCanvasSelect = true;
+          widget.actions.onSelectSpeed(2.0);
+          setState(() {});
+        });
+      } else if (event is KeyUpEvent) {
+        if (_isSpeedBoostActive) {
+          _endSpeedBoost(restore: true);
+          return true;
+        }
+        _boostHoldTimer?.cancel();
+        _boostHoldTimer = null;
+      }
+    }
+
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.contextMenu ||
+            event.logicalKey == LogicalKeyboardKey.keyF)) {
+      _endSpeedBoost(restore: true);
+      if (_hasAnyOverlay) {
+        _closeAllOverlays(requestCanvasFocus: true);
+      } else {
+        _openControlsOverlay();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  void _notifyOverlayVisibility() {
+    widget.onOverlayVisibilityChanged?.call(_hasAnyOverlay);
+  }
+
+  void _openControlsOverlay() {
+    setState(() {
+      _showControls = true;
+      _activeRightSheet = null;
+      _showShareQr = false;
+    });
+    _notifyOverlayVisibility();
+    _resetAutoHideTimer();
+  }
+
+  void _closeAllOverlays({required bool requestCanvasFocus}) {
+    _autoHideTimer?.cancel();
+    setState(() {
+      _showControls = false;
+      _activeRightSheet = null;
+      _showShareQr = false;
+    });
+    _notifyOverlayVisibility();
+    if (requestCanvasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _canvasFocusNode.canRequestFocus) {
+          _canvasFocusNode.requestFocus();
+        }
+      });
+    }
+  }
+
+  void _handleCanvasOk() {
+    if (_suppressNextCanvasSelect) {
+      _suppressNextCanvasSelect = false;
+      return;
+    }
+    _endSpeedBoost(restore: true);
+    // 核心 OK 键状态机：
+    // 1. 播放中 & 无浮层 → 暂停并呼出控制浮层（首焦落进度条）
+    // 2. 暂停中 & 无浮层 → 不显示浮层，直接恢复播放
+    if (widget.data.isPlaying) {
+      widget.actions.onPause();
+      _openControlsOverlay();
+    } else {
+      widget.actions.onPlay();
+    }
+  }
+
+  void _handleProgressBarOk() {
+    // 浮层显示 & 焦在进度条按 OK → 隐藏浮层并恢复播放
+    _closeAllOverlays(requestCanvasFocus: true);
+    if (!widget.data.isPlaying) {
+      widget.actions.onPlay();
+    }
+  }
+
+  void _openRightSheet(TvUgcRightSheetKind kind) {
+    _autoHideTimer?.cancel();
+    setState(() {
+      // 右侧透明选项栈打开时自动隐藏底部控制栏
+      _showControls = false;
+      _showShareQr = false;
+      _activeRightSheet = kind;
+    });
+    _notifyOverlayVisibility();
+  }
+
+  void _closeRightSheet() {
+    setState(() {
+      _activeRightSheet = null;
+      _showControls = true;
+    });
+    _notifyOverlayVisibility();
+    _resetAutoHideTimer();
+  }
+
+  void _openShareQr() {
+    _autoHideTimer?.cancel();
+    setState(() {
+      _showControls = false;
+      _activeRightSheet = null;
+      _showShareQr = true;
+    });
+    _notifyOverlayVisibility();
+  }
+
+  void _closeShareQr() {
+    setState(() {
+      _showShareQr = false;
+      _showControls = true;
+    });
+    _notifyOverlayVisibility();
+    _resetAutoHideTimer();
+  }
+
+  void _resetAutoHideTimer() {
+    _autoHideTimer?.cancel();
+    if (!_showControls || _activeRightSheet != null || _showShareQr) return;
+    // 仅在播放状态下 5 秒无操作自动隐藏；暂停态保持浮层可见以便用户调节
+    if (!widget.data.isPlaying) return;
+    _autoHideTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted &&
+          _showControls &&
+          _activeRightSheet == null &&
+          !_showShareQr &&
+          widget.data.isPlaying) {
+        _closeAllOverlays(requestCanvasFocus: true);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
+    final data = widget.data;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // 1. 视频画面与画布焦点（独立路由时渲染 TvVideoViewport + 弹幕；嵌入态透传底层画面）
+        if (widget.active)
+          TvFocusable(
+            id: TvFocusId.playerCanvas,
+            stableKey: 'ugc.player.canvas',
+            focusNode: _canvasFocusNode,
+            autofocus: !_hasAnyOverlay,
+            enableEffects: false,
+            onSelect: _handleCanvasOk,
+            onDirection: (direction) {
+              if (!_hasAnyOverlay) {
+                if (widget.onCanvasDirection?.call(direction) == true) {
+                  return true;
+                }
+                if (direction == TraversalDirection.down) {
+                  _openControlsOverlay();
+                  return true;
+                }
+                if (direction == TraversalDirection.left) {
+                  widget.actions.onSeekBySeconds(-10);
+                  return true;
+                }
+                if (direction == TraversalDirection.right) {
+                  widget.actions.onSeekBySeconds(10);
+                  return true;
+                }
+              }
+              return false;
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: _handleCanvasOk,
+              child: widget.renderVideoViewport
+                  ? const Center(child: TvVideoViewport(fit: BoxFit.contain))
+                  : const SizedBox.expand(),
+            ),
+          )
+        else if (widget.renderVideoViewport)
+          const Center(child: TvVideoViewport(fit: BoxFit.contain)),
+
+        // 2. 独立路由实时弹幕层（嵌入态已由 GlobalTvVideoSurface 承载）
+        if (widget.renderVideoViewport && data.cid > 0)
+          Positioned.fill(
+            child: TvDanmakuOverlay(
+              cid: data.cid,
+              position: data.position,
+              isPlaying: data.isPlaying,
+              playbackSpeed: data.speed,
+            ),
+          ),
+
+        // 3. 缓冲加载指示器
+        if (widget.renderVideoViewport && (data.isLoading || data.isBuffering))
+          Center(
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: CircularProgressIndicator(
+                strokeWidth: 3.0,
+                valueColor: AlwaysStoppedAnimation<Color>(tokens.accent),
+              ),
+            ),
+          ),
+
+        // 4. 错误视图
+        if (widget.renderVideoViewport &&
+            data.error != null &&
+            !data.isLoading)
+          Center(
+            child: TvErrorView(
+              error: data.error!,
+              onRetry: widget.actions.onRetry ?? () {},
+            ),
+          ),
+
+        // 5. 底部两段式控制浮层（右侧栈或扫码弹窗开启时自动隐藏）
+        if (widget.active)
+          TvAnimatedOverlaySwitcher(
+            visible: _showControls && _activeRightSheet == null && !_showShareQr,
+            debugKey: 'ugc.controls.switcher',
+            duration: tokens.motionFast,
+            slideOffset: const Offset(0, 0.03),
+            child: TvUgcControlOverlay(
+              data: data,
+              actions: widget.actions,
+              onProgressBarOk: _handleProgressBarOk,
+              onOpenShareQr: _openShareQr,
+              onOpenRightSheet: _openRightSheet,
+              onUserInteraction: _resetAutoHideTimer,
+              onCloseOverlay: () =>
+                  _closeAllOverlays(requestCanvasFocus: true),
+            ),
+          ),
+
+        // 6. 右侧透明垂直选项栈（画质/倍速/合集/视频详情/设置→二级页）
+        if (widget.active && _activeRightSheet != null)
+          TvUgcRightOptionStack(
+            kind: _activeRightSheet!,
+            data: data,
+            actions: widget.actions,
+            onClose: _closeRightSheet,
+          ),
+
+        // 7. 转发扫码分享弹窗
+        if (widget.active && _showShareQr)
+          TvUgcShareQrDialog(
+            bvid: data.bvid,
+            title: data.title,
+            onClose: _closeShareQr,
+          ),
+
+        // 8. 纯享态长按 OK 2 倍速提示（中间靠下简洁 2x>> Text）
+        if (widget.active && _isSpeedBoostActive)
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 92,
+            child: IgnorePointer(
+              child: Center(
+                child: Text(
+                  '2x>>',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                    shadows: [
+                      Shadow(
+                        color: Color(0xCC000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

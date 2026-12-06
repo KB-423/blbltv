@@ -77,6 +77,7 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
   /// 瞬间静音并暂停，专用于退出路由触发的第 0 毫秒切断音频
   void pauseAndStopAudio() {
     if (_isDisposed) return;
+    reportHistoryHeartbeat();
     _kernel.stopAudioFor(_ownerId);
   }
 
@@ -107,6 +108,11 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         final curEp = state.episodes[state.currentEpIndex];
         if (curEp.bvid.isNotEmpty && curEp.cid > 0) {
           final playedSec = currentPosition.inSeconds;
+          _storageService.saveBangumiProgress(
+            seasonId,
+            epId: curEp.id,
+            seconds: playedSec,
+          );
           _playerRepository.reportHeartbeat(
             bvid: curEp.bvid,
             cid: curEp.cid,
@@ -131,14 +137,30 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         throw Exception('该番剧暂无可播放剧集');
       }
 
-      final validIndex = targetEpIndex.clamp(0, episodes.length - 1).toInt();
+      // 自动恢复上次观看的集数与播放进度
+      var validIndex = targetEpIndex.clamp(0, episodes.length - 1).toInt();
+      var resumePosition = Duration.zero;
+      if (targetEpIndex == 0) {
+        final saved = _storageService.getBangumiProgress(seasonId);
+        if (saved != null) {
+          final (savedEpId, savedSec) = saved;
+          final matchedIdx = episodes.indexWhere((e) => e.id == savedEpId);
+          if (matchedIdx >= 0) {
+            validIndex = matchedIdx;
+            if (savedSec > 5) {
+              resumePosition = Duration(seconds: savedSec);
+            }
+          }
+        }
+      }
+
       state = state.copyWith(
         seasonTitle: seasonTitle,
         episodes: episodes,
         currentEpIndex: validIndex,
       );
 
-      await _playEpisode(episodes[validIndex]);
+      await _playEpisode(episodes[validIndex], startPosition: resumePosition);
     } catch (e) {
       if (_isDisposed) return;
       debugPrint('[BangumiPlayer] 初始化番剧异常: $e');

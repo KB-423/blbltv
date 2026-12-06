@@ -12,8 +12,10 @@ import '../../../../widgets/tv_status_view.dart';
 import '../providers/home_provider.dart';
 import '../providers/home_state.dart';
 import '../providers/recommend_player_provider.dart';
-import '../widgets/tv_recommend_control_overlay.dart';
+import '../providers/recommend_player_state.dart';
 import '../widgets/tv_recommend_rail.dart';
+import '../../../player/presentation/ugc/tv_ugc_player.dart';
+import '../../../player/presentation/ugc/tv_ugc_player_contract.dart';
 
 /// TV 沉浸式全屏推荐页
 /// 核心架构与交互：
@@ -103,17 +105,90 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
   Widget build(BuildContext context) {
     final tokens = TvDesignSystem.of(context);
     final feedState = ref.watch(homeFeedProvider);
-    final isPurePlayback = ref.watch(
-      recommendPlayerProvider.select((s) => s.isPurePlayback),
-    );
-    final showControls = ref.watch(
-      recommendPlayerProvider.select((s) => s.showControls),
-    );
-    final currentVideo = ref.watch(
-      recommendPlayerProvider.select((s) => s.currentVideo),
-    );
+    final playerState = ref.watch(recommendPlayerProvider);
+    final isPurePlayback = playerState.isPurePlayback;
+    final showControls = playerState.showControls;
+    final currentVideo = playerState.currentVideo;
     final currentIndex = ref.watch(recommendCurrentIndexProvider);
     final notifier = ref.read(recommendPlayerProvider.notifier);
+
+    final ugcCardGroups = <TvUgcCardGroup>[
+      if (playerState.relatedVideos.isNotEmpty)
+        TvUgcCardGroup(
+          id: 'related',
+          title: '相关推荐',
+          items: playerState.relatedVideos,
+        ),
+      if (playerState.upWorks.isNotEmpty)
+        TvUgcCardGroup(
+          id: 'up_works',
+          title: 'UP主更多作品',
+          items: playerState.upWorks,
+        ),
+    ];
+
+    final ugcData = TvUgcPlayerData(
+      bvid: currentVideo?.bvid ?? '',
+      cid: currentVideo?.cid ?? 0,
+      title: currentVideo?.title ?? '',
+      author: currentVideo?.owner?.name ?? '',
+      description: currentVideo?.rcmdReason ?? '',
+      onlineCount: playerState.onlineCount,
+      isPlaying: playerState.isPlaying,
+      isLoading: playerState.isLoading,
+      isBuffering: playerState.isBuffering,
+      position: playerState.position,
+      duration: playerState.duration,
+      speed: playerState.speed,
+      currentQn: playerState.currentQn,
+      qualities: playerState.qualities,
+      hasLike: playerState.hasLike,
+      hasDislike: playerState.hasDislike,
+      hasCoin: playerState.hasCoin,
+      hasFav: playerState.hasFav,
+      ugcSeason: playerState.ugcSeason,
+      playMode: switch (playerState.playMode) {
+        TvPlayMode.sequence => TvUgcPlayMode.sequential,
+        TvPlayMode.loopSingle => TvUgcPlayMode.singleLoop,
+      },
+      cardGroups: ugcCardGroups,
+      error: playerState.error,
+    );
+
+    final ugcActions = TvUgcPlayerActions(
+      onPlay: () {
+        if (!playerState.isPlaying) notifier.togglePlay();
+      },
+      onPause: () {
+        if (playerState.isPlaying) notifier.togglePlay();
+      },
+      onSeekTo: notifier.seekTo,
+      onSeekBySeconds: (delta) {
+        if (delta >= 0) {
+          notifier.seekForward(seconds: delta);
+        } else {
+          notifier.seekBackward(seconds: -delta);
+        }
+      },
+      onToggleLike: notifier.toggleLike,
+      onTriple: notifier.doTriple,
+      onToggleDislike: notifier.toggleDislike,
+      onCoin: notifier.addCoin,
+      onToggleFav: notifier.toggleFavorite,
+      onSelectQuality: notifier.changeQuality,
+      onSelectSpeed: notifier.changeSpeed,
+      onSelectPlayMode: (mode) {
+        notifier.setPlayMode(
+          mode == TvUgcPlayMode.singleLoop
+              ? TvPlayMode.loopSingle
+              : TvPlayMode.sequence,
+        );
+      },
+      onSelectVideo: (video) {
+        notifier.playVideo(video);
+        notifier.enterPurePlayback();
+      },
+    );
 
     // 监听进入纯享状态自动聚焦全屏播放器按键节点
     ref.listen(
@@ -162,17 +237,26 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. 纯享模式上下键即时切台按键监听节点
-            if (isPurePlayback && !showControls)
+            // 1. 统一 UGC 整页播放器控制层（纯享态激活，内置 OK 状态机 + 底部卡片组 + 右侧透明栈）
+            if (isPurePlayback || showControls)
               Positioned.fill(
                 key: const ValueKey('home_pure_focus'),
-                child: TvFocusable(
-                  id: TvFocusId.playerRecommendPure,
-                  focusNode: _playerFocusNode,
-                  autofocus: true,
-                  enableEffects: false,
-                  onSelect: () => notifier.openControls(),
-                  onDirection: (direction) {
+                child: TvUgcPlayer(
+                  key: const ValueKey('home_ugc_player'),
+                  data: ugcData,
+                  actions: ugcActions,
+                  renderVideoViewport: false,
+                  active: isPurePlayback || showControls,
+                  canvasFocusNode: _playerFocusNode,
+                  initialShowControls: showControls,
+                  onOverlayVisibilityChanged: (visible) {
+                    if (visible && !showControls) {
+                      notifier.openControls();
+                    } else if (!visible && showControls) {
+                      notifier.closeControls();
+                    }
+                  },
+                  onCanvasDirection: (direction) {
                     if (direction == TraversalDirection.up) {
                       notifier.playPrevious();
                       _triggerChannelHUD();
@@ -183,14 +267,8 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
                       _triggerChannelHUD();
                       return true;
                     }
-                    if (direction == TraversalDirection.left ||
-                        direction == TraversalDirection.right) {
-                      notifier.openControls();
-                      return true;
-                    }
                     return false;
                   },
-                  child: const SizedBox.expand(),
                 ),
               ),
 
@@ -215,23 +293,6 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
                     child: const TvRecommendRail(),
                   ),
                 ),
-              ),
-            ),
-
-            // 4. 全功能播放控制浮层 (OK 键呼出，进度条首焦，长按三连，合集露头)
-            TvAnimatedOverlaySwitcher(
-              visible: showControls,
-              debugKey: 'home.recommend.controls',
-              duration: tokens.motionSlow,
-              slideOffset: const Offset(0, 0.025),
-              child: TvRecommendControlOverlay(
-                key: const ValueKey('home_control_overlay'),
-                onClose: notifier.closeControls,
-                onSelectVideo: (video) {
-                  // 单播放器换流切播并立即进入纯享模式，绝不跳新路由
-                  notifier.playVideo(video);
-                  notifier.enterPurePlayback();
-                },
               ),
             ),
           ],

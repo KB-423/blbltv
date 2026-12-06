@@ -38,17 +38,22 @@ class SearchNotifier extends Notifier<SearchState> {
       error: null,
       page: 1,
       videos: [],
+      pgcItems: [],
     );
 
     try {
-      final res = await _repository.searchVideos(
+      final videosFuture = _repository.searchVideos(
         keyword: trimmed,
         page: 1,
         order: targetOrder,
       );
+      final pgcFuture = _repository.searchPgcMedia(keyword: trimmed, page: 1);
+      final res = await videosFuture;
+      final pgcItems = await pgcFuture;
 
       state = state.copyWith(
         videos: res.videos,
+        pgcItems: pgcItems,
         numPages: res.numPages,
         numResults: res.numResults,
         isLoading: false,

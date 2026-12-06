@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_status_view.dart';
+import '../../../player/presentation/ugc/tv_ugc_player.dart';
+import '../../../player/presentation/ugc/tv_ugc_player_contract.dart';
 import '../providers/popular_player_provider.dart';
 import '../providers/popular_provider.dart';
 import '../widgets/tv_popular_rail.dart';
@@ -147,7 +150,51 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
       );
     }
 
+    final kernelState = ref.watch(globalPlayerManagerProvider);
     final isRailVisible = !isPurePlayback;
+
+    final popularUgcData = TvUgcPlayerData(
+      bvid: currentVideo?.bvid ?? '',
+      cid: currentVideo?.cid ?? 0,
+      title: currentVideo?.title ?? '',
+      author: currentVideo?.owner?.name ?? '',
+      description: currentVideo?.rcmdReason ?? '',
+      isPlaying: isPlaying,
+      position: kernelState.position,
+      duration: kernelState.duration,
+      speed: kernelState.speed,
+      cardGroups: [
+        if (feedState.videos.isNotEmpty)
+          TvUgcCardGroup(
+            id: 'popular_rank',
+            title: '全站热门榜单',
+            items: feedState.videos,
+          ),
+      ],
+    );
+
+    final popularUgcActions = TvUgcPlayerActions(
+      onPlay: () {
+        if (!isPlaying) notifier.togglePlay();
+      },
+      onPause: () {
+        if (isPlaying) notifier.togglePlay();
+      },
+      onSeekTo: notifier.seekTo,
+      onSeekBySeconds: (delta) {
+        final next = kernelState.position + Duration(seconds: delta);
+        notifier.seekTo(next < Duration.zero ? Duration.zero : next);
+      },
+      onSelectQuality: (_) {},
+      onSelectSpeed: (_) {},
+      onSelectPlayMode: (_) {},
+      onSelectVideo: (video) {
+        final idx = feedState.videos.indexWhere((v) => v.bvid == video.bvid);
+        if (idx >= 0) {
+          notifier.playAt(idx);
+        }
+      },
+    );
 
     return TvBackHandler(
       enabled: isPurePlayback,
@@ -157,16 +204,18 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. 纯享模式上下键即时切台按键监听节点
+            // 1. 统一 UGC 整页播放器控制层
             if (isPurePlayback)
               Positioned.fill(
                 key: const ValueKey('popular_pure_focus'),
-                child: TvFocusable(
-                  focusNode: _playerFocusNode,
-                  autofocus: true,
-                  enableEffects: false,
-                  onSelect: () => notifier.exitPurePlayback(),
-                  onDirection: (direction) {
+                child: TvUgcPlayer(
+                  key: const ValueKey('popular_ugc_player'),
+                  data: popularUgcData,
+                  actions: popularUgcActions,
+                  renderVideoViewport: false,
+                  active: isPurePlayback,
+                  canvasFocusNode: _playerFocusNode,
+                  onCanvasDirection: (direction) {
                     if (direction == TraversalDirection.up) {
                       notifier.playPrevious();
                       _triggerChannelHUD();
@@ -177,14 +226,8 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
                       _triggerChannelHUD();
                       return true;
                     }
-                    if (direction == TraversalDirection.left ||
-                        direction == TraversalDirection.right) {
-                      notifier.exitPurePlayback();
-                      return true;
-                    }
                     return false;
                   },
-                  child: const SizedBox.expand(),
                 ),
               ),
 

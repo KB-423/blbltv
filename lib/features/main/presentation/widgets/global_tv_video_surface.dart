@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/danmaku/tv_danmaku_overlay.dart';
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/player/playback_session.dart';
 import '../../../../core/theme/tv_design_system.dart';
@@ -46,6 +47,15 @@ class GlobalTvVideoSurface extends ConsumerWidget {
     final pendingCoverUrl = ref.watch(
       globalPlayerManagerProvider.select((s) => s.pendingCoverUrl),
     );
+    final isPlaying = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.isPlaying),
+    );
+    final position = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.position),
+    );
+    final playbackSpeed = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.speed),
+    );
 
     // 是否应该显示实时视频画面：首帧已渲染 且 没有报错 (且若指定了 expectedOwnerId，需严格匹配 activeOwnerId)
     final bool isLiveVideoReady =
@@ -61,6 +71,10 @@ class GlobalTvVideoSurface extends ConsumerWidget {
         (expectedOwnerId == null || activeOwnerId == expectedOwnerId)
         ? activeSession
         : manager.getCachedSession(expectedOwnerId!);
+    final int activeCid =
+        (isLiveVideoReady && !(activeSession?.isLive ?? false))
+        ? (activeSession?.currentVideo?.cid ?? 0)
+        : 0;
 
     return Stack(
       fit: StackFit.expand,
@@ -70,6 +84,17 @@ class GlobalTvVideoSurface extends ConsumerWidget {
           const TvVideoViewport(fit: BoxFit.cover)
         else
           const ColoredBox(color: Colors.black),
+
+        // 1.5. 实时弹幕层（仅在视频首帧就绪且非直播流时渲染）
+        if (activeCid > 0)
+          Positioned.fill(
+            child: TvDanmakuOverlay(
+              cid: activeCid,
+              position: position,
+              isPlaying: isPlaying,
+              playbackSpeed: playbackSpeed,
+            ),
+          ),
 
         // 2. 顶层冻结快照 / 封面预览平滑过渡层 (0ms 黑屏与降级兜底)
         Positioned.fill(

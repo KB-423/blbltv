@@ -35,6 +35,7 @@ class TvPlayerControls extends StatelessWidget {
   final int currentPart;
   final String episodeButtonLabel;
   final bool isLiked;
+  final bool? danmakuEnabled;
 
   // 专用焦点节点
   final FocusNode? playPauseFocusNode;
@@ -53,6 +54,7 @@ class TvPlayerControls extends StatelessWidget {
   final VoidCallback? onOpenPartDrawer;
   final VoidCallback? onToggleLike;
   final VoidCallback? onTriple;
+  final VoidCallback? onToggleDanmaku;
   final VoidCallback onToggleDebugOverlay;
   final VoidCallback onBack;
   final VoidCallback? onUserInteraction;
@@ -79,6 +81,7 @@ class TvPlayerControls extends StatelessWidget {
     this.currentPart = 1,
     this.episodeButtonLabel = '选集',
     this.isLiked = false,
+    this.danmakuEnabled,
     this.playPauseFocusNode,
     this.qualityFocusNode,
     this.episodeBtnFocusNode,
@@ -93,6 +96,7 @@ class TvPlayerControls extends StatelessWidget {
     this.onOpenPartDrawer,
     this.onToggleLike,
     this.onTriple,
+    this.onToggleDanmaku,
     required this.onToggleDebugOverlay,
     required this.onBack,
     this.onUserInteraction,
@@ -248,6 +252,29 @@ class TvPlayerControls extends StatelessWidget {
                           ],
 
                           const Spacer(),
+
+                          // 弹幕开关按钮 (非直播)
+                          if (!isLive && onToggleDanmaku != null) ...[
+                            TvButton(
+                              stableKey: 'player.controls.danmaku',
+                              variant: TvButtonVariant.text,
+                              selected: danmakuEnabled ?? true,
+                              onClick: () {
+                                onUserInteraction?.call();
+                                onToggleDanmaku!();
+                              },
+                              leading: Icon(
+                                (danmakuEnabled ?? true)
+                                    ? Icons.subtitles_rounded
+                                    : Icons.subtitles_off_rounded,
+                                size: 16,
+                              ),
+                              child: Text(
+                                (danmakuEnabled ?? true) ? '弹幕: 开' : '弹幕: 关',
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                          ],
 
                           // 画质选择入口按钮
                           TvButton(

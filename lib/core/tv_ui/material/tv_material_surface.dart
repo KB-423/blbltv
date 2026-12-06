@@ -405,9 +405,11 @@ class TvClickableSurface extends StatelessWidget {
   final bool autofocus;
   final VoidCallback? onClick;
   final VoidCallback? onLongClick;
+  final ValueChanged<bool>? onFocusChange;
   final FocusNode? focusNode;
   final TvFocusRequester? requester;
   final String? semanticLabel;
+  final TvMaterialInteractiveStyle? style;
   final Widget child;
 
   const TvClickableSurface({
@@ -417,9 +419,11 @@ class TvClickableSurface extends StatelessWidget {
     this.autofocus = false,
     this.onClick,
     this.onLongClick,
+    this.onFocusChange,
     this.focusNode,
     this.requester,
     this.semanticLabel,
+    this.style,
     required this.child,
   });
 
@@ -433,8 +437,9 @@ class TvClickableSurface extends StatelessWidget {
       autofocus: autofocus,
       onClick: onClick,
       onLongClick: onLongClick,
+      onFocusChange: onFocusChange,
       semanticLabel: semanticLabel,
-      style: TvSurfaceDefaults.colors(TvMaterialTheme.of(context)),
+      style: style ?? TvSurfaceDefaults.colors(TvMaterialTheme.of(context)),
       child: child,
     );
   }

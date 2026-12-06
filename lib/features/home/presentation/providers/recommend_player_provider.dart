@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/danmaku/danmaku_settings_provider.dart';
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/player/playback_session.dart';
 import '../../../../core/player/rail_video_binding.dart';
@@ -702,21 +703,26 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
     state = state.copyWith(playMode: mode);
   }
 
-  /// 弹幕开关与参数调节
+  /// 弹幕开关与参数调节（同步持久化至全局 danmakuSettingsProvider）
   void toggleDanmaku() {
-    state = state.copyWith(danmakuEnabled: !state.danmakuEnabled);
+    final next = !state.danmakuEnabled;
+    state = state.copyWith(danmakuEnabled: next);
+    ref.read(danmakuSettingsProvider.notifier).setEnabled(next);
   }
 
   void setDanmakuSize(double size) {
     state = state.copyWith(danmakuSize: size);
+    ref.read(danmakuSettingsProvider.notifier).setFontSizeScale(size);
   }
 
   void setDanmakuSpeed(double speed) {
     state = state.copyWith(danmakuSpeed: speed);
+    ref.read(danmakuSettingsProvider.notifier).setSpeedScale(speed);
   }
 
   void setDanmakuArea(double area) {
     state = state.copyWith(danmakuArea: area);
+    ref.read(danmakuSettingsProvider.notifier).setDisplayArea(area);
   }
 
   /// 点赞操作

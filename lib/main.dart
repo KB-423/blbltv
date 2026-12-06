@@ -211,5 +211,6 @@ TvFocusId _navIdForPath(String path) {
   }
   if (path == RoutePaths.dynamics) return TvFocusId.navDynamics;
   if (path == RoutePaths.bangumi) return TvFocusId.navBangumi;
+  if (path == RoutePaths.cinema) return TvFocusId.navCinema;
   return TvFocusId.navRecommend;
 }

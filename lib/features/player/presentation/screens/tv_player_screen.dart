@@ -6,17 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/player/global_player_manager.dart';
-import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
-import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../router/route_paths.dart';
-import '../../../../widgets/tv_status_view.dart';
-import '../../../../widgets/tv_video_viewport.dart';
 import '../providers/player_provider.dart';
-import '../widgets/tv_player_controls.dart';
+import '../ugc/tv_ugc_player.dart';
+import '../ugc/tv_ugc_player_contract.dart';
 import '../widgets/tv_player_debug_overlay.dart';
-import '../widgets/tv_quality_panel.dart';
-import '../widgets/tv_part_drawer.dart';
 import '../widgets/tv_seek_hud.dart';
 
 /// TV 全屏视频播放器屏幕
@@ -216,7 +211,6 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
 
   @override
   Widget build(BuildContext context) {
-    final tokens = TvDesignSystem.of(context);
     final playerState = ref.watch(playerProvider(widget.bvid));
     final notifier = ref.read(playerProvider(widget.bvid).notifier);
     _playerNotifier = notifier;
@@ -327,67 +321,106 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
           body: Stack(
             fit: StackFit.expand,
             children: [
-              // 1. 播放器主体（视频渲染与独立焦点组件）
-              TvFocusable(
-                id: TvFocusId.playerCanvas,
-                focusNode: _videoFocusNode,
-                autofocus: true,
-                enableEffects: false,
-                onSelect: () {
-                  notifier.togglePlay();
-                  notifier.showControlsTemporarily();
-                },
-                onDirection: (direction) {
-                  if (direction == TraversalDirection.down) {
-                    notifier.showControlsTemporarily();
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) {
-                        _playPauseFocusNode.requestFocus();
-                      }
-                    });
-                    return true;
-                  } else if (direction == TraversalDirection.left) {
-                    _startLongPressSeek(false, playerState, notifier);
-                    _finishLongPressSeek(notifier);
-                    return true;
-                  } else if (direction == TraversalDirection.right) {
-                    _startLongPressSeek(true, playerState, notifier);
-                    _finishLongPressSeek(notifier);
-                    return true;
-                  } else if (direction == TraversalDirection.up) {
-                    notifier.showControlsTemporarily();
-                    return true;
-                  }
-                  return false;
-                },
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    notifier.toggleControls();
-                    _videoFocusNode.requestFocus();
+              // 1. 统一 UGC 整页播放器（画面 + 实时弹幕 + OK 状态机 + 底部卡片组 + 右侧透明选项栈）
+              Positioned.fill(
+                child: TvUgcPlayer(
+                  key: ValueKey('fullscreen_ugc_player_${widget.bvid}'),
+                  renderVideoViewport: hasKernelVideo || isHdrSurfaceActive,
+                  canvasFocusNode: _videoFocusNode,
+                  initialShowControls: playerState.showControls,
+                  onOverlayVisibilityChanged: (visible) {
+                    if (!visible && playerState.showControls) {
+                      notifier.hideControls();
+                    } else if (visible && !playerState.showControls) {
+                      notifier.showControlsTemporarily();
+                    }
                   },
-                  child: Center(
-                    child: (hasKernelVideo || isHdrSurfaceActive)
-                        ? const TvVideoViewport(fit: BoxFit.contain)
-                        : const SizedBox.shrink(),
+                  data: TvUgcPlayerData(
+                    bvid: widget.bvid,
+                    cid: playerState.cid,
+                    title: playerState.title.isNotEmpty
+                        ? playerState.title
+                        : '加载中...',
+                    onlineCount: playerState.onlineCount,
+                    isPlaying: playerState.isPlaying,
+                    isLoading: playerState.isLoading,
+                    isBuffering: playerState.isBuffering,
+                    position: playerState.position,
+                    duration: playerState.duration,
+                    speed: ref.watch(
+                      globalPlayerManagerProvider.select((s) => s.speed),
+                    ),
+                    currentQn: playerState.currentQn,
+                    qualities: playerState.qualities,
+                    hasLike: playerState.isLiked,
+                    parts: playerState.parts,
+                    currentPartIndex: playerState.currentPartIndex,
+                    cdnLines: [
+                      if (playerState.currentUrl.isNotEmpty)
+                        TvUgcCdnLine(
+                          label:
+                              '主线路 (${Uri.tryParse(playerState.currentUrl)?.host ?? "CDN"})',
+                          url: playerState.currentUrl,
+                        ),
+                      for (var i = 0;
+                          i < playerState.videoFallbackUrls.length;
+                          i++)
+                        TvUgcCdnLine(
+                          label:
+                              '备用线路 ${i + 1} (${Uri.tryParse(playerState.videoFallbackUrls[i])?.host ?? "CDN"})',
+                          url: playerState.videoFallbackUrls[i],
+                        ),
+                    ],
+                    error: playerState.error,
+                  ),
+                  actions: TvUgcPlayerActions(
+                    onPlay: () {
+                      if (!playerState.isPlaying) notifier.togglePlay();
+                    },
+                    onPause: () {
+                      if (playerState.isPlaying) notifier.togglePlay();
+                    },
+                    onSeekTo: notifier.seekTo,
+                    onSeekBySeconds: (delta) {
+                      if (delta >= 0) {
+                        notifier.seekForward(seconds: delta);
+                      } else {
+                        notifier.seekBackward(seconds: -delta);
+                      }
+                    },
+                    onToggleLike: notifier.toggleLike,
+                    onTriple: () async {
+                      final ok = await notifier.doTriple();
+                      if (context.mounted && ok) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('一键三连成功！感谢支持！'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
+                    onSelectQuality: notifier.changeQuality,
+                    onSelectSpeed: (s) {
+                      ref
+                          .read(globalPlayerManagerProvider.notifier)
+                          .setRateFor('player:${widget.bvid}', s);
+                    },
+                    onSelectPlayMode: (_) {},
+                    onSelectPart: notifier.changePart,
+                    onSelectVideo: (video) {
+                      if (video.bvid.isNotEmpty) {
+                        context.pushReplacement(
+                          RoutePaths.playerWithBvid(video.bvid),
+                        );
+                      }
+                    },
+                    onRetry: notifier.retry,
                   ),
                 ),
               ),
 
-              // 2. 播放器中央轻量缓冲指示器
-              if (playerState.isLoading || playerState.isBuffering)
-                Center(
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 3.0,
-                      valueColor: AlwaysStoppedAnimation<Color>(tokens.accent),
-                    ),
-                  ),
-                ),
-
-              // 3. 播放器极客调试信息面板
+              // 2. 调试信息面板
               if (showDebugOverlay)
                 Positioned(
                   top: 20,
@@ -399,7 +432,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                   ),
                 ),
 
-              // 4. 大屏长按快进/快退沉浸式 HUD 浮层 (松开定位)
+              // 3. 大屏长按快进/快退沉浸式 HUD 浮层 (松开定位)
               if (_isSeekingLongPress)
                 TvSeekHUD(
                   isForward: _isSeekForward,
@@ -407,131 +440,6 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                   duration: playerState.duration,
                   accumulatedSeconds: _accumulatedSeekSeconds,
                 ),
-
-              // 5. 错误重试界面
-              if (playerState.error != null && !playerState.isLoading)
-                Center(
-                  child: TvErrorView(
-                    error: playerState.error!,
-                    onRetry: () => notifier.retry(),
-                  ),
-                ),
-
-              // 6. 播放器控制栏浮层 (独立横向行)
-              TvAnimatedOverlaySwitcher(
-                visible: playerState.showControls,
-                debugKey: 'player.controls',
-                duration: tokens.motionMedium,
-                slideOffset: const Offset(0, 0.035),
-                child: TvPlayerControls(
-                  title: playerState.title.isNotEmpty
-                      ? playerState.title
-                      : '加载中...',
-                  bvid: widget.bvid,
-                  isPlaying: playerState.isPlaying,
-                  position: playerState.position,
-                  duration: playerState.duration,
-                  currentQn: playerState.currentQn,
-                  qualities: playerState.qualities,
-                  showDebugOverlay: showDebugOverlay,
-                  onlineCount: playerState.onlineCount,
-                  hasParts: playerState.parts.length > 1,
-                  currentPart: playerState.currentPartIndex + 1,
-                  isLiked: playerState.isLiked,
-                  playPauseFocusNode: _playPauseFocusNode,
-                  qualityFocusNode: _qualityFocusNode,
-                  partBtnFocusNode: _partBtnFocusNode,
-                  onFocusVideo: () {
-                    _videoFocusNode.requestFocus();
-                  },
-                  onUserInteraction: () {
-                    notifier.showControlsTemporarily();
-                  },
-                  onToggleDebugOverlay: () {
-                    ref.read(playerDebugOverlayProvider.notifier).toggle();
-                  },
-                  onTogglePlay: notifier.togglePlay,
-                  onSeekBackward: () => notifier.seekBackward(seconds: 10),
-                  onSeekForward: () => notifier.seekForward(seconds: 10),
-                  onLongSeekBackward: () => notifier.seekBackward(seconds: 30),
-                  onLongSeekForward: () => notifier.seekForward(seconds: 30),
-                  onOpenQuality: notifier.openQualityPanel,
-                  onOpenPartDrawer: notifier.openPartDrawer,
-                  onToggleLike: notifier.toggleLike,
-                  onTriple: () async {
-                    final ok = await notifier.doTriple();
-                    if (context.mounted && ok) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('一键三连成功！感谢支持！'),
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    }
-                  },
-                  onBack: () {
-                    // 点击控制栏返回按钮：第 0 毫秒立即掐断音频
-                    notifier.pauseAndStopAudio();
-                    _safeNavigateBack(context, RoutePaths.home);
-                  },
-                ),
-              ),
-
-              // 7. 侧边弹出式画质选择面板 (独立 FocusScope)
-              TvAnimatedOverlaySwitcher(
-                visible: playerState.showQualityPanel,
-                debugKey: 'player.quality',
-                duration: tokens.motionMedium,
-                slideOffset: const Offset(0.035, 0),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    GestureDetector(
-                      onTap: notifier.closeQualityPanel,
-                      child: const ColoredBox(color: Colors.black45),
-                    ),
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: TvQualityPanel(
-                        qualities: playerState.qualities,
-                        currentQn: playerState.currentQn,
-                        onSelectQuality: (qn) => notifier.changeQuality(qn),
-                        onClose: notifier.closeQualityPanel,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // 8. 侧边弹出式分 P 选集抽屉 (独立 FocusScope)
-              TvAnimatedOverlaySwitcher(
-                visible: playerState.showPartDrawer,
-                debugKey: 'player.parts',
-                duration: tokens.motionMedium,
-                slideOffset: const Offset(0.035, 0),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    GestureDetector(
-                      onTap: notifier.closePartDrawer,
-                      child: const ColoredBox(color: Colors.black45),
-                    ),
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: TvPartDrawer(
-                        parts: playerState.parts,
-                        currentPartIndex: playerState.currentPartIndex,
-                        onSelectPart: notifier.changePart,
-                        onClose: notifier.closePartDrawer,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),

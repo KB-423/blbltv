@@ -12,8 +12,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../router/route_paths.dart';
+import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
+import '../../../bangumi/data/models/bangumi_season_model.dart';
 import '../../../home/presentation/widgets/tv_video_card.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../providers/search_provider.dart';
@@ -45,6 +47,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
   final ScrollController _scrollController = ScrollController();
   late final TvLazyListState _gridListState;
   final TvLazyListState _hotWordsListState = TvLazyListState();
+  final TvLazyListState _pgcListState = TvLazyListState();
   final TvFocusMemoryController _contentFocusMemory = TvFocusMemoryController(
     debugLabel: 'SearchContentFocusMemory',
   );
@@ -139,6 +142,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     _gridListState.dispose();
     _scrollController.dispose();
     _hotWordsListState.dispose();
+    _pgcListState.dispose();
     super.dispose();
   }
 
@@ -560,7 +564,9 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       return TvLoadingView(message: '正在搜索 "${searchState.keyword}"...');
     }
 
-    if (searchState.error != null && searchState.videos.isEmpty) {
+    if (searchState.error != null &&
+        searchState.videos.isEmpty &&
+        searchState.pgcItems.isEmpty) {
       return TvErrorView(
         error: searchState.error!,
         onRetry: () => notifier.retry(),
@@ -573,99 +579,257 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     }
 
     // 搜索结果为空
-    if (searchState.videos.isEmpty) {
+    if (searchState.videos.isEmpty && searchState.pgcItems.isEmpty) {
       return _SearchMessage(
         icon: Icons.manage_search_rounded,
-        title: '未找到关于 "${searchState.keyword}" 的视频',
+        title: '未找到关于 "${searchState.keyword}" 的视频或影视',
         description: '请尝试更换关键词或检查输入是否有误',
       );
     }
 
     final videos = searchState.videos;
+    final pgcItems = searchState.pgcItems;
 
-    // 3 列大屏搜索结果网格
-    return TvFocusGroup(
-      id: TvFocusId.regionSearchGrid,
-      memoryKey: 'region.search.grid',
-      enter: TvEnterBehavior.restore,
-      child: TvLazyVerticalGrid(
-        state: _gridListState,
-        itemCount: videos.length,
-        crossAxisCount: 3,
-        childAspectRatio: 1.24,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-        cacheExtent: 720,
-        focusGroupKey: 'search.results',
-        memoryKey: 'search.results',
-        header: Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Text(
-            '共找到约 ${searchState.numResults} 个相关视频 (第 ${searchState.page} / ${searchState.numPages} 页)',
-            style: TextStyle(color: tokens.textSecondary, fontSize: 13),
+    // 统一放进单个 CustomScrollView（TvLazyVerticalGrid.header），杜绝双层滚动互相遮挡和焦点串区
+    final Widget combinedHeader = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (pgcItems.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 10),
+            child: Text(
+              '影视 / 番剧',
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
+          TvFocusGroup(
+            stableKey: 'search.pgc.group',
+            horizontalEdge: TvEdgeBehavior.stop,
+            verticalEdge: TvEdgeBehavior.leave,
+            child: SizedBox(
+              height: 236,
+              child: TvLazyRow(
+                state: _pgcListState,
+                focusGroupKey: 'search.pgc',
+                memoryKey: 'search.pgc',
+                itemCount: pgcItems.length,
+                spacing: 14,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
+                focusAlignment: TvLazyFocusAlignment.pivot,
+                pivotFraction: 0.22,
+                itemBuilder: (context, index) {
+                  final season = pgcItems[index];
+                  return _SearchPgcPosterCard(
+                    season: season,
+                    onSelect: () {
+                      context.push(
+                        RoutePaths.bangumiPlayerWithSeasonId(season.seasonId),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (videos.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 12),
+            child: Text(
+              '共找到约 ${searchState.numResults} 个相关视频 (第 ${searchState.page} / ${searchState.numPages} 页)',
+              style: TextStyle(color: tokens.textSecondary, fontSize: 13),
+            ),
+          ),
+      ],
+    );
+
+    final Widget footerWidget = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: searchState.isLoadingMore
+          ? Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      tokens.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  '正在加载更多搜索结果...',
+                  style: TextStyle(color: tokens.textSecondary, fontSize: 14),
+                ),
+              ],
+            )
+          : (!searchState.hasMore
+                ? Center(
+                    child: Text(
+                      '— 已加载全部搜索结果 —',
+                      style: TextStyle(color: tokens.textMuted, fontSize: 13),
+                    ),
+                  )
+                : const SizedBox.shrink()),
+    );
+
+    return ClipRect(
+      child: TvFocusGroup(
+        id: TvFocusId.regionSearchGrid,
+        memoryKey: 'region.search.grid',
+        enter: TvEnterBehavior.restore,
+        horizontalEdge: TvEdgeBehavior.stop,
+        verticalEdge: TvEdgeBehavior.leave,
+        child: TvLazyVerticalGrid(
+          state: _gridListState,
+          focusGroupKey: 'search.results',
+          memoryKey: 'search.results',
+          crossAxisCount: 3,
+          mainAxisSpacing: 16,
+          crossAxisSpacing: 16,
+          childAspectRatio: 1.24,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+          cacheExtent: 720,
+          header: combinedHeader,
+          footer: videos.isEmpty ? null : footerWidget,
+          itemCount: videos.length,
+          itemBuilder: (context, index) {
+            final video = videos[index];
+            return TvVideoCard(
+              video: video,
+              autofocus: pgcItems.isEmpty && index == 0,
+              onDirection: (direction) {
+                if (direction == TraversalDirection.up &&
+                    index < 3 &&
+                    pgcItems.isEmpty) {
+                  return TvFocusCoordinator.instance.focusTo(
+                    TvFocusId.topSearch,
+                  );
+                }
+                return false;
+              },
+              onFocusChange: (focused) {
+                // 遥控器触底加载更多
+                if (focused && index >= videos.length - 4) {
+                  notifier.loadMore();
+                }
+              },
+              onPlay: () {
+                context.push(RoutePaths.playerWithBvid(video.bvid));
+              },
+            );
+          },
         ),
-        footer: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: searchState.isLoadingMore
-              ? Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      ),
+    );
+  }
+}
+
+class _SearchPgcPosterCard extends StatelessWidget {
+  const _SearchPgcPosterCard({
+    required this.season,
+    required this.onSelect,
+  });
+
+  final BangumiSeasonModel season;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
+    return TvClickableSurface(
+      stableKey: 'search.pgc.${season.seasonId}',
+      onClick: onSelect,
+      semanticLabel: season.title,
+      child: SizedBox(
+        width: 144,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: tokens.cardRadius,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          tokens.textSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      '正在加载更多搜索结果...',
-                      style: TextStyle(
-                        color: tokens.textSecondary,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                )
-              : (!searchState.hasMore
-                    ? Center(
-                        child: Text(
-                          '— 已加载全部搜索结果 —',
-                          style: TextStyle(
-                            color: tokens.textMuted,
-                            fontSize: 13,
+                    TvImage(imageUrl: season.cover, fit: BoxFit.cover),
+                    if (season.badge.isNotEmpty)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.accent,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            season.badge,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      )
-                    : const SizedBox.shrink()),
+                      ),
+                    if (season.score.isNotEmpty)
+                      Positioned(
+                        left: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.72),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            season.score,
+                            style: TextStyle(
+                              color: tokens.warning,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
+              child: Text(
+                season.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
-        itemBuilder: (context, index) {
-          final video = videos[index];
-          return TvVideoCard(
-            video: video,
-            autofocus: index == 0,
-            onDirection: (direction) {
-              if (direction == TraversalDirection.up && index < 3) {
-                return TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
-              }
-              return false;
-            },
-            onFocusChange: (focused) {
-              // 遥控器触底加载更多
-              if (focused && index >= videos.length - 4) {
-                notifier.loadMore();
-              }
-            },
-            onPlay: () {
-              context.push(RoutePaths.playerWithBvid(video.bvid));
-            },
-          );
-        },
       ),
     );
   }

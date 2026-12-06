@@ -1,9 +1,43 @@
 import 'package:flutter/widgets.dart';
 
-import '../../theme/tv_design_system.dart';
 import '../../tv_focus/tv_focus.dart';
 import '../foundation/tv_foundation.dart';
+import 'tv_material_surface.dart';
 import 'tv_material_theme.dart';
+
+abstract final class TvTabDefaults {
+  static TvMaterialInteractiveStyle style(TvMaterialThemeData theme) {
+    final scheme = theme.colorScheme;
+    return TvMaterialInteractiveStyle(
+      containerColor: const Color(0x00000000),
+      contentColor: scheme.onSurfaceVariant,
+      focusedContainerColor: scheme.surfaceVariant,
+      focusedContentColor: scheme.onPrimary,
+      pressedContainerColor: scheme.surfaceVariant,
+      pressedContentColor: scheme.onPrimary,
+      disabledContainerColor: const Color(0x00000000),
+      disabledContentColor: scheme.disabledContent,
+      selectedContainerColor: Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.08),
+        scheme.surface,
+      ),
+      selectedContentColor: scheme.onSurface,
+      border: const BorderSide(color: Color(0x00000000), width: 1.2),
+      focusedBorder: BorderSide(color: scheme.focus, width: 1.2),
+      selectedBorder: BorderSide(
+        color: scheme.primary.withValues(alpha: 0.48),
+        width: 1.2,
+      ),
+      shape: theme.shapes.pill,
+      focusScale: 1.0,
+      pressedScale: 0.98,
+      glowBlur: theme.focusGlowBlur,
+      glowAlpha: theme.focusGlowAlpha,
+      duration: theme.animationDuration,
+      curve: theme.animationCurve,
+    );
+  }
+}
 
 class TvTab extends StatelessWidget {
   final TvFocusId? id;
@@ -11,6 +45,7 @@ class TvTab extends StatelessWidget {
   final bool selected;
   final bool enabled;
   final bool autofocus;
+  final double? focusOrder;
   final FocusNode? focusNode;
   final TvFocusRequester? requester;
   final TvDirectionCallback? onDirection;
@@ -26,6 +61,7 @@ class TvTab extends StatelessWidget {
     required this.selected,
     this.enabled = true,
     this.autofocus = false,
+    this.focusOrder,
     this.focusNode,
     this.requester,
     this.onDirection,
@@ -38,85 +74,32 @@ class TvTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TvMaterialTheme.of(context);
-    return TvFocusable(
+    return TvMaterialInteractiveSurface(
       id: id,
       stableKey: stableKey,
       focusNode: focusNode,
       requester: requester,
       enabled: enabled,
       autofocus: autofocus,
-      includeSemantics: false,
-      enableEffects: false,
+      focusOrder: focusOrder,
+      selected: selected,
       onDirection: onDirection,
       onFocusChange: onFocusChange,
       focusProperties: focusProperties,
-      onSelect: onClick,
-      builder: (context, focused, child) {
-        final color = !enabled
-            ? theme.colorScheme.disabledContent
-            : focused
-            ? theme.colorScheme.onPrimary
-            : selected
-            ? theme.colorScheme.onSurface
-            : theme.colorScheme.onSurfaceVariant;
-        final duration = resolveTvMotion(context, theme.animationDuration);
-        return Semantics(
-          container: true,
-          selected: selected,
-          focusable: enabled,
-          focused: focused,
-          enabled: enabled,
-          button: true,
-          onTap: enabled ? onClick : null,
-          child: AnimatedContainer(
-            duration: duration,
-            curve: theme.animationCurve,
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: focused
-                  ? theme.colorScheme.surfaceVariant
-                  : selected
-                  ? Color.alphaBlend(
-                      theme.colorScheme.primary.withValues(alpha: 0.08),
-                      theme.colorScheme.surface,
-                    )
-                  : const Color(0x00000000),
-              borderRadius: theme.shapes.pill,
-              border: Border.all(
-                color: focused
-                    ? theme.colorScheme.focus
-                    : selected
-                    ? theme.colorScheme.primary.withValues(alpha: 0.48)
-                    : const Color(0x00000000),
-                width: 1.2,
-              ),
-              boxShadow: focused
-                  ? [
-                      BoxShadow(
-                        color: theme.colorScheme.focus.withValues(
-                          alpha: theme.focusGlowAlpha,
-                        ),
-                        blurRadius: theme.focusGlowBlur,
-                        spreadRadius: 1,
-                      ),
-                    ]
-                  : null,
+      onClick: onClick,
+      style: TvTabDefaults.style(theme),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 24),
+        child: Center(
+          child: DefaultTextStyle.merge(
+            style: theme.typography.labelLarge.copyWith(
+              fontWeight: FontWeight.w700,
             ),
-            child: IconTheme.merge(
-              data: IconThemeData(color: color),
-              child: DefaultTextStyle.merge(
-                style: theme.typography.labelLarge.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
-                child: child,
-              ),
-            ),
+            child: child,
           ),
-        );
-      },
-      child: child,
+        ),
+      ),
     );
   }
 }
@@ -156,6 +139,7 @@ class TvTabRow extends StatefulWidget {
 
 class _TvTabRowState extends State<TvTabRow> {
   final List<FocusNode> _nodes = [];
+  final List<TvFocusRequester> _requesters = [];
 
   @override
   void initState() {
@@ -173,9 +157,11 @@ class _TvTabRowState extends State<TvTabRow> {
     while (_nodes.length < widget.tabs.length) {
       final index = _nodes.length;
       _nodes.add(FocusNode(debugLabel: '${widget.stableKey}.tab.$index'));
+      _requesters.add(TvFocusRequester());
     }
     while (_nodes.length > widget.tabs.length) {
       _nodes.removeLast().dispose();
+      _requesters.removeLast();
     }
   }
 
@@ -189,38 +175,52 @@ class _TvTabRowState extends State<TvTabRow> {
 
   @override
   Widget build(BuildContext context) {
+    final safeSelected = widget.tabs.isEmpty
+        ? null
+        : widget.selectedIndex.clamp(0, widget.tabs.length - 1);
+    final selectedRequester =
+        safeSelected != null ? _requesters[safeSelected] : null;
+
     return TvFocusGroup(
       stableKey: widget.stableKey,
+      enter: TvEnterBehavior.entry,
+      entryRequester: selectedRequester,
       horizontalEdge: TvEdgeBehavior.stop,
       verticalEdge: TvEdgeBehavior.leave,
-      child: TvRow(
-        mainAxisSize: MainAxisSize.min,
-        modifier: TvModifier.padding(widget.padding),
-        children: [
-          for (var index = 0; index < widget.tabs.length; index++) ...[
-            if (index > 0) TvSpacer.horizontal(widget.spacing),
-            TvTab(
-              stableKey: '${widget.stableKey}.${widget.tabs[index].label}',
-              selected: index == widget.selectedIndex,
-              enabled: widget.tabs[index].enabled,
-              autofocus: widget.autofocus && index == widget.selectedIndex,
-              focusNode: _nodes[index],
-              onClick: widget.tabs[index].enabled
-                  ? () => widget.onTabSelected(index)
-                  : null,
-              child: TvRow(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.tabs[index].icon != null) ...[
-                    widget.tabs[index].icon!,
-                    const TvSpacer.horizontal(6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: TvRow(
+          mainAxisSize: MainAxisSize.min,
+          modifier: TvModifier.padding(widget.padding),
+          children: [
+            for (var index = 0; index < widget.tabs.length; index++) ...[
+              if (index > 0) TvSpacer.horizontal(widget.spacing),
+              TvTab(
+                stableKey: '${widget.stableKey}.${widget.tabs[index].label}',
+                selected: index == widget.selectedIndex,
+                enabled: widget.tabs[index].enabled,
+                autofocus: widget.autofocus && index == widget.selectedIndex,
+                focusOrder: index.toDouble(),
+                focusNode: _nodes[index],
+                requester: _requesters[index],
+                onClick: widget.tabs[index].enabled
+                    ? () => widget.onTabSelected(index)
+                    : null,
+                child: TvRow(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.tabs[index].icon != null) ...[
+                      widget.tabs[index].icon!,
+                      const TvSpacer.horizontal(6),
+                    ],
+                    Text(widget.tabs[index].label),
                   ],
-                  Text(widget.tabs[index].label),
-                ],
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

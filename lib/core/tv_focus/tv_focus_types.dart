@@ -95,6 +95,7 @@ abstract interface class TvFocusGroupController {
   double? get focusOrder;
   FocusNode get focusGroupNode;
   bool get focusEnabled;
+  double? get focusPivotAlignment;
   TvEnterBehavior get focusEnterBehavior;
   Object? get focusEntryRequester;
   TvFocusRedirect focusOnEnter(TraversalDirection direction);

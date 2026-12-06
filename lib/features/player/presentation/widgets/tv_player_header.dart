@@ -72,7 +72,18 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
         tokens.pageInset,
         28,
       ),
-      decoration: BoxDecoration(gradient: tokens.navigationScrim),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            tokens.canvas.withValues(alpha: 0.78),
+            tokens.canvas.withValues(alpha: 0.34),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.56, 1.0],
+        ),
+      ),
       child: Row(
         children: [
           // 遥控器可聚焦返回胶囊按钮

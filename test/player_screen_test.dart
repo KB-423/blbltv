@@ -7,6 +7,7 @@ import 'package:bili_tv/models/video/play_url_model.dart';
 import 'package:bili_tv/features/player/presentation/providers/player_provider.dart';
 import 'package:bili_tv/features/player/presentation/providers/player_state.dart';
 import 'package:bili_tv/features/player/presentation/screens/tv_player_screen.dart';
+import 'package:bili_tv/features/player/presentation/ugc/tv_ugc_right_option_stack.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakePlayerNotifier extends PlayerNotifier {
@@ -89,8 +90,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    // 验证画质面板弹出
-    expect(find.text('画质选择'), findsOneWidget);
+    // 验证右侧透明画质选项栈弹出
+    expect(find.byType(TvUgcRightOptionStack), findsOneWidget);
     expect(find.text('720P 高清'), findsOneWidget);
     expect(find.text('480P 清晰'), findsOneWidget);
 
@@ -99,9 +100,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
 
-    // 验证触发了画质切换并且画质面板关闭
+    // 验证触发了画质切换并且右侧画质栈关闭
     expect(fakeNotifier.changedQn, 64);
-    expect(find.text('画质选择'), findsNothing);
+    expect(find.byType(TvUgcRightOptionStack), findsNothing);
 
     // 触发系统返回键：优先关闭控制栏，绝不跳过控制栏直接退出播放器
     await tester.binding.handlePopRoute();

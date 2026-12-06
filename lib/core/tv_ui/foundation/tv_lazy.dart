@@ -14,6 +14,9 @@ enum TvLazyFocusAlignment {
 
   /// 获焦项固定在居中槽位，列表通过同步 offset 位移切到相邻项。
   center,
+
+  /// Compose for TV 风格 Pivot 滚动：每次切换焦点平滑对齐到固定视觉锚点。
+  pivot,
 }
 
 ScrollCacheExtent? _scrollCacheExtent(double? pixels) {
@@ -103,6 +106,7 @@ class TvLazyColumn extends StatelessWidget {
   final int? Function(Key key)? findItemIndexCallback;
   final Widget? separator;
   final TvLazyFocusAlignment focusAlignment;
+  final double pivotFraction;
 
   const TvLazyColumn({
     super.key,
@@ -123,21 +127,71 @@ class TvLazyColumn extends StatelessWidget {
     this.findItemIndexCallback,
     this.separator,
     this.focusAlignment = TvLazyFocusAlignment.none,
+    this.pivotFraction = 0.28,
   });
 
   @override
   Widget build(BuildContext context) {
-    Widget list = ListView.separated(
-      controller: state.controller,
-      reverse: reverse,
-      physics: physics,
-      scrollCacheExtent: _scrollCacheExtent(cacheExtent),
-      findItemIndexCallback: findItemIndexCallback,
-      padding: contentPadding,
-      itemCount: itemCount,
-      itemBuilder: itemBuilder,
-      separatorBuilder: (_, _) => separator ?? SizedBox(height: spacing),
-    );
+    final hasHeaderOrFooter = header != null || footer != null;
+    Widget list = hasHeaderOrFooter
+        ? CustomScrollView(
+            controller: state.controller,
+            reverse: reverse,
+            physics: physics,
+            clipBehavior: Clip.none,
+            scrollCacheExtent: _scrollCacheExtent(cacheExtent),
+            slivers: [
+              if (header != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      left: contentPadding.left,
+                      right: contentPadding.right,
+                      top: contentPadding.top,
+                    ),
+                    child: header,
+                  ),
+                ),
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  left: contentPadding.left,
+                  right: contentPadding.right,
+                  top: header == null ? contentPadding.top : 0,
+                  bottom: footer == null ? contentPadding.bottom : 0,
+                ),
+                sliver: SliverList.separated(
+                  itemCount: itemCount,
+                  itemBuilder: itemBuilder,
+                  separatorBuilder: (_, _) =>
+                      separator ?? SizedBox(height: spacing),
+                  findChildIndexCallback: findItemIndexCallback,
+                ),
+              ),
+              if (footer != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      left: contentPadding.left,
+                      right: contentPadding.right,
+                      bottom: contentPadding.bottom,
+                    ),
+                    child: footer,
+                  ),
+                ),
+            ],
+          )
+        : ListView.separated(
+            controller: state.controller,
+            reverse: reverse,
+            physics: physics,
+            clipBehavior: Clip.none,
+            scrollCacheExtent: _scrollCacheExtent(cacheExtent),
+            findItemIndexCallback: findItemIndexCallback,
+            padding: contentPadding,
+            itemCount: itemCount,
+            itemBuilder: itemBuilder,
+            separatorBuilder: (_, _) => separator ?? SizedBox(height: spacing),
+          );
     if (focusAlignment == TvLazyFocusAlignment.center) {
       list = _TvLazyCenterLockedFocus(
         state: state,
@@ -151,6 +205,9 @@ class TvLazyColumn extends StatelessWidget {
       memoryKey: memoryKey,
       horizontalEdge: horizontalEdge,
       verticalEdge: verticalEdge,
+      pivotAlignment: focusAlignment == TvLazyFocusAlignment.pivot
+          ? pivotFraction
+          : null,
       child: list,
     );
   }
@@ -227,6 +284,8 @@ class TvLazyRow extends StatelessWidget {
   final ScrollPhysics? physics;
   final double? cacheExtent;
   final Widget? separator;
+  final TvLazyFocusAlignment focusAlignment;
+  final double pivotFraction;
 
   const TvLazyRow({
     super.key,
@@ -243,6 +302,8 @@ class TvLazyRow extends StatelessWidget {
     this.physics,
     this.cacheExtent,
     this.separator,
+    this.focusAlignment = TvLazyFocusAlignment.none,
+    this.pivotFraction = 0.22,
   });
 
   @override
@@ -252,11 +313,15 @@ class TvLazyRow extends StatelessWidget {
       memoryKey: memoryKey,
       horizontalEdge: horizontalEdge,
       verticalEdge: verticalEdge,
+      pivotAlignment: focusAlignment == TvLazyFocusAlignment.pivot
+          ? pivotFraction
+          : null,
       child: ListView.separated(
         controller: state.controller,
         scrollDirection: Axis.horizontal,
         reverse: reverse,
         physics: physics,
+        clipBehavior: Clip.none,
         scrollCacheExtent: _scrollCacheExtent(cacheExtent),
         padding: contentPadding,
         itemCount: itemCount,
@@ -327,6 +392,7 @@ class TvLazyVerticalGrid extends StatelessWidget {
               controller: state.controller,
               reverse: reverse,
               physics: physics,
+              clipBehavior: Clip.none,
               scrollCacheExtent: _scrollCacheExtent(cacheExtent),
               slivers: [
                 if (header != null)
@@ -351,6 +417,7 @@ class TvLazyVerticalGrid extends StatelessWidget {
               controller: state.controller,
               reverse: reverse,
               physics: physics,
+              clipBehavior: Clip.none,
               scrollCacheExtent: _scrollCacheExtent(cacheExtent),
               padding: contentPadding,
               gridDelegate: gridDelegate,

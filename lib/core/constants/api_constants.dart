@@ -26,6 +26,8 @@ class ApiConstants {
   static const String videoPlayUrl = '/x/player/wbi/playurl';
   static const String bangumiPlayUrl = '/pgc/player/web/playurl';
   static const String videoHeartbeat = '/x/click-interface/web/heartbeat';
+  static const String danmakuWebSeg = '/x/v2/dm/web/seg.so';
+  static const String danmakuXmlList = '/x/v1/dm/list.so';
   static const String playerPageList = '/x/player/pagelist';
   static const String onlineTotal = '/x/player/online/total';
   static const String hasLikeVideo = '/x/web-interface/archive/has/like';
@@ -42,6 +44,7 @@ class ApiConstants {
   static const String liveList = '$liveBaseUrl/xlive/web-interface/v1/index/getList';
   static const String livePlayInfo = '$liveBaseUrl/xlive/web-room/v2/index/getRoomPlayInfo';
   static const String bangumiSeasonIndex = '/pgc/season/index/result';
+  static const String bangumiSeasonCondition = '/pgc/season/index/condition';
   static const String bangumiSeasonInfo = '/pgc/view/web/season';
   static const String channelRankingRegion = '/x/web-interface/ranking/region';
   static const String channelDynamicRegion = '/x/web-interface/dynamic/region';

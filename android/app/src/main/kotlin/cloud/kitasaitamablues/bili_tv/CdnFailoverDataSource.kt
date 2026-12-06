@@ -42,6 +42,24 @@ class CdnFailoverDataSource private constructor(
         closeCurrent()
         originalDataSpec = dataSpec
         bytesReadSinceOpen = 0L
+
+        // For multi-URI sources (such as HLS playlists loading .m4s/.ts segments),
+        // pass sub-requests through with their exact requested URI untouched.
+        if (candidateUris.isEmpty() || dataSpec.uri != candidateUris.first()) {
+            currentCandidateIndex = -1
+            val source = httpDataSourceFactory.createDataSource()
+            transferListeners.forEach(source::addTransferListener)
+            try {
+                val length = source.open(dataSpec)
+                currentDataSource = source
+                currentUri = dataSpec.uri
+                return length
+            } catch (error: IOException) {
+                closeQuietly(source)
+                throw error
+            }
+        }
+
         currentCandidateIndex = 0
 
         var lastError: IOException? = null
@@ -88,6 +106,7 @@ class CdnFailoverDataSource private constructor(
     }
 
     private fun openNextCandidateAfterFailure(): Boolean {
+        if (currentCandidateIndex < 0) return false
         closeCurrent()
         val basePosition = originalDataSpec?.position ?: 0L
         val resumePosition = basePosition + bytesReadSinceOpen

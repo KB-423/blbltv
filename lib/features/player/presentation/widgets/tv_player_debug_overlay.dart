@@ -1,11 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_theme.dart';
 
-/// 播放器极客/调试统计信息面板 (Stats for Nerds)
+/// 调试统计信息面板 (Stats for Nerds)
 /// 通过 GlobalPlayerManager 标准化遥测快照采集数据，完全不依赖底层 MediaKit 类型
 class TvPlayerDebugOverlay extends ConsumerStatefulWidget {
   final String title;
@@ -20,8 +21,7 @@ class TvPlayerDebugOverlay extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<TvPlayerDebugOverlay> createState() =>
-      _TvPlayerDebugOverlayState();
+  ConsumerState<TvPlayerDebugOverlay> createState() => _TvPlayerDebugOverlayState();
 }
 
 class _TvPlayerDebugOverlayState extends ConsumerState<TvPlayerDebugOverlay> {
@@ -105,8 +105,7 @@ class _TvPlayerDebugOverlayState extends ConsumerState<TvPlayerDebugOverlay> {
         ? (dropped - _lastDropped)
         : 0;
     _lastDropped = dropped;
-    final int dropRate =
-        elapsedSec > 0 ? (dropDelta / elapsedSec).round() : dropDelta;
+    final int dropRate = elapsedSec > 0 ? (dropDelta / elapsedSec).round() : dropDelta;
 
     final String resStr = telemetry.width > 0 && telemetry.height > 0
         ? '${telemetry.width} x ${telemetry.height}'
@@ -150,10 +149,7 @@ class _TvPlayerDebugOverlayState extends ConsumerState<TvPlayerDebugOverlay> {
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: TvTheme.biliPink.withValues(alpha: 0.6),
-          width: 1.2,
-        ),
+        border: Border.all(color: TvTheme.biliPink.withValues(alpha: 0.6), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
@@ -172,14 +168,10 @@ class _TvPlayerDebugOverlayState extends ConsumerState<TvPlayerDebugOverlay> {
             children: [
               const Row(
                 children: [
-                  Icon(
-                    Icons.terminal_rounded,
-                    size: 16,
-                    color: TvTheme.biliPink,
-                  ),
+                  Icon(Icons.terminal_rounded, size: 16, color: TvTheme.biliPink),
                   SizedBox(width: 8),
                   Text(
-                    '播放器极客信息 (Debug)',
+                    'Debug',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 13,
@@ -197,10 +189,9 @@ class _TvPlayerDebugOverlayState extends ConsumerState<TvPlayerDebugOverlay> {
                   color: _isHardware ? Colors.greenAccent : Colors.orangeAccent,
                   boxShadow: [
                     BoxShadow(
-                      color: (_isHardware
-                              ? Colors.greenAccent
-                              : Colors.orangeAccent)
-                          .withValues(alpha: 0.6),
+                      color: (_isHardware ? Colors.greenAccent : Colors.orangeAccent).withValues(
+                        alpha: 0.6,
+                      ),
                       blurRadius: 6,
                     ),
                   ],
@@ -239,11 +230,7 @@ class _TvPlayerDebugOverlayState extends ConsumerState<TvPlayerDebugOverlay> {
             color: isHdr ? Colors.amberAccent : Colors.white60,
             isBold: isHdr,
           ),
-          _buildItem(
-            '音频解码',
-            _audioCodec,
-            color: Colors.lightGreenAccent,
-          ),
+          _buildItem('音频解码', _audioCodec, color: Colors.lightGreenAccent),
           _buildItem('瞬时码率', _bitrate),
           _buildItem(
             '丢帧统计',

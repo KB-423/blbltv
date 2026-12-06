@@ -111,7 +111,11 @@ class UserRepository {
         return list
             .whereType<Map<String, dynamic>>()
             .map((e) => UserHistoryItem.fromJson(e))
-            .where((item) => item.bvid.isNotEmpty)
+            .where(
+              (item) =>
+                  item.bvid.isNotEmpty ||
+                  (item.business == 'pgc' && item.seasonId > 0),
+            )
             .toList();
       }
 

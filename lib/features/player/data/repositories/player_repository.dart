@@ -625,8 +625,19 @@ class PlayerRepository {
       final codecid = track['codecid'] as int? ?? 0;
       final codecs = (track['codecs'] as String? ?? '').toLowerCase();
       final trackQn = track['id'] as int? ?? targetQn;
+      final w = track['width'] as int? ?? 0;
+      final h = track['height'] as int? ?? 0;
+      final isNonAligned = (w > 0 && w % 4 != 0) || (h > 0 && h % 4 != 0);
 
-      // 1. HEVC (H.265 / 杜比视界) -> 任何分辨率下均优先 (300分)
+      // 非 4 像素对齐分辨率（如 BV1jns16XEM1 的 1922x1080）：
+      // 部分 Android TV HEVC 硬解器存在行步长对齐 Bug 易引发花屏/卡顿，优先切换 AVC
+      if (isNonAligned) {
+        if (codecid == 7 || codecid == 1 || codecs.startsWith('avc')) {
+          return 400;
+        }
+      }
+
+      // 1. HEVC (H.265 / 杜比视界) -> 标准分辨率下优先 (300分)
       if (codecid == 12 ||
           codecs.startsWith('hev') ||
           codecs.startsWith('hvc') ||

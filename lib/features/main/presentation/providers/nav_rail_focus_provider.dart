@@ -50,6 +50,9 @@ class NavRailFocusService {
   final FocusNode bangumiFocusNode = FocusNode(
     debugLabel: 'CategoryBarBangumiTab',
   );
+  final FocusNode cinemaFocusNode = FocusNode(
+    debugLabel: 'CategoryBarCinemaTab',
+  );
 
   FocusNode? _selectedCategoryNode;
   TvFocusRequester? _selectedRequester;
@@ -109,6 +112,7 @@ class NavRailFocusService {
     }
     if (path == RoutePaths.dynamics) return dynamicsFocusNode;
     if (path == RoutePaths.bangumi) return bangumiFocusNode;
+    if (path == RoutePaths.cinema) return cinemaFocusNode;
     return recommendFocusNode;
   }
 

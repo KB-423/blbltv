@@ -27,7 +27,11 @@ class _TvHistoryTabState extends ConsumerState<TvHistoryTab> {
   final Map<String, FocusNode> _focusNodes = {};
 
   FocusNode _focusNodeFor(UserHistoryItem item, int index) {
-    final identity = item.bvid.isNotEmpty ? item.bvid : 'history.$index';
+    final identity = item.bvid.isNotEmpty
+        ? item.bvid
+        : (item.seasonId > 0
+              ? 'pgc_${item.seasonId}_${item.epId}'
+              : 'history.$index');
     return _focusNodes.putIfAbsent(
       identity,
       () => FocusNode(debugLabel: 'HistoryRow_$identity'),
@@ -63,6 +67,10 @@ class _TvHistoryTabState extends ConsumerState<TvHistoryTab> {
           state: _listState,
           nodeForItem: _focusNodeFor,
           onSelect: (item) {
+            if (item.business == 'pgc' && item.seasonId > 0) {
+              context.push(RoutePaths.bangumiPlayerWithSeasonId(item.seasonId));
+              return;
+            }
             if (item.bvid.isEmpty) return;
             context.push(RoutePaths.playerWithBvid(item.bvid));
           },

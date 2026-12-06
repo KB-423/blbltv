@@ -57,6 +57,24 @@ class StorageService {
   Future<bool> removeVideoProgress(String bvid) =>
       _prefs.remove('history_pos_$bvid');
 
+  // 番剧/影视剧集播放进度 (按 seasonId 保存上次观看的 epId 与播放秒数)
+  (int epId, int seconds)? getBangumiProgress(int seasonId) {
+    final epId = _prefs.getInt('bangumi_ep_$seasonId');
+    final sec = _prefs.getInt('bangumi_pos_$seasonId');
+    if (epId == null || epId <= 0) return null;
+    return (epId, sec ?? 0);
+  }
+
+  Future<void> saveBangumiProgress(
+    int seasonId, {
+    required int epId,
+    required int seconds,
+  }) async {
+    if (seasonId <= 0 || epId <= 0) return;
+    await _prefs.setInt('bangumi_ep_$seasonId', epId);
+    await _prefs.setInt('bangumi_pos_$seasonId', seconds < 0 ? 0 : seconds);
+  }
+
   // 通用读写
   String? getString(String key) => _prefs.getString(key);
   Future<bool> setString(String key, String val) => _prefs.setString(key, val);

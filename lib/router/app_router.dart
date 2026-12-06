@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/tv_focus/tv_focus.dart';
 import '../features/bangumi/presentation/screens/tv_bangumi_player_screen.dart';
 import '../features/bangumi/presentation/screens/tv_bangumi_screen.dart';
+import '../features/bangumi/presentation/screens/tv_cinema_screen.dart';
 import '../features/channel/presentation/screens/tv_channel_screen.dart';
 import '../features/dynamics/presentation/screens/tv_dynamics_screen.dart';
 import '../features/home/presentation/screens/tv_home_screen.dart';
@@ -90,6 +91,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: RoutePaths.bangumi,
             pageBuilder: (context, state) =>
                 const NoTransitionPage(child: TvBangumiScreen()),
+          ),
+          GoRoute(
+            path: RoutePaths.cinema,
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: TvCinemaScreen()),
           ),
           GoRoute(
             path: RoutePaths.search,

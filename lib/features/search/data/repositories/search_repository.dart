@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../models/video/video_item_model.dart';
+import '../../../bangumi/data/models/bangumi_season_model.dart';
 
 /// 搜索功能数据仓库
 class SearchRepository {
@@ -119,6 +120,82 @@ class SearchRepository {
       debugPrint('[SearchRepository] 搜索视频失败: $e');
       rethrow;
     }
+  }
+
+  /// 搜索影视（电影/电视剧/纪录片/综艺 media_ft）与番剧（media_bangumi）
+  Future<List<BangumiSeasonModel>> searchPgcMedia({
+    required String keyword,
+    int page = 1,
+  }) async {
+    Future<List<BangumiSeasonModel>> fetchType(String searchType) async {
+      try {
+        final res = await _apiClient.getWbi(
+          ApiConstants.searchByType,
+          queryParameters: {
+            'search_type': searchType,
+            'keyword': keyword,
+            'page': page,
+          },
+        );
+        final data = _parseResponseMap(res.data);
+        if (data == null || data['code'] != 0 || data['data'] == null) {
+          return const [];
+        }
+        final searchData = data['data'] as Map<String, dynamic>;
+        final rawList = searchData['result'] as List<dynamic>? ?? const [];
+        final results = <BangumiSeasonModel>[];
+        for (final item in rawList) {
+          if (item is! Map) continue;
+          final map = Map<String, dynamic>.from(item);
+          final seasonId = (map['season_id'] as num?)?.toInt() ?? 0;
+          if (seasonId <= 0) continue;
+          final rawTitle = (map['title']?.toString() ?? '')
+              .replaceAll(RegExp(r'<[^>]*>'), '')
+              .trim();
+          var cover = map['cover']?.toString() ?? '';
+          if (cover.startsWith('//')) cover = 'https:$cover';
+          final scoreObj = map['media_score'];
+          final score = scoreObj is Map && scoreObj['score'] != null
+              ? '${scoreObj['score']}分'
+              : '';
+          final badge = (map['season_type_name']?.toString() ?? '').isNotEmpty
+              ? map['season_type_name'].toString()
+              : (searchType == 'media_ft' ? '影视' : '番剧');
+          results.add(
+            BangumiSeasonModel(
+              seasonId: seasonId,
+              title: rawTitle,
+              cover: cover,
+              badge: badge,
+              score: score,
+              indexShow: map['index_show']?.toString() ??
+                  map['styles']?.toString() ??
+                  '',
+              desc: map['desc']?.toString() ?? '',
+            ),
+          );
+        }
+        return results;
+      } catch (e) {
+        debugPrint('[SearchRepository] 搜索 $searchType 失败: $e');
+        return const [];
+      }
+    }
+
+    final batches = await Future.wait([
+      fetchType('media_ft'),
+      fetchType('media_bangumi'),
+    ]);
+    final seen = <int>{};
+    final merged = <BangumiSeasonModel>[];
+    for (final list in batches) {
+      for (final season in list) {
+        if (seen.add(season.seasonId)) {
+          merged.add(season);
+        }
+      }
+    }
+    return merged;
   }
 }
 
