@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,9 +61,7 @@ class _StaticDynamicsNotifier extends DynamicsFeedNotifier {
 }
 
 void main() {
-  testWidgets('top bar enters dynamics and text card keeps stable focus', (
-    tester,
-  ) async {
+  testWidgets('top bar enters dynamics and text card keeps stable focus', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -96,10 +94,7 @@ void main() {
 
     TvFocusCoordinator.instance.focusTo(TvFocusId.navDynamics);
     await tester.pump();
-    expect(
-      FocusManager.instance.primaryFocus?.debugLabel,
-      'CategoryBarDynamicsTab',
-    );
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'CategoryBarDynamicsTab');
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
@@ -109,30 +104,29 @@ void main() {
     final textCard = tester.widget<TvMaterialInteractiveSurface>(
       find.byWidgetPredicate(
         (widget) =>
-            widget is TvMaterialInteractiveSurface &&
-            widget.stableKey == 'dynamics.card.text-1',
+            widget is TvMaterialInteractiveSurface && widget.stableKey == 'dynamics.card.text-1',
       ),
     );
     expect(textCard.focusNode?.hasFocus, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump(const Duration(milliseconds: 260));
-    expect(
-      FocusManager.instance.primaryFocus?.debugLabel,
-      'DynamicsCard_text-1',
-    );
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'DynamicsCard_text-1');
     expect(find.text('OK 收起'), findsOneWidget);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
-    expect(
-      FocusManager.instance.primaryFocus?.debugLabel,
-      'CategoryBarDynamicsTab',
-    );
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'CategoryBarDynamicsTab');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    // 点击已选中顶栏项保持焦点在顶栏，不自动转入正文
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'CategoryBarDynamicsTab');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(textCard.focusNode?.hasFocus, isTrue);
 

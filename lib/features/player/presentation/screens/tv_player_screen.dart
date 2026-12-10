@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,8 +38,7 @@ class TvPlayerScreen extends ConsumerStatefulWidget {
   ConsumerState<TvPlayerScreen> createState() => _TvPlayerScreenState();
 }
 
-class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
-    with WidgetsBindingObserver {
+class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen> with WidgetsBindingObserver {
   // 播放器主体专属 FocusNode
   final FocusNode _videoFocusNode = FocusNode(debugLabel: 'TvVideoPlayer');
 
@@ -140,11 +139,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
   }
 
   /// 启动长按快进/快退检测与累积推进
-  void _startLongPressSeek(
-    bool isForward,
-    dynamic playerState,
-    dynamic notifier,
-  ) {
+  void _startLongPressSeek(bool isForward, dynamic playerState, dynamic notifier) {
     _longPressSeekTimer?.cancel();
     _isSeekForward = isForward;
     _seekStartTime = DateTime.now();
@@ -160,17 +155,13 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
       });
 
       // 每 150ms 连续步进，按住越久步长递增加速 (10s -> 20s -> 30s)
-      _longPressSeekTimer = Timer.periodic(const Duration(milliseconds: 150), (
-        timer,
-      ) {
+      _longPressSeekTimer = Timer.periodic(const Duration(milliseconds: 150), (timer) {
         if (!mounted) {
           timer.cancel();
           return;
         }
 
-        final elapsed = DateTime.now()
-            .difference(_seekStartTime!)
-            .inMilliseconds;
+        final elapsed = DateTime.now().difference(_seekStartTime!).inMilliseconds;
         final int step = elapsed > 2500 ? 30 : (elapsed > 1200 ? 20 : 10);
         final int delta = _isSeekForward ? step : -step;
         _accumulatedSeekSeconds += delta;
@@ -179,9 +170,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
         final maxDur = playerState.duration;
         _currentSeekTarget = newTarget < Duration.zero
             ? Duration.zero
-            : (maxDur > Duration.zero && newTarget > maxDur
-                  ? maxDur
-                  : newTarget);
+            : (maxDur > Duration.zero && newTarget > maxDur ? maxDur : newTarget);
 
         setState(() {});
       });
@@ -216,19 +205,13 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
     _playerNotifier = notifier;
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
     final isKernelBound = ref.watch(
-      globalPlayerManagerProvider.select(
-        (s) => s.activeOwnerId == 'player:${widget.bvid}',
-      ),
+      globalPlayerManagerProvider.select((s) => s.activeOwnerId == 'player:${widget.bvid}'),
     );
     final hasKernelVideo =
-        isKernelBound &&
-        ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
+        isKernelBound && ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
 
     // 焦点自愈 1：控制栏收起归还给视频主体；通过菜单/快捷键呼出控制栏时自动落焦至核心控制按钮
-    ref.listen(playerProvider(widget.bvid).select((s) => s.showControls), (
-      prev,
-      showControls,
-    ) {
+    ref.listen(playerProvider(widget.bvid).select((s) => s.showControls), (prev, showControls) {
       if (prev == true && !showControls) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
@@ -239,9 +222,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           final s = ref.read(playerProvider(widget.bvid));
-          if (!s.showQualityPanel &&
-              !s.showPartDrawer &&
-              _playPauseFocusNode.canRequestFocus) {
+          if (!s.showQualityPanel && !s.showPartDrawer && _playPauseFocusNode.canRequestFocus) {
             _playPauseFocusNode.requestFocus();
           }
         });
@@ -249,16 +230,11 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
     });
 
     // 焦点自愈 2：当画质面板关闭时，将焦点交接回底部控制栏画质按钮（若控制栏在）或播放器主体
-    ref.listen(playerProvider(widget.bvid).select((s) => s.showQualityPanel), (
-      prev,
-      showQuality,
-    ) {
+    ref.listen(playerProvider(widget.bvid).select((s) => s.showQualityPanel), (prev, showQuality) {
       if (prev == true && !showQuality) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            final isControlsShowing = ref
-                .read(playerProvider(widget.bvid))
-                .showControls;
+            final isControlsShowing = ref.read(playerProvider(widget.bvid)).showControls;
             if (isControlsShowing) {
               _qualityFocusNode.requestFocus();
             } else {
@@ -270,16 +246,11 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
     });
 
     // 焦点自愈 3：当选集抽屉关闭时，将焦点交接回选集按钮或播放器主体
-    ref.listen(playerProvider(widget.bvid).select((s) => s.showPartDrawer), (
-      prev,
-      showDrawer,
-    ) {
+    ref.listen(playerProvider(widget.bvid).select((s) => s.showPartDrawer), (prev, showDrawer) {
       if (prev == true && !showDrawer) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            final isControlsShowing = ref
-                .read(playerProvider(widget.bvid))
-                .showControls;
+            final isControlsShowing = ref.read(playerProvider(widget.bvid)).showControls;
             if (isControlsShowing) {
               _partBtnFocusNode.requestFocus();
             } else {
@@ -303,9 +274,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
       },
       child: TvBackHandler(
         enabled:
-            playerState.showPartDrawer ||
-            playerState.showQualityPanel ||
-            playerState.showControls,
+            playerState.showPartDrawer || playerState.showQualityPanel || playerState.showControls,
         onBack: () {
           if (playerState.showPartDrawer) {
             notifier.closePartDrawer();
@@ -338,18 +307,14 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                   data: TvUgcPlayerData(
                     bvid: widget.bvid,
                     cid: playerState.cid,
-                    title: playerState.title.isNotEmpty
-                        ? playerState.title
-                        : '加载中...',
+                    title: playerState.title.isNotEmpty ? playerState.title : '加载中...',
                     onlineCount: playerState.onlineCount,
                     isPlaying: playerState.isPlaying,
                     isLoading: playerState.isLoading,
                     isBuffering: playerState.isBuffering,
                     position: playerState.position,
                     duration: playerState.duration,
-                    speed: ref.watch(
-                      globalPlayerManagerProvider.select((s) => s.speed),
-                    ),
+                    speed: ref.watch(globalPlayerManagerProvider.select((s) => s.speed)),
                     currentQn: playerState.currentQn,
                     qualities: playerState.qualities,
                     hasLike: playerState.isLiked,
@@ -358,13 +323,10 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                     cdnLines: [
                       if (playerState.currentUrl.isNotEmpty)
                         TvUgcCdnLine(
-                          label:
-                              '主线路 (${Uri.tryParse(playerState.currentUrl)?.host ?? "CDN"})',
+                          label: '主线路 (${Uri.tryParse(playerState.currentUrl)?.host ?? "CDN"})',
                           url: playerState.currentUrl,
                         ),
-                      for (var i = 0;
-                          i < playerState.videoFallbackUrls.length;
-                          i++)
+                      for (var i = 0; i < playerState.videoFallbackUrls.length; i++)
                         TvUgcCdnLine(
                           label:
                               '备用线路 ${i + 1} (${Uri.tryParse(playerState.videoFallbackUrls[i])?.host ?? "CDN"})',
@@ -410,9 +372,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                     onSelectPart: notifier.changePart,
                     onSelectVideo: (video) {
                       if (video.bvid.isNotEmpty) {
-                        context.pushReplacement(
-                          RoutePaths.playerWithBvid(video.bvid),
-                        );
+                        context.pushReplacement(RoutePaths.playerWithBvid(video.bvid));
                       }
                     },
                     onRetry: notifier.retry,

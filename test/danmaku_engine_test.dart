@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:bili_tv/core/danmaku/danmaku_model.dart';
 import 'package:bili_tv/core/danmaku/danmaku_repository.dart';
 import 'package:bili_tv/core/danmaku/tv_danmaku_overlay.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,11 +29,7 @@ Uint8List _encodeFieldVarint(int fieldNumber, int value) {
 
 Uint8List _encodeFieldBytes(int fieldNumber, List<int> payload) {
   final tag = (fieldNumber << 3) | 2;
-  return Uint8List.fromList([
-    ..._encodeVarint(tag),
-    ..._encodeVarint(payload.length),
-    ...payload,
-  ]);
+  return Uint8List.fromList([..._encodeVarint(tag), ..._encodeVarint(payload.length), ...payload]);
 }
 
 Uint8List _buildElem({
@@ -64,10 +60,7 @@ class _FakeDanmakuRepository implements DanmakuRepository {
   _FakeDanmakuRepository(this.items);
 
   @override
-  Future<List<DanmakuItem>> fetchSegment({
-    required int cid,
-    required int segmentIndex,
-  }) async {
+  Future<List<DanmakuItem>> fetchSegment({required int cid, required int segmentIndex}) async {
     fetchCount++;
     return items;
   }
@@ -158,79 +151,74 @@ void main() {
     expect(DanmakuRepository.segmentIndexForMs(720001), 3);
   });
 
-  testWidgets(
-    'TvDanmakuOverlay fetches segment, renders CustomPaint, and stops when disabled',
-    (tester) async {
-      final fakeRepo = _FakeDanmakuRepository(const [
-        DanmakuItem(
-          id: 1,
-          progressMs: 100,
-          mode: DanmakuMode.scroll,
-          fontSize: 25,
-          color: 0xFFFFFFFF,
-          content: '测试滚动弹幕',
-        ),
-        DanmakuItem(
-          id: 2,
-          progressMs: 120,
-          mode: DanmakuMode.top,
-          fontSize: 25,
-          color: 0xFFFB7299,
-          content: '测试顶部弹幕',
-        ),
-      ]);
+  testWidgets('TvDanmakuOverlay fetches segment, renders CustomPaint, and stops when disabled', (
+    tester,
+  ) async {
+    final fakeRepo = _FakeDanmakuRepository(const [
+      DanmakuItem(
+        id: 1,
+        progressMs: 100,
+        mode: DanmakuMode.scroll,
+        fontSize: 25,
+        color: 0xFFFFFFFF,
+        content: '测试滚动弹幕',
+      ),
+      DanmakuItem(
+        id: 2,
+        progressMs: 120,
+        mode: DanmakuMode.top,
+        fontSize: 25,
+        color: 0xFFFB7299,
+        content: '测试顶部弹幕',
+      ),
+    ]);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            danmakuRepositoryProvider.overrideWithValue(fakeRepo),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: SizedBox(
-                width: 1280,
-                height: 720,
-                child: TvDanmakuOverlay(
-                  cid: 123456,
-                  position: Duration(milliseconds: 50),
-                  isPlaying: true,
-                  enabled: true,
-                ),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [danmakuRepositoryProvider.overrideWithValue(fakeRepo)],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 1280,
+              height: 720,
+              child: TvDanmakuOverlay(
+                cid: 123456,
+                position: Duration(milliseconds: 50),
+                isPlaying: true,
+                enabled: true,
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
 
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 120));
-      expect(fakeRepo.fetchCount, 1);
-      expect(find.byType(CustomPaint), findsWidgets);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(fakeRepo.fetchCount, 1);
+    expect(find.byType(CustomPaint), findsWidgets);
 
-      // Disable danmaku -> shrinks cleanly
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            danmakuRepositoryProvider.overrideWithValue(fakeRepo),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: SizedBox(
-                width: 1280,
-                height: 720,
-                child: TvDanmakuOverlay(
-                  cid: 123456,
-                  position: Duration(milliseconds: 200),
-                  isPlaying: true,
-                  enabled: false,
-                ),
+    // Disable danmaku -> shrinks cleanly
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [danmakuRepositoryProvider.overrideWithValue(fakeRepo)],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 1280,
+              height: 720,
+              child: TvDanmakuOverlay(
+                cid: 123456,
+                position: Duration(milliseconds: 200),
+                isPlaying: true,
+                enabled: false,
               ),
             ),
           ),
         ),
-      );
-      await tester.pump();
-      expect(find.byType(SizedBox), findsWidgets);
-    },
-  );
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(SizedBox), findsWidgets);
+  });
 }

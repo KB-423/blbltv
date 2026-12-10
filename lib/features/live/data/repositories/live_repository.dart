@@ -86,8 +86,8 @@ class LiveRepository {
     }
   }
 
-  /// 获取直播间播放流直链 (优先选取 HLS/fmp4，其次 FLV)
-  Future<String> fetchLivePlayUrl(int roomId, {int? qn}) async {
+  /// 获取直播间全部候选播放流（按兼容与稳定优先级排序：HLS-TS-AVC > HLS-fMP4-AVC > FLV-AVC > 其它 HLS > 其它 FLV，涵盖全部备用 CDN host）
+  Future<List<String>> fetchLivePlayUrls(int roomId, {int? qn}) async {
     try {
       final res = await _apiClient.get<Map<String, dynamic>>(
         ApiConstants.livePlayInfo,
@@ -111,11 +111,11 @@ class LiveRepository {
           final streamList =
               playurlInfo['playurl']['stream'] as List<dynamic>? ?? [];
 
-          String? hlsTsAvcUrl;
-          String? hlsFmp4AvcUrl;
-          String? hlsOtherUrl;
-          String? flvAvcUrl;
-          String? flvOtherUrl;
+          final hlsTsAvc = <String>[];
+          final hlsFmp4Avc = <String>[];
+          final flvAvc = <String>[];
+          final hlsOther = <String>[];
+          final flvOther = <String>[];
 
           for (final stream in streamList) {
             if (stream is! Map) continue;
@@ -133,44 +133,54 @@ class LiveRepository {
                     codec['codec_name']?.toString().toLowerCase() ?? '';
                 final baseUrl = codec['base_url']?.toString() ?? '';
                 final urlInfoList = codec['url_info'] as List<dynamic>? ?? [];
+                final isAvc = codecName == 'avc' || codecName == 'h264';
 
-                if (urlInfoList.isNotEmpty && urlInfoList[0] is Map) {
-                  final urlInfo = urlInfoList[0] as Map;
-                  final host = urlInfo['host']?.toString() ?? '';
-                  final extra = urlInfo['extra']?.toString() ?? '';
+                for (final rawInfo in urlInfoList) {
+                  if (rawInfo is! Map) continue;
+                  final host = rawInfo['host']?.toString() ?? '';
+                  final extra = rawInfo['extra']?.toString() ?? '';
                   final fullUrl = '$host$baseUrl$extra';
-                  final isAvc = codecName == 'avc' || codecName == 'h264';
+                  if (host.isEmpty || baseUrl.isEmpty) continue;
 
                   if (protocol == 'http_hls') {
                     if (formatName == 'ts' && isAvc) {
-                      hlsTsAvcUrl ??= fullUrl;
+                      hlsTsAvc.add(fullUrl);
                     } else if (formatName == 'fmp4' && isAvc) {
-                      hlsFmp4AvcUrl ??= fullUrl;
+                      hlsFmp4Avc.add(fullUrl);
                     } else {
-                      hlsOtherUrl ??= fullUrl;
+                      hlsOther.add(fullUrl);
                     }
                   } else if (formatName == 'flv') {
                     if (isAvc) {
-                      flvAvcUrl ??= fullUrl;
+                      flvAvc.add(fullUrl);
                     } else {
-                      flvOtherUrl ??= fullUrl;
+                      flvOther.add(fullUrl);
                     }
                   } else {
-                    flvOtherUrl ??= fullUrl;
+                    flvOther.add(fullUrl);
                   }
                 }
               }
             }
           }
 
-          final finalUrl =
-              hlsTsAvcUrl ??
-              hlsFmp4AvcUrl ??
-              hlsOtherUrl ??
-              flvAvcUrl ??
-              flvOtherUrl;
-          if (finalUrl != null && finalUrl.isNotEmpty) {
-            return finalUrl;
+          final ordered = <String>[];
+          final seen = <String>{};
+          // 优先 FLV-AVC（Media3 FlvExtractor 原生硬解，起播 <1s），
+          // 随后按 HLS-TS-AVC > HLS-fMP4-AVC > 其它 HLS（含 HEVC）> 其它 FLV 自动容灾切换
+          for (final bucket in [
+            flvAvc,
+            hlsTsAvc,
+            hlsFmp4Avc,
+            hlsOther,
+            flvOther,
+          ]) {
+            for (final url in bucket) {
+              if (seen.add(url)) ordered.add(url);
+            }
+          }
+          if (ordered.isNotEmpty) {
+            return ordered;
           }
         }
       }
@@ -182,6 +192,12 @@ class LiveRepository {
       debugPrint('[LiveRepository] 获取直播流异常: $e');
       rethrow;
     }
+  }
+
+  /// 获取直播间首选播放流直链
+  Future<String> fetchLivePlayUrl(int roomId, {int? qn}) async {
+    final urls = await fetchLivePlayUrls(roomId, qn: qn);
+    return urls.first;
   }
 }
 

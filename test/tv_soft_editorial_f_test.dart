@@ -7,7 +7,7 @@ import 'package:bili_tv/features/user/presentation/providers/user_content_provid
 import 'package:bili_tv/features/user/presentation/widgets/tv_history_tab.dart';
 import 'package:bili_tv/models/user/user_history_model.dart';
 import 'package:bili_tv/models/video/video_item_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,9 +30,7 @@ void main() {
     expect(theme.shapes.large, tokens.cardRadius);
   });
 
-  testWidgets('F focus card resolves to warm paper and dark content', (
-    tester,
-  ) async {
+  testWidgets('F focus card resolves to warm paper and dark content', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -85,9 +83,7 @@ void main() {
     );
 
     Color? resolvedCardColor() {
-      final paragraph = tester.renderObject<RenderParagraph>(
-        find.text('统一焦点卡片'),
-      );
+      final paragraph = tester.renderObject<RenderParagraph>(find.text('统一焦点卡片'));
       return paragraph.text.style?.color;
     }
 
@@ -100,9 +96,7 @@ void main() {
     expect(focusNode.hasFocus, isTrue);
   });
 
-  testWidgets('history uses one focusable full-width row per video', (
-    tester,
-  ) async {
+  testWidgets('history uses one focusable full-width row per video', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -131,9 +125,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          userHistoryProvider.overrideWith((ref) => Future.value(history)),
-        ],
+        overrides: [userHistoryProvider.overrideWith((ref) => Future.value(history))],
         child: MaterialApp(
           theme: TvTheme.darkTheme,
           builder: (context, child) => TvMaterialTheme(
@@ -161,6 +153,8 @@ void main() {
     expect(rows.first.focusNode, isNotNull);
     expect(rows.last.focusNode, isNotNull);
     expect(rows.first.focusNode, isNot(same(rows.last.focusNode)));
+    rows.first.focusNode!.requestFocus();
+    await tester.pump();
     expect(rows.first.focusNode!.hasFocus, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);

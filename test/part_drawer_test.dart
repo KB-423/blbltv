@@ -1,11 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bili_tv/models/video/video_part_model.dart';
 import 'package:bili_tv/features/player/presentation/widgets/tv_part_drawer.dart';
 
 void main() {
-  testWidgets('TvPartDrawer renders parts and responds to selection',
-      (tester) async {
+  testWidgets('TvPartDrawer renders parts and responds to selection', (tester) async {
     int selectedPart = -1;
     bool isClosed = false;
 

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,14 +35,10 @@ class TvSearchScreen extends ConsumerStatefulWidget {
 
 class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
   final TextEditingController _searchController = TextEditingController();
-  final FocusNode _textFieldFocusNode = FocusNode(
-    debugLabel: 'SearchTextField',
-  );
+  final FocusNode _textFieldFocusNode = FocusNode(debugLabel: 'SearchTextField');
   final FocusNode _searchInputFocusNode = FocusNode(debugLabel: 'SearchInput');
   final FocusNode _clearFocusNode = FocusNode(debugLabel: 'SearchClearAction');
-  final FocusNode _submitFocusNode = FocusNode(
-    debugLabel: 'SearchSubmitAction',
-  );
+  final FocusNode _submitFocusNode = FocusNode(debugLabel: 'SearchSubmitAction');
   final TvFocusRequester _firstHotWordRequester = TvFocusRequester();
   final ScrollController _scrollController = ScrollController();
   late final TvLazyListState _gridListState;
@@ -62,10 +58,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
   @override
   void initState() {
     super.initState();
-    _gridListState = TvLazyListState(
-      controller: _scrollController,
-      ownsController: false,
-    );
+    _gridListState = TvLazyListState(controller: _scrollController, ownsController: false);
     _searchController.addListener(_onTextChanged);
     _textFieldFocusNode.addListener(_onTextFieldFocusChanged);
     final focusGeneration = ++_initialFocusGeneration;
@@ -74,9 +67,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       if (mounted) {
         final service = ref.read(navRailFocusServiceProvider);
         _navFocusService = service;
-        _contentFocusRegistration = service.registerContentFocusCallback(
-          _restoreContentFocus,
-        );
+        _contentFocusRegistration = service.registerContentFocusCallback(_restoreContentFocus);
       }
     });
   }
@@ -108,8 +99,10 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
         }
         return;
       }
-      if (_searchInputFocusNode.context?.mounted == true &&
-          _searchInputFocusNode.canRequestFocus) {
+      if (TvFocusCoordinator.instance.isTopNavFocused) {
+        return;
+      }
+      if (_searchInputFocusNode.context?.mounted == true && _searchInputFocusNode.canRequestFocus) {
         _searchInputFocusNode.requestFocus();
         if (_searchInputFocusNode.hasFocus) return;
       }
@@ -198,9 +191,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
 
   Future<void> _startInlineKeyboard(int generation) async {
     try {
-      final result = await _requireImeGateway().startInline(
-        initialText: _searchController.text,
-      );
+      final result = await _requireImeGateway().startInline(initialText: _searchController.text);
       if (!mounted || generation != _imeRequestGeneration) return;
       if (result case TvImeUnavailable(:final code)) {
         debugPrint('[TvSearchScreen] inline IME unavailable: ${code.name}');
@@ -257,9 +248,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       case TraversalDirection.down:
         final state = ref.read(searchProvider);
         if (state.hotWords.isNotEmpty &&
-            _firstHotWordRequester.requestFocusNow(
-              reason: TvFocusReason.programmatic,
-            )) {
+            _firstHotWordRequester.requestFocusNow(reason: TvFocusReason.programmatic)) {
           return;
         }
         if (state.videos.isNotEmpty &&
@@ -268,8 +257,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
         }
         _submitFocusNode.requestFocus();
       case TraversalDirection.right:
-        if (_searchController.text.isNotEmpty &&
-            _clearFocusNode.canRequestFocus) {
+        if (_searchController.text.isNotEmpty && _clearFocusNode.canRequestFocus) {
           _clearFocusNode.requestFocus();
           return;
         }
@@ -330,16 +318,12 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                         onSelect: _openKeyboard,
                         onDirection: (direction) {
                           if (direction == TraversalDirection.up) {
-                            return TvFocusCoordinator.instance.focusTo(
-                              TvFocusId.topSearch,
-                            );
+                            return TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
                           }
                           return false;
                         },
                         builder: (context, isFocused, child) {
-                          final fieldTextColor = isFocused
-                              ? tokens.canvas
-                              : tokens.textPrimary;
+                          final fieldTextColor = isFocused ? tokens.canvas : tokens.textPrimary;
                           final fieldMutedColor = isFocused
                               ? Color.alphaBlend(
                                   tokens.textMuted.withValues(alpha: 0.56),
@@ -347,28 +331,19 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                                 )
                               : tokens.textMuted;
                           return AnimatedContainer(
-                            duration: resolveTvMotion(
-                              context,
-                              tokens.motionMedium,
-                            ),
+                            duration: resolveTvMotion(context, tokens.motionMedium),
                             curve: tokens.enterCurve,
                             decoration: BoxDecoration(
-                              color: isFocused
-                                  ? tokens.focusFill
-                                  : tokens.glassStrong,
+                              color: isFocused ? tokens.focusFill : tokens.glassStrong,
                               borderRadius: tokens.cardRadius,
                               border: Border.all(
-                                color: isFocused
-                                    ? tokens.focusRing
-                                    : tokens.hairline,
+                                color: isFocused ? tokens.focusRing : tokens.hairline,
                                 width: isFocused ? 1.2 : 1,
                               ),
                               boxShadow: isFocused
                                   ? [
                                       BoxShadow(
-                                        color: tokens.focusRing.withValues(
-                                          alpha: 0.22,
-                                        ),
+                                        color: tokens.focusRing.withValues(alpha: 0.22),
                                         blurRadius: 24,
                                         spreadRadius: 1,
                                       ),
@@ -377,25 +352,17 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                             ),
                             child: Shortcuts(
                               shortcuts: const <ShortcutActivator, Intent>{
-                                SingleActivator(
-                                  LogicalKeyboardKey.arrowUp,
-                                ): _ExitSearchEditingIntent(
-                                  TraversalDirection.up,
-                                ),
-                                SingleActivator(
-                                  LogicalKeyboardKey.arrowDown,
-                                ): _ExitSearchEditingIntent(
-                                  TraversalDirection.down,
-                                ),
+                                SingleActivator(LogicalKeyboardKey.arrowUp):
+                                    _ExitSearchEditingIntent(TraversalDirection.up),
+                                SingleActivator(LogicalKeyboardKey.arrowDown):
+                                    _ExitSearchEditingIntent(TraversalDirection.down),
                               },
                               child: Actions(
                                 actions: <Type, Action<Intent>>{
                                   _ExitSearchEditingIntent:
                                       CallbackAction<_ExitSearchEditingIntent>(
                                         onInvoke: (intent) {
-                                          _exitSearchEditing(
-                                            moveTo: intent.direction,
-                                          );
+                                          _exitSearchEditing(moveTo: intent.direction);
                                           return null;
                                         },
                                       ),
@@ -405,24 +372,12 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                                   controller: _searchController,
                                   readOnly: true,
                                   showCursor: _isSearchEditing,
-                                  style: TextStyle(
-                                    color: fieldTextColor,
-                                    fontSize: 15.5,
-                                  ),
+                                  style: TextStyle(color: fieldTextColor, fontSize: 15.5),
                                   decoration: InputDecoration(
                                     hintText: '输入关键词搜索全站视频',
-                                    hintStyle: TextStyle(
-                                      color: fieldMutedColor,
-                                      fontSize: 14,
-                                    ),
+                                    hintStyle: TextStyle(color: fieldMutedColor, fontSize: 14),
                                     prefixIcon: Padding(
-                                      padding:
-                                          const EdgeInsetsDirectional.fromSTEB(
-                                            16,
-                                            0,
-                                            8,
-                                            0,
-                                          ),
+                                      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 0),
                                       child: Icon(
                                         Icons.search_rounded,
                                         color: fieldMutedColor,
@@ -533,9 +488,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                               Text(
                                 '$rank',
                                 style: TextStyle(
-                                  color: rank <= 3
-                                      ? tokens.warning
-                                      : tokens.textMuted,
+                                  color: rank <= 3 ? tokens.warning : tokens.textMuted,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -564,13 +517,8 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
       return TvLoadingView(message: '正在搜索 "${searchState.keyword}"...');
     }
 
-    if (searchState.error != null &&
-        searchState.videos.isEmpty &&
-        searchState.pgcItems.isEmpty) {
-      return TvErrorView(
-        error: searchState.error!,
-        onRetry: () => notifier.retry(),
-      );
+    if (searchState.error != null && searchState.videos.isEmpty && searchState.pgcItems.isEmpty) {
+      return TvErrorView(error: searchState.error!, onRetry: () => notifier.retry());
     }
 
     // 未执行搜索时保持留白，不渲染多余引导占位卡片
@@ -619,10 +567,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                 memoryKey: 'search.pgc',
                 itemCount: pgcItems.length,
                 spacing: 14,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 8,
-                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 focusAlignment: TvLazyFocusAlignment.pivot,
                 pivotFraction: 0.22,
                 itemBuilder: (context, index) {
@@ -630,9 +575,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                   return _SearchPgcPosterCard(
                     season: season,
                     onSelect: () {
-                      context.push(
-                        RoutePaths.bangumiPlayerWithSeasonId(season.seasonId),
-                      );
+                      context.push(RoutePaths.bangumiPlayerWithSeasonId(season.seasonId));
                     },
                   );
                 },
@@ -663,16 +606,11 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                   height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.2,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      tokens.textSecondary,
-                    ),
+                    valueColor: AlwaysStoppedAnimation<Color>(tokens.textSecondary),
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  '正在加载更多搜索结果...',
-                  style: TextStyle(color: tokens.textSecondary, fontSize: 14),
-                ),
+                Text('正在加载更多搜索结果...', style: TextStyle(color: tokens.textSecondary, fontSize: 14)),
               ],
             )
           : (!searchState.hasMore
@@ -711,12 +649,8 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
               video: video,
               autofocus: pgcItems.isEmpty && index == 0,
               onDirection: (direction) {
-                if (direction == TraversalDirection.up &&
-                    index < 3 &&
-                    pgcItems.isEmpty) {
-                  return TvFocusCoordinator.instance.focusTo(
-                    TvFocusId.topSearch,
-                  );
+                if (direction == TraversalDirection.up && index < 3 && pgcItems.isEmpty) {
+                  return TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
                 }
                 return false;
               },
@@ -738,10 +672,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
 }
 
 class _SearchPgcPosterCard extends StatelessWidget {
-  const _SearchPgcPosterCard({
-    required this.season,
-    required this.onSelect,
-  });
+  const _SearchPgcPosterCard({required this.season, required this.onSelect});
 
   final BangumiSeasonModel season;
   final VoidCallback onSelect;
@@ -770,10 +701,7 @@ class _SearchPgcPosterCard extends StatelessWidget {
                         top: 8,
                         right: 8,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
                             color: tokens.accent,
                             borderRadius: BorderRadius.circular(6),
@@ -793,10 +721,7 @@ class _SearchPgcPosterCard extends StatelessWidget {
                         left: 8,
                         bottom: 8,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.72),
                             borderRadius: BorderRadius.circular(5),
@@ -822,10 +747,7 @@ class _SearchPgcPosterCard extends StatelessWidget {
                 season.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -846,11 +768,7 @@ class _SearchMessage extends StatelessWidget {
   final String title;
   final String description;
 
-  const _SearchMessage({
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
+  const _SearchMessage({required this.icon, required this.title, required this.description});
 
   @override
   Widget build(BuildContext context) {
@@ -882,11 +800,7 @@ class _SearchMessage extends StatelessWidget {
             Text(
               description,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: tokens.textSecondary,
-                fontSize: 14,
-                height: 1.45,
-              ),
+              style: TextStyle(color: tokens.textSecondary, fontSize: 14, height: 1.45),
             ),
           ],
         ),

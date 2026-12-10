@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
@@ -31,11 +31,7 @@ class _BootstrapDependencies {
   final DisplayHdrCapability display;
   final DeviceCodecCapability codec;
 
-  const _BootstrapDependencies({
-    required this.storage,
-    required this.display,
-    required this.codec,
-  });
+  const _BootstrapDependencies({required this.storage, required this.display, required this.codec});
 }
 
 class _BiliTvBootstrap extends StatefulWidget {
@@ -90,11 +86,7 @@ class _BiliTvBootstrapState extends State<_BiliTvBootstrap> {
       if (!mounted) return;
 
       setState(() {
-        _dependencies = _BootstrapDependencies(
-          storage: storage,
-          display: display,
-          codec: codec,
-        );
+        _dependencies = _BootstrapDependencies(storage: storage, display: display, codec: codec);
         _initializing = false;
       });
     } catch (error, stack) {
@@ -117,9 +109,7 @@ class _BiliTvBootstrapState extends State<_BiliTvBootstrap> {
           storageServiceProvider.overrideWithValue(dependencies.storage),
           rawDisplayCapabilityProvider.overrideWithValue(dependencies.display),
           codecCapabilityProvider.overrideWithValue(dependencies.codec),
-          tvImeGatewayProvider.overrideWithValue(
-            const MethodChannelTvImeGateway(),
-          ),
+          tvImeGatewayProvider.overrideWithValue(const MethodChannelTvImeGateway()),
         ],
         child: const BiliTvApp(),
       );
@@ -137,10 +127,7 @@ class _BiliTvBootstrapState extends State<_BiliTvBootstrap> {
         home: Scaffold(
           backgroundColor: const Color(0xFF08090D),
           body: SafeArea(
-            child: TvErrorView(
-              error: '启动初始化失败，请重试\n$_error',
-              onRetry: _initialize,
-            ),
+            child: TvErrorView(error: '启动初始化失败，请重试\n$_error', onRetry: _initialize),
           ),
         ),
       );
@@ -150,10 +137,8 @@ class _BiliTvBootstrapState extends State<_BiliTvBootstrap> {
       key: const ValueKey('bootstrap.splash'),
       debugShowCheckedModeBanner: false,
       theme: TvTheme.darkTheme,
-      builder: (context, child) => TvMaterialTheme(
-        data: TvTheme.materialTheme,
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) =>
+          TvMaterialTheme(data: TvTheme.materialTheme, child: child ?? const SizedBox.shrink()),
       home: const TvSplashPage(),
     );
   }
@@ -178,7 +163,7 @@ class BiliTvApp extends ConsumerWidget {
     };
 
     return MaterialApp.router(
-      title: '云视听小电视',
+      title: '哔哩哔哩TV',
       debugShowCheckedModeBanner: false,
       theme: TvTheme.darkTheme,
       themeAnimationStyle: AnimationStyle.noAnimation,
@@ -190,9 +175,7 @@ class BiliTvApp extends ConsumerWidget {
             onFocusChange: (node) {
               TvFocusTracker.logFocus(node);
             },
-            child: TvDebugRemoteOverlay(
-              child: child ?? const SizedBox.shrink(),
-            ),
+            child: TvDebugRemoteOverlay(child: child ?? const SizedBox.shrink()),
           ),
         );
       },

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,9 +33,7 @@ class TvHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
-  final FocusNode _playerFocusNode = FocusNode(
-    debugLabel: 'HomeScreenPlayerFocus',
-  );
+  final FocusNode _playerFocusNode = FocusNode(debugLabel: 'HomeScreenPlayerFocus');
 
   bool _showChannelHUD = false;
   Timer? _channelHudTimer;
@@ -114,17 +112,9 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
 
     final ugcCardGroups = <TvUgcCardGroup>[
       if (playerState.relatedVideos.isNotEmpty)
-        TvUgcCardGroup(
-          id: 'related',
-          title: '相关推荐',
-          items: playerState.relatedVideos,
-        ),
+        TvUgcCardGroup(id: 'related', title: '相关推荐', items: playerState.relatedVideos),
       if (playerState.upWorks.isNotEmpty)
-        TvUgcCardGroup(
-          id: 'up_works',
-          title: 'UP主更多作品',
-          items: playerState.upWorks,
-        ),
+        TvUgcCardGroup(id: 'up_works', title: 'UP主更多作品', items: playerState.upWorks),
     ];
 
     final ugcData = TvUgcPlayerData(
@@ -179,9 +169,7 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
       onSelectSpeed: notifier.changeSpeed,
       onSelectPlayMode: (mode) {
         notifier.setPlayMode(
-          mode == TvUgcPlayMode.singleLoop
-              ? TvPlayMode.loopSingle
-              : TvPlayMode.sequence,
+          mode == TvUgcPlayMode.singleLoop ? TvPlayMode.loopSingle : TvPlayMode.sequence,
         );
       },
       onSelectVideo: (video) {
@@ -191,24 +179,24 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
     );
 
     // 监听进入纯享状态自动聚焦全屏播放器按键节点
-    ref.listen(
-      recommendPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)),
-      (prev, next) {
-        final (prevPure, prevControls) = prev ?? (false, false);
-        final (nextPure, nextControls) = next;
+    ref.listen(recommendPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)), (
+      prev,
+      next,
+    ) {
+      final (prevPure, prevControls) = prev ?? (false, false);
+      final (nextPure, nextControls) = next;
 
-        // 进入纯享且无控制层时，立即自愈聚焦全屏播放器按键节点
-        if (nextPure && !nextControls) {
-          if (!prevPure || prevControls) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _playerFocusNode.canRequestFocus) {
-                _playerFocusNode.requestFocus();
-              }
-            });
-          }
+      // 进入纯享且无控制层时，立即自愈聚焦全屏播放器按键节点
+      if (nextPure && !nextControls) {
+        if (!prevPure || prevControls) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _playerFocusNode.canRequestFocus) {
+              _playerFocusNode.requestFocus();
+            }
+          });
         }
-      },
-    );
+      }
+    });
 
     if (feedState.isLoading && feedState.videos.isEmpty) {
       return const Scaffold(
@@ -288,10 +276,7 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
                 child: AnimatedOpacity(
                   opacity: isRailVisible ? 1.0 : 0.0,
                   duration: resolveTvMotion(context, tokens.motionMedium),
-                  child: ExcludeFocus(
-                    excluding: !isRailVisible,
-                    child: const TvRecommendRail(),
-                  ),
+                  child: ExcludeFocus(excluding: !isRailVisible, child: const TvRecommendRail()),
                 ),
               ),
             ),
@@ -301,17 +286,11 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
     );
   }
 
-  Widget _buildChannelHUD(
-    VideoItemModel? currentVideo,
-    int currentIndex,
-    HomeFeedState feedState,
-  ) {
+  Widget _buildChannelHUD(VideoItemModel? currentVideo, int currentIndex, HomeFeedState feedState) {
     final tokens = TvDesignSystem.of(context);
     final current =
         currentVideo ??
-        (feedState.videos.isNotEmpty &&
-                currentIndex >= 0 &&
-                currentIndex < feedState.videos.length
+        (feedState.videos.isNotEmpty && currentIndex >= 0 && currentIndex < feedState.videos.length
             ? feedState.videos[currentIndex]
             : null);
 
@@ -349,11 +328,7 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
                   borderRadius: tokens.cardRadius,
                   color: tokens.accent.withValues(alpha: 0.14),
                 ),
-                child: Icon(
-                  Icons.play_arrow_rounded,
-                  color: tokens.accent,
-                  size: 18,
-                ),
+                child: Icon(Icons.play_arrow_rounded, color: tokens.accent, size: 18),
               ),
               const SizedBox(width: 11),
               ConstrainedBox(
@@ -386,16 +361,8 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
                 ),
               ),
               const SizedBox(width: 14),
-              Icon(
-                Icons.keyboard_double_arrow_up_rounded,
-                color: tokens.textMuted,
-                size: 16,
-              ),
-              Icon(
-                Icons.keyboard_double_arrow_down_rounded,
-                color: tokens.textMuted,
-                size: 16,
-              ),
+              Icon(Icons.keyboard_double_arrow_up_rounded, color: tokens.textMuted, size: 16),
+              Icon(Icons.keyboard_double_arrow_down_rounded, color: tokens.textMuted, size: 16),
             ],
           ),
         ),

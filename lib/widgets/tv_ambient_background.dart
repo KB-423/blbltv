@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/tv_design_system.dart';
 
@@ -14,27 +14,19 @@ class TvAmbientBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(gradient: tokens.ambientBackdrop),
-        ),
+        DecoratedBox(decoration: BoxDecoration(gradient: tokens.ambientBackdrop)),
         Positioned(
           top: -280,
           left: -160,
           child: IgnorePointer(
-            child: _AmbientOrb(
-              size: 720,
-              color: tokens.accent.withValues(alpha: 0.07),
-            ),
+            child: _AmbientOrb(size: 720, color: tokens.accent.withValues(alpha: 0.07)),
           ),
         ),
         Positioned(
           right: -220,
           bottom: -320,
           child: IgnorePointer(
-            child: _AmbientOrb(
-              size: 820,
-              color: tokens.accentCool.withValues(alpha: 0.05),
-            ),
+            child: _AmbientOrb(size: 820, color: tokens.accentCool.withValues(alpha: 0.05)),
           ),
         ),
         ?child,

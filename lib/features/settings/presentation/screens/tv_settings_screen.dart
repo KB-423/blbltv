@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
@@ -97,9 +97,8 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
     if (!mounted || !context.mounted) return;
     if (Scaffold.maybeOf(context) != null) {
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 2)));
     }
   }
 
@@ -124,14 +123,8 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
     final authState = ref.watch(authProvider);
     final displayCapability = ref.watch(displayCapabilityProvider);
     final codecCapability = ref.watch(codecCapabilityProvider);
-    final availableQualities = _availableQualityOptions(
-      displayCapability,
-      codecCapability,
-    );
-    final currentQn = _resolveEffectiveQn(
-      storage.preferredQuality,
-      availableQualities,
-    );
+    final availableQualities = _availableQualityOptions(displayCapability, codecCapability);
+    final currentQn = _resolveEffectiveQn(storage.preferredQuality, availableQualities);
     final settingsItems = <Widget>[
       _buildInteractiveCard(
         title: '显示设备 HDR / 杜比视界支持',
@@ -140,10 +133,8 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
             : '当前设备或显示屏仅支持 SDR 标准动态范围 (未检测到系统 HDR10 / 杜比视界硬件支持)',
         icon: Icons.hdr_on_rounded,
         badge: displayCapability.isHdrSupported ? '支持 HDR' : '仅 SDR',
-        badgeColor: displayCapability.isHdrSupported
-            ? tokens.success
-            : tokens.textMuted,
-        autofocus: true,
+        badgeColor: displayCapability.isHdrSupported ? tokens.success : tokens.textMuted,
+        autofocus: false,
         onSelect: () {
           _showNotice(
             displayCapability.isHdrSupported
@@ -160,19 +151,13 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
               : '已关闭模拟 (当前使用真实硬件检测结果: ${ref.watch(rawDisplayCapabilityProvider).isHdrSupported ? "支持 HDR" : "仅 SDR"})',
           icon: Icons.developer_mode_rounded,
           badge: storage.debugSimulateHdrSupport ? '模拟开启' : '真实状态',
-          badgeColor: storage.debugSimulateHdrSupport
-              ? tokens.accentCool
-              : tokens.textMuted,
+          badgeColor: storage.debugSimulateHdrSupport ? tokens.accentCool : tokens.textMuted,
           onSelect: () async {
             final next = !storage.debugSimulateHdrSupport;
             await storage.setDebugSimulateHdrSupport(next);
             if (!mounted) return;
             setState(() {});
-            _showNotice(
-              next
-                  ? '已开启 PC 调试 HDR 模拟，画质面板已解锁 HDR/杜比视界选项'
-                  : '已关闭 PC 调试 HDR 模拟，恢复真实硬件状态',
-            );
+            _showNotice(next ? '已开启 PC 调试 HDR 模拟，画质面板已解锁 HDR/杜比视界选项' : '已关闭 PC 调试 HDR 模拟，恢复真实硬件状态');
           },
         ),
       _buildInteractiveCard(
@@ -230,7 +215,7 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
           icon: Icons.qr_code_2_rounded,
           badge: '去登录',
           badgeColor: tokens.accent,
-          onSelect: () => context.go(RoutePaths.user),
+          onSelect: () => context.push(RoutePaths.login),
         ),
       _buildInteractiveCard(
         title: '关于 bilibilibili TV',
@@ -289,20 +274,13 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
-              color: Color.alphaBlend(
-                badgeColor.withValues(alpha: 0.10),
-                tokens.glass,
-              ),
+              color: Color.alphaBlend(badgeColor.withValues(alpha: 0.10), tokens.glass),
               borderRadius: tokens.pillRadius,
               border: Border.all(color: badgeColor.withValues(alpha: 0.28)),
             ),
             child: Text(
               badge,
-              style: TextStyle(
-                color: badgeColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: badgeColor, fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
           const SizedBox(width: 8),

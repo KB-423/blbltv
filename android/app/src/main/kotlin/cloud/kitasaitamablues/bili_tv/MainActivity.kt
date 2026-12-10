@@ -134,7 +134,6 @@ class MainActivity : FlutterActivity() {
         var supports8k = false
         var supports4k60 = false
         var supports4k120 = false
-
         for ((_, list) in hardwareVideoCapabilities) {
             for (vCaps in list) {
                 try {

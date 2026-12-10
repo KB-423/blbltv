@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -9,20 +9,10 @@ import '../../../../core/tv_ui/tv_ui.dart';
 import 'tv_ugc_player_contract.dart';
 
 /// 右侧透明垂直选项栈类型
-enum TvUgcRightSheetKind {
-  quality,
-  speed,
-  collection,
-  detail,
-  settings,
-}
+enum TvUgcRightSheetKind { quality, speed, collection, detail, settings }
 
 /// 设置一级菜单可推入的二级子页类型
-enum _SettingsSubPage {
-  playMode,
-  danmaku,
-  cdnLine,
-}
+enum _SettingsSubPage { playMode, danmaku, cdnLine }
 
 /// 右侧透明垂直选项栈（无背景容器，Stack 右边缘对齐，4px 圆角灰黑/白按钮，支持二级子页入栈覆盖）
 class TvUgcRightOptionStack extends ConsumerStatefulWidget {
@@ -40,16 +30,13 @@ class TvUgcRightOptionStack extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<TvUgcRightOptionStack> createState() =>
-      _TvUgcRightOptionStackState();
+  ConsumerState<TvUgcRightOptionStack> createState() => _TvUgcRightOptionStackState();
 }
 
 class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
   _SettingsSubPage? _subPage;
   final TvLazyListState _listState = TvLazyListState();
-  final FocusNode _entryFocusNode = FocusNode(
-    debugLabel: 'UgcRightStackEntryFocus',
-  );
+  final FocusNode _entryFocusNode = FocusNode(debugLabel: 'UgcRightStackEntryFocus');
 
   static const List<double> _speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
@@ -116,10 +103,7 @@ class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
           child: Padding(
             padding: const EdgeInsets.only(right: 40, top: 44, bottom: 44),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 320,
-                maxHeight: 560,
-              ),
+              constraints: const BoxConstraints(maxWidth: 320, maxHeight: 560),
               // 背景完全透明，无底板容器
               child: AnimatedSwitcher(
                 duration: resolveTvMotion(context, tokens.motionFast),
@@ -149,10 +133,7 @@ class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
     );
   }
 
-  Widget _buildActivePage(
-    DanmakuSettings danmaku,
-    DanmakuSettingsNotifier danmakuNotifier,
-  ) {
+  Widget _buildActivePage(DanmakuSettings danmaku, DanmakuSettingsNotifier danmakuNotifier) {
     if (widget.kind == TvUgcRightSheetKind.settings && _subPage != null) {
       return _buildSettingsSubPage(_subPage!, danmaku, danmakuNotifier);
     }
@@ -190,7 +171,8 @@ class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
           stableKey: 'ugc.q.${qualities[i].qn}',
           label: qualities[i].desc,
           selected: qualities[i].qn == widget.data.currentQn,
-          autofocus: qualities[i].qn == widget.data.currentQn ||
+          autofocus:
+              qualities[i].qn == widget.data.currentQn ||
               (i == 0 && !qualities.any((q) => q.qn == widget.data.currentQn)),
           onSelect: () {
             widget.actions.onSelectQuality(qualities[i].qn);
@@ -225,9 +207,9 @@ class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
             stableKey: 'ugc.col.${season.items[i].bvid}',
             label: '${i + 1}. ${season.items[i].title}',
             selected: season.items[i].bvid == widget.data.bvid,
-            autofocus: season.items[i].bvid == widget.data.bvid ||
-                (i == 0 &&
-                    !season.items.any((v) => v.bvid == widget.data.bvid)),
+            autofocus:
+                season.items[i].bvid == widget.data.bvid ||
+                (i == 0 && !season.items.any((v) => v.bvid == widget.data.bvid)),
             onSelect: () {
               widget.actions.onSelectVideo(season.items[i]);
               widget.onClose();
@@ -263,8 +245,8 @@ class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
   }
 
   Widget _buildSettingsRoot(DanmakuSettings danmaku) {
-    final cdnLabel = widget.data.cdnLines.isNotEmpty &&
-            widget.data.currentCdnIndex < widget.data.cdnLines.length
+    final cdnLabel =
+        widget.data.cdnLines.isNotEmpty && widget.data.currentCdnIndex < widget.data.cdnLines.length
         ? widget.data.cdnLines[widget.data.currentCdnIndex].label
         : '默认线路';
 
@@ -329,8 +311,7 @@ class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
           _RightOptionItem(
             stableKey: 'ugc.dm.size.normal',
             label: '字号：标准',
-            selected: danmaku.fontSizeScale > 0.85 &&
-                danmaku.fontSizeScale < 1.15,
+            selected: danmaku.fontSizeScale > 0.85 && danmaku.fontSizeScale < 1.15,
             onSelect: () => danmakuNotifier.setFontSizeScale(1.0),
           ),
           _RightOptionItem(
@@ -433,20 +414,14 @@ class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
                   const SizedBox(height: 6),
                   Text(
                     'UP主：${widget.data.author}',
-                    style: const TextStyle(
-                      color: Color(0xFFB8C0CC),
-                      fontSize: 12.5,
-                    ),
+                    style: const TextStyle(color: Color(0xFFB8C0CC), fontSize: 12.5),
                   ),
                 ],
                 if (widget.data.bvid.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
                     'BV号：${widget.data.bvid}',
-                    style: const TextStyle(
-                      color: Color(0xFF949CA8),
-                      fontSize: 12,
-                    ),
+                    style: const TextStyle(color: Color(0xFF949CA8), fontSize: 12),
                   ),
                 ],
                 const SizedBox(height: 10),
@@ -454,11 +429,7 @@ class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
                   desc,
                   maxLines: 8,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFFD8DEE9),
-                    fontSize: 12.5,
-                    height: 1.45,
-                  ),
+                  style: const TextStyle(color: Color(0xFFD8DEE9), fontSize: 12.5, height: 1.45),
                 ),
               ],
             ),
@@ -538,14 +509,12 @@ class _RightOptionTile extends StatelessWidget {
       enableEffects: false,
       onSelect: item.onSelect,
       builder: (context, focused, _) {
-        final highlighted = focused || item.selected;
-        final bgColor = focused
-            ? Colors.white
-            : item.selected
-            ? const Color(0xEBFFFFFF)
-            : const Color(0xCC242730);
-        final fgColor = highlighted
+        // 仅当前获焦项为纯白色；已生效但未获焦项保持灰黑底色，仅以柔和勾选态区分
+        final bgColor = focused ? Colors.white : const Color(0xCC242730);
+        final fgColor = focused
             ? const Color(0xFF14161C)
+            : item.selected
+            ? Colors.white
             : const Color(0xFFE6EAF0);
 
         return AnimatedContainer(
@@ -553,10 +522,7 @@ class _RightOptionTile extends StatelessWidget {
           curve: tokens.enterCurve,
           width: 248,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(4),
-          ),
+          decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(4)),
           child: Row(
             children: [
               Expanded(
@@ -567,13 +533,20 @@ class _RightOptionTile extends StatelessWidget {
                   style: TextStyle(
                     color: fgColor,
                     fontSize: 14,
-                    fontWeight: highlighted ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: (focused || item.selected) ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
               ),
               if (item.trailingIcon != null) ...[
                 const SizedBox(width: 6),
                 Icon(item.trailingIcon, size: 18, color: fgColor),
+              ] else if (item.selected) ...[
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.check_rounded,
+                  size: 16,
+                  color: focused ? const Color(0xFF14161C) : tokens.accent,
+                ),
               ],
             ],
           ),
@@ -638,21 +611,14 @@ class TvUgcShareQrDialog extends StatelessWidget {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: QrImageView(
-                      data: url,
-                      version: QrVersions.auto,
-                      size: 168,
-                    ),
+                    child: QrImageView(data: url, version: QrVersions.auto, size: 168),
                   ),
                   const SizedBox(height: 12),
                   Text(
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFFB8C0CC),
-                      fontSize: 12.5,
-                    ),
+                    style: const TextStyle(color: Color(0xFFB8C0CC), fontSize: 12.5),
                   ),
                   const SizedBox(height: 16),
                   _RightOptionTile(

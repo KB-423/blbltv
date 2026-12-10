@@ -3,7 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme/tv_theme.dart';
@@ -17,11 +17,7 @@ class TvDebugRemoteOverlay extends StatefulWidget {
   final Widget child;
   final GlobalKey<NavigatorState>? navigatorKey;
 
-  const TvDebugRemoteOverlay({
-    super.key,
-    required this.child,
-    this.navigatorKey,
-  });
+  const TvDebugRemoteOverlay({super.key, required this.child, this.navigatorKey});
 
   @override
   State<TvDebugRemoteOverlay> createState() => _TvDebugRemoteOverlayState();
@@ -56,30 +52,17 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
     final now = Duration(microseconds: DateTime.now().microsecondsSinceEpoch);
 
     final KeyEvent event = isRepeat
-        ? KeyRepeatEvent(
-            physicalKey: physicalKey,
-            logicalKey: logicalKey,
-            timeStamp: now,
-          )
+        ? KeyRepeatEvent(physicalKey: physicalKey, logicalKey: logicalKey, timeStamp: now)
         : (isDown
-              ? KeyDownEvent(
-                  physicalKey: physicalKey,
-                  logicalKey: logicalKey,
-                  timeStamp: now,
-                )
-              : KeyUpEvent(
-                  physicalKey: physicalKey,
-                  logicalKey: logicalKey,
-                  timeStamp: now,
-                ));
+              ? KeyDownEvent(physicalKey: physicalKey, logicalKey: logicalKey, timeStamp: now)
+              : KeyUpEvent(physicalKey: physicalKey, logicalKey: logicalKey, timeStamp: now));
 
     // 1. 同步更新 HardwareKeyboard 按键状态
     HardwareKeyboard.instance.handleKeyEvent(event);
 
     // 2. 将按键直接注入 Flutter 根按键消息分发通道 (驱动当前 primaryFocus 及 FocusNode.onKeyEvent)
     try {
-      final handler =
-          ServicesBinding.instance.keyEventManager.keyMessageHandler;
+      final handler = ServicesBinding.instance.keyEventManager.keyMessageHandler;
       if (handler != null) {
         return handler(KeyMessage([event], null));
       }
@@ -228,9 +211,7 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
           bottom: _offset.dy,
           child: ExcludeFocus(
             excluding: true,
-            child: _isExpanded
-                ? _buildRemotePad(focusedLabel)
-                : _buildMiniTrigger(),
+            child: _isExpanded ? _buildRemotePad(focusedLabel) : _buildMiniTrigger(),
           ),
         ),
       ],
@@ -258,10 +239,7 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
         decoration: BoxDecoration(
           color: const Color(0xFF16161D).withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: TvTheme.biliPink.withValues(alpha: 0.9),
-            width: 1.5,
-          ),
+          border: Border.all(color: TvTheme.biliPink.withValues(alpha: 0.9), width: 1.5),
           boxShadow: [
             BoxShadow(
               color: TvTheme.biliPink.withValues(alpha: 0.4),
@@ -273,11 +251,7 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.settings_remote_rounded,
-              color: TvTheme.biliPink,
-              size: 20,
-            ),
+            Icon(Icons.settings_remote_rounded, color: TvTheme.biliPink, size: 20),
             SizedBox(width: 8),
             Text(
               'TV 遥控器',
@@ -302,10 +276,7 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
       decoration: BoxDecoration(
         color: const Color(0xFF181822).withValues(alpha: 0.96),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: TvTheme.biliPink.withValues(alpha: 0.8),
-          width: 1.6,
-        ),
+        border: Border.all(color: TvTheme.biliPink.withValues(alpha: 0.8), width: 1.6),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.7),
@@ -335,11 +306,7 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
                 children: [
                   const Row(
                     children: [
-                      Icon(
-                        Icons.drag_indicator_rounded,
-                        color: Colors.white38,
-                        size: 16,
-                      ),
+                      Icon(Icons.drag_indicator_rounded, color: Colors.white38, size: 16),
                       SizedBox(width: 4),
                       Text(
                         '模拟 TV 遥控器',
@@ -364,11 +331,7 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
                         color: Colors.white12,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        size: 14,
-                        color: Colors.white70,
-                      ),
+                      child: const Icon(Icons.close_rounded, size: 14, color: Colors.white70),
                     ),
                   ),
                 ],
@@ -485,9 +448,7 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
         shape: BoxShape.circle,
         color: const Color(0xFF242430),
         border: Border.all(color: Colors.white24, width: 1.5),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10)],
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -541,10 +502,7 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
                   colors: _pressedKey == LogicalKeyboardKey.select
-                      ? [
-                          TvTheme.biliPink.withValues(alpha: 0.7),
-                          const Color(0xFFFF4D79),
-                        ]
+                      ? [TvTheme.biliPink.withValues(alpha: 0.7), const Color(0xFFFF4D79)]
                       : [TvTheme.biliPink, const Color(0xFFFF85A1)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -552,13 +510,9 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
                 boxShadow: [
                   BoxShadow(
                     color: TvTheme.biliPink.withValues(
-                      alpha: _pressedKey == LogicalKeyboardKey.select
-                          ? 0.7
-                          : 0.4,
+                      alpha: _pressedKey == LogicalKeyboardKey.select ? 0.7 : 0.4,
                     ),
-                    blurRadius: _pressedKey == LogicalKeyboardKey.select
-                        ? 14
-                        : 8,
+                    blurRadius: _pressedKey == LogicalKeyboardKey.select ? 14 : 8,
                   ),
                 ],
               ),
@@ -613,16 +567,10 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
         height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isDown
-              ? TvTheme.biliPink.withValues(alpha: 0.3)
-              : Colors.transparent,
+          color: isDown ? TvTheme.biliPink.withValues(alpha: 0.3) : Colors.transparent,
           shape: BoxShape.circle,
         ),
-        child: Icon(
-          icon,
-          size: 34,
-          color: isDown ? Colors.white : Colors.white70,
-        ),
+        child: Icon(icon, size: 34, color: isDown ? Colors.white : Colors.white70),
       ),
     );
   }
@@ -643,9 +591,7 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
         decoration: BoxDecoration(
           color: isPressed
               ? TvTheme.biliPink.withValues(alpha: 0.4)
-              : (highlight
-                    ? TvTheme.biliPink.withValues(alpha: 0.2)
-                    : Colors.white10),
+              : (highlight ? TvTheme.biliPink.withValues(alpha: 0.2) : Colors.white10),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isPressed || highlight
@@ -656,18 +602,12 @@ class _TvDebugRemoteOverlayState extends State<TvDebugRemoteOverlay> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 13,
-              color: highlight || isPressed ? TvTheme.biliPink : Colors.white70,
-            ),
+            Icon(icon, size: 13, color: highlight || isPressed ? TvTheme.biliPink : Colors.white70),
             const SizedBox(width: 4),
             Text(
               label,
               style: TextStyle(
-                color: highlight || isPressed
-                    ? TvTheme.biliPink
-                    : Colors.white70,
+                color: highlight || isPressed ? TvTheme.biliPink : Colors.white70,
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
                 decoration: TextDecoration.none,

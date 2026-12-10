@@ -1,6 +1,6 @@
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,9 +88,7 @@ void main() {
       await tester.pump();
       expect(clicks, 1);
 
-      final disabled = tester.widget<TvButton>(
-        find.widgetWithText(TvButton, '不可用'),
-      );
+      final disabled = tester.widget<TvButton>(find.widgetWithText(TvButton, '不可用'));
       expect(disabled.enabled, isFalse);
     });
 
@@ -106,14 +104,8 @@ void main() {
                   stableKey: 'material.button.outlined',
                   child: const Text('Outlined'),
                 ),
-                TvTextButton(
-                  stableKey: 'material.button.text',
-                  child: const Text('Text'),
-                ),
-                TvWideButton(
-                  stableKey: 'material.button.wide',
-                  child: const Text('Wide'),
-                ),
+                TvTextButton(stableKey: 'material.button.text', child: const Text('Text')),
+                TvWideButton(stableKey: 'material.button.wide', child: const Text('Wide')),
                 TvIconButton(
                   stableKey: 'material.button.icon',
                   icon: const Icon(Icons.play_arrow),
@@ -226,8 +218,7 @@ void main() {
                   ],
                   selectedIndex: selectedIndex,
                   autofocus: true,
-                  onTabSelected: (index) =>
-                      setState(() => selectedIndex = index),
+                  onTabSelected: (index) => setState(() => selectedIndex = index),
                 ),
               );
             },
@@ -256,8 +247,7 @@ void main() {
               state: state,
               itemCount: 3,
               autoScrollDuration: Duration.zero,
-              itemBuilder: (context, index) =>
-                  Center(child: Text('Slide $index')),
+              itemBuilder: (context, index) => Center(child: Text('Slide $index')),
             ),
           ),
         ),
@@ -288,8 +278,7 @@ void main() {
               state: state,
               itemCount: 3,
               autoScrollDuration: const Duration(milliseconds: 200),
-              itemBuilder: (context, index) =>
-                  Center(child: Text('Auto $index')),
+              itemBuilder: (context, index) => Center(child: Text('Auto $index')),
             ),
           ),
         ),

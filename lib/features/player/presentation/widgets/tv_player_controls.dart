@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
@@ -113,16 +113,13 @@ class TvPlayerControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = TvDesignSystem.of(context);
-    final String? effectiveSubtitle =
-        subtitle ?? (bvid != null && bvid!.isNotEmpty ? bvid : null);
+    final String? effectiveSubtitle = subtitle ?? (bvid != null && bvid!.isNotEmpty ? bvid : null);
     final bool effectiveHasEpisodes = hasEpisodes || hasParts;
     final String effectiveEpisodeLabel = episodeButtonLabel != '选集'
         ? episodeButtonLabel
         : (hasParts ? '选集 (P$currentPart)' : '选集');
-    final FocusNode? effectiveEpisodeFocusNode =
-        episodeBtnFocusNode ?? partBtnFocusNode;
-    final VoidCallback? effectiveOpenEpisodes =
-        onOpenEpisodes ?? onOpenPartDrawer;
+    final FocusNode? effectiveEpisodeFocusNode = episodeBtnFocusNode ?? partBtnFocusNode;
+    final VoidCallback? effectiveOpenEpisodes = onOpenEpisodes ?? onOpenPartDrawer;
 
     return TvFocusScope(
       stableKey: 'modal.player.controls',
@@ -181,9 +178,7 @@ class TvPlayerControls extends StatelessWidget {
                     horizontalEdge: TvEdgeBehavior.stop,
                     verticalEdge: TvEdgeBehavior.leave,
                     child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: tokens.pageInset,
-                      ),
+                      padding: EdgeInsets.symmetric(horizontal: tokens.pageInset),
                       child: Row(
                         children: [
                           // 播放 / 暂停按钮
@@ -232,8 +227,7 @@ class TvPlayerControls extends StatelessWidget {
                           ],
 
                           // 选集 / 分 P 按钮 (当存在多集或多 P 时展示)
-                          if (effectiveHasEpisodes &&
-                              effectiveOpenEpisodes != null) ...[
+                          if (effectiveHasEpisodes && effectiveOpenEpisodes != null) ...[
                             const SizedBox(width: 14),
                             TvButton(
                               stableKey: 'player.controls.episodes',
@@ -243,10 +237,7 @@ class TvPlayerControls extends StatelessWidget {
                                 onUserInteraction?.call();
                                 effectiveOpenEpisodes();
                               },
-                              leading: const Icon(
-                                Icons.format_list_bulleted_rounded,
-                                size: 16,
-                              ),
+                              leading: const Icon(Icons.format_list_bulleted_rounded, size: 16),
                               child: Text(effectiveEpisodeLabel),
                             ),
                           ],
@@ -269,9 +260,7 @@ class TvPlayerControls extends StatelessWidget {
                                     : Icons.subtitles_off_rounded,
                                 size: 16,
                               ),
-                              child: Text(
-                                (danmakuEnabled ?? true) ? '弹幕: 开' : '弹幕: 关',
-                              ),
+                              child: Text((danmakuEnabled ?? true) ? '弹幕: 开' : '弹幕: 关'),
                             ),
                             const SizedBox(width: 12),
                           ],
@@ -285,10 +274,7 @@ class TvPlayerControls extends StatelessWidget {
                               onUserInteraction?.call();
                               onOpenQuality();
                             },
-                            leading: const Icon(
-                              Icons.high_quality_rounded,
-                              size: 16,
-                            ),
+                            leading: const Icon(Icons.high_quality_rounded, size: 16),
                             child: Text(_getCurrentQnDesc()),
                           ),
 
@@ -310,9 +296,7 @@ class TvPlayerControls extends StatelessWidget {
                                     }
                                   : null,
                               leading: Icon(
-                                isLiked
-                                    ? Icons.thumb_up_rounded
-                                    : Icons.thumb_up_outlined,
+                                isLiked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
                                 size: 16,
                               ),
                               child: Text(isLiked ? '已点赞' : '点赞 (长按三连)'),
@@ -328,10 +312,7 @@ class TvPlayerControls extends StatelessWidget {
                               onUserInteraction?.call();
                               onToggleDebugOverlay();
                             },
-                            icon: const Icon(
-                              Icons.bug_report_rounded,
-                              size: 16,
-                            ),
+                            icon: const Icon(Icons.bug_report_rounded, size: 16),
                           ),
                         ],
                       ),

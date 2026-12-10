@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player/rail_video_binding.dart';
@@ -80,8 +80,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
     final targetIdx = resolved >= 0 ? resolved : 0;
     final targetVideo = videos[targetIdx];
     final immediateNode = _getCardFocusNode(targetVideo);
-    if (immediateNode.context?.mounted == true &&
-        immediateNode.canRequestFocus) {
+    if (immediateNode.context?.mounted == true && immediateNode.canRequestFocus) {
       immediateNode.requestFocus();
       return true;
     }
@@ -130,13 +129,10 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || generation != _navigationGeneration) return;
         final latestVideos = ref.read(popularFeedProvider).videos;
-        final latestIndex = latestVideos.indexWhere(
-          (video) => video.bvid == targetVideo.bvid,
-        );
+        final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
         if (latestIndex < 0) return;
         final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
-        if (latestNode.context?.mounted != true ||
-            !latestNode.canRequestFocus) {
+        if (latestNode.context?.mounted != true || !latestNode.canRequestFocus) {
           if (attempt < 6) {
             attemptFocus(attempt + 1);
           }
@@ -151,8 +147,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
   }
 
   bool _moveCardFocus(int fallbackIndex, TraversalDirection direction) {
-    if (direction != TraversalDirection.up &&
-        direction != TraversalDirection.down) {
+    if (direction != TraversalDirection.up && direction != TraversalDirection.down) {
       return false;
     }
     ref.read(popularPlayerProvider.notifier).resetIdleTimer();
@@ -162,8 +157,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
         ? fallbackIndex
         : videos.indexWhere((video) => video.bvid == _focusedBvid);
     final currentIndex = focusedIndex < 0 ? fallbackIndex : focusedIndex;
-    final targetIndex =
-        currentIndex + (direction == TraversalDirection.down ? 1 : -1);
+    final targetIndex = currentIndex + (direction == TraversalDirection.down ? 1 : -1);
 
     if (targetIndex < 0) return false;
     if (targetIndex >= videos.length) {
@@ -185,13 +179,10 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || generation != _navigationGeneration) return;
         final latestVideos = ref.read(popularFeedProvider).videos;
-        final latestIndex = latestVideos.indexWhere(
-          (video) => video.bvid == targetVideo.bvid,
-        );
+        final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
         if (latestIndex < 0) return;
         final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
-        if (latestNode.context?.mounted != true ||
-            !latestNode.canRequestFocus) {
+        if (latestNode.context?.mounted != true || !latestNode.canRequestFocus) {
           if (attempt < 6) {
             attemptFocus(attempt + 1);
           }
@@ -230,9 +221,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
     try {
       final registration = _contentFocusRegistration;
       if (registration != null) {
-        ref
-            .read(navRailFocusServiceProvider)
-            .unregisterContentFocusCallback(registration);
+        ref.read(navRailFocusServiceProvider).unregisterContentFocusCallback(registration);
       }
     } catch (_) {}
     _scrollController.removeListener(_onScroll);
@@ -248,17 +237,12 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
     final tokens = TvDesignSystem.of(context);
     final feedState = ref.watch(popularFeedProvider);
     final currentIndex = ref.watch(popularCurrentIndexProvider);
-    final currentVideo = ref.watch(
-      popularPlayerProvider.select((s) => s.currentVideo),
-    );
+    final currentVideo = ref.watch(popularPlayerProvider.select((s) => s.currentVideo));
     final notifier = ref.read(popularPlayerProvider.notifier);
     final videos = feedState.videos;
 
     // [SPEC-001 & SPEC-010] 纯享模式退出时，立即居中并将焦点精准自愈交接回当前播放项
-    ref.listen(popularPlayerProvider.select((s) => s.isPurePlayback), (
-      prev,
-      isPure,
-    ) {
+    ref.listen(popularPlayerProvider.select((s) => s.isPurePlayback), (prev, isPure) {
       if (prev == true && !isPure) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
@@ -308,11 +292,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
         duration: resolveTvMotion(context, tokens.motionMedium),
         curve: tokens.enterCurve,
         width: 344,
-        margin: EdgeInsetsDirectional.only(
-          start: tokens.pageInset - 12,
-          top: 4,
-          bottom: 20,
-        ),
+        margin: EdgeInsetsDirectional.only(start: tokens.pageInset - 12, top: 4, bottom: 20),
         padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,9 +313,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                 findItemIndexCallback: (key) {
                   if (key is! ValueKey<String>) return null;
                   final currentVideos = ref.read(popularFeedProvider).videos;
-                  final index = currentVideos.indexWhere(
-                    (video) => video.bvid == key.value,
-                  );
+                  final index = currentVideos.indexWhere((video) => video.bvid == key.value);
                   return index < 0 ? null : index;
                 },
                 itemBuilder: (context, index) {
@@ -373,18 +351,16 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                         notifier.cancelAllTimers();
                         return TvFocusCoordinator.instance.focusTo(
                           TvFocusId.navPopular,
-                          beforeFocus: () => ref
-                              .read(topBarDisplayModeProvider.notifier)
-                              .showFull(),
+                          beforeFocus: () =>
+                              ref.read(topBarDisplayModeProvider.notifier).showFull(),
                         );
                       }
                       if (direction == TraversalDirection.left) {
                         notifier.cancelAllTimers();
                         return TvFocusCoordinator.instance.focusTo(
                           TvFocusId.navPopular,
-                          beforeFocus: () => ref
-                              .read(topBarDisplayModeProvider.notifier)
-                              .showFull(),
+                          beforeFocus: () =>
+                              ref.read(topBarDisplayModeProvider.notifier).showFull(),
                         );
                       }
                       return _moveCardFocus(index, direction);
@@ -454,21 +430,13 @@ class _PopularRailCard extends ConsumerWidget {
       semanticLabel: video.title,
       padding: const EdgeInsets.all(6),
       style: TvCardDefaults.style(theme),
-      child: _PopularRailCardContent(
-        video: video,
-        rank: rank,
-        isPlaying: isPlaying,
-      ),
+      child: _PopularRailCardContent(video: video, rank: rank, isPlaying: isPlaying),
     );
   }
 }
 
 class _PopularRailCardContent extends StatelessWidget {
-  const _PopularRailCardContent({
-    required this.video,
-    required this.rank,
-    required this.isPlaying,
-  });
+  const _PopularRailCardContent({required this.video, required this.rank, required this.isPlaying});
 
   final VideoItemModel video;
   final int rank;
@@ -485,9 +453,7 @@ class _PopularRailCardContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = TvMaterialTheme.of(context);
     final tokens = TvDesignSystem.of(context);
-    final ownerName = video.owner?.name.isNotEmpty == true
-        ? video.owner!.name
-        : 'UP主';
+    final ownerName = video.owner?.name.isNotEmpty == true ? video.owner!.name : 'UP主';
     final viewCount = video.stat?.view ?? 0;
     final titleColor = TvInteractiveContent.color(
       context,
@@ -498,10 +464,7 @@ class _PopularRailCardContent extends StatelessWidget {
     final metaColor = TvInteractiveContent.color(
       context,
       idle: tokens.textMuted,
-      focused: Color.alphaBlend(
-        tokens.textMuted.withValues(alpha: 0.56),
-        tokens.canvas,
-      ),
+      focused: Color.alphaBlend(tokens.textMuted.withValues(alpha: 0.56), tokens.canvas),
       selected: tokens.textMuted,
     );
     return Row(
@@ -524,10 +487,7 @@ class _PopularRailCardContent extends StatelessWidget {
               left: 5,
               top: 5,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 1.5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 decoration: BoxDecoration(
                   color: tokens.canvas.withValues(alpha: 0.84),
                   borderRadius: tokens.pillRadius,
@@ -547,10 +507,7 @@ class _PopularRailCardContent extends StatelessWidget {
                 right: 4,
                 bottom: 4,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1.5,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                   decoration: BoxDecoration(
                     color: tokens.canvas.withValues(alpha: 0.84),
                     borderRadius: tokens.pillRadius,

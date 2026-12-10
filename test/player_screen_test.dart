@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
@@ -47,9 +47,7 @@ class _FakePlayerNotifier extends PlayerNotifier {
 }
 
 void main() {
-  testWidgets('TvPlayerScreen controls and quality selection test', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('TvPlayerScreen controls and quality selection test', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -76,10 +74,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(
-      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-      Colors.transparent,
-    );
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, Colors.transparent);
 
     // 验证控制栏标题与当前清晰度按钮
     expect(find.text('测试播放器大屏视频'), findsOneWidget);

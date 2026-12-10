@@ -13,6 +13,7 @@ class RoutePaths {
   static const String cinema = '/cinema';
   static const String search = '/search';
   static const String user = '/user';
+  static const String login = '/login';
   static const String settings = '/settings';
   static const String player = '/player/:bvid';
   static const String bangumiPlayer = '/bangumi/player/:seasonId';

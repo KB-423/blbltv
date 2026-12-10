@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player/global_player_manager.dart';
@@ -40,9 +40,7 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
       if (mounted) {
         _videoFocusNode.requestFocus();
         if (widget.room != null) {
-          ref
-              .read(livePlayerProvider(widget.roomId).notifier)
-              .setInitialRoomMeta(widget.room);
+          ref.read(livePlayerProvider(widget.roomId).notifier).setInitialRoomMeta(widget.room);
         }
       }
     });
@@ -82,13 +80,10 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
 
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
     final isKernelBound = ref.watch(
-      globalPlayerManagerProvider.select(
-        (s) => s.activeOwnerId == 'live:${widget.roomId}',
-      ),
+      globalPlayerManagerProvider.select((s) => s.activeOwnerId == 'live:${widget.roomId}'),
     );
     final hasKernelVideo =
-        isKernelBound &&
-        ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
+        isKernelBound && ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
 
     final title = playerState.title.isNotEmpty
         ? playerState.title
@@ -130,8 +125,7 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
                 showDebugOverlay: showDebugOverlay,
                 onTogglePlay: notifier.togglePlay,
                 onRefreshStream: notifier.retry,
-                onToggleDebugOverlay: () =>
-                    ref.read(playerDebugOverlayProvider.notifier).toggle(),
+                onToggleDebugOverlay: () => ref.read(playerDebugOverlayProvider.notifier).toggle(),
                 onRetry: notifier.retry,
               ),
             ),

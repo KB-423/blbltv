@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -17,15 +17,12 @@ import '../features/player/presentation/screens/tv_player_screen.dart';
 import '../features/popular/presentation/screens/tv_popular_screen.dart';
 import '../features/search/presentation/screens/tv_search_screen.dart';
 import '../features/settings/presentation/screens/tv_settings_screen.dart';
+import '../features/user/presentation/screens/tv_login_screen.dart';
 import '../features/user/presentation/screens/tv_user_screen.dart';
 import 'route_paths.dart';
 
-final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
-  debugLabel: 'root',
-);
-final GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>(
-  debugLabel: 'shell',
-);
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+final GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
 
 /// 全局路由配置 Provider
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -35,18 +32,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final path = state.uri.path;
       // 深度链接重定向兼容：支持 bili://player/BVxxxx 或 /BVxxxx 直接导向播放器
-      if (path.length > 3 &&
-          (path.startsWith('/BV') || path.startsWith('/bv'))) {
+      if (path.length > 3 && (path.startsWith('/BV') || path.startsWith('/bv'))) {
         return RoutePaths.playerWithBvid(path.substring(1));
       }
       return null;
     },
     routes: [
       // 顶级重定向
-      GoRoute(
-        path: RoutePaths.initial,
-        redirect: (context, state) => RoutePaths.home,
-      ),
+      GoRoute(path: RoutePaths.initial, redirect: (context, state) => RoutePaths.home),
 
       // 带有 TV 侧边栏的页面集合 (ShellRoute)
       ShellRoute(
@@ -60,70 +53,68 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: RoutePaths.home,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvHomeScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvHomeScreen()),
           ),
           GoRoute(
             path: RoutePaths.popular,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvPopularScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvPopularScreen()),
           ),
           GoRoute(
             path: RoutePaths.channel,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvChannelScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvChannelScreen()),
           ),
-          GoRoute(
-            path: RoutePaths.partition,
-            redirect: (context, state) => RoutePaths.channel,
-          ),
+          GoRoute(path: RoutePaths.partition, redirect: (context, state) => RoutePaths.channel),
           GoRoute(
             path: RoutePaths.live,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvLiveScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvLiveScreen()),
           ),
           GoRoute(
             path: RoutePaths.dynamics,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvDynamicsScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvDynamicsScreen()),
           ),
           GoRoute(
             path: RoutePaths.bangumi,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvBangumiScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvBangumiScreen()),
           ),
           GoRoute(
             path: RoutePaths.cinema,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvCinemaScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvCinemaScreen()),
           ),
           GoRoute(
             path: RoutePaths.search,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvSearchScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvSearchScreen()),
           ),
           GoRoute(
             path: RoutePaths.user,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvUserScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvUserScreen()),
           ),
           GoRoute(
             path: RoutePaths.settings,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: TvSettingsScreen()),
+            pageBuilder: (context, state) => const NoTransitionPage(child: TvSettingsScreen()),
           ),
         ],
       ),
 
-      // 全屏播放器独立路由（脱离侧边栏）
+      // 独立扫码登录路由（脱离顶栏 Shell，返回即回到原页面）
+      GoRoute(
+        path: RoutePaths.login,
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (context, state) => const NoTransitionPage(
+          child: TvRouteFocusScope(stableKey: 'route.login', child: TvLoginScreen()),
+        ),
+      ),
+
+      // 全屏播放器独立路由（脱离侧边栏，NoTransitionPage 杜绝 MaterialPage 白屏转场）
       GoRoute(
         path: RoutePaths.player,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final bvid = state.pathParameters['bvid'] ?? '';
-          return TvRouteFocusScope(
-            stableKey: 'route.player.$bvid',
-            child: TvPlayerScreen(bvid: bvid),
+          return NoTransitionPage(
+            child: TvRouteFocusScope(
+              stableKey: 'route.player.$bvid',
+              child: TvPlayerScreen(bvid: bvid),
+            ),
           );
         },
       ),
@@ -132,12 +123,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.bangumiPlayer,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final seasonIdStr = state.pathParameters['seasonId'] ?? '0';
           final seasonId = int.tryParse(seasonIdStr) ?? 0;
-          return TvRouteFocusScope(
-            stableKey: 'route.bangumi.player.$seasonId',
-            child: TvBangumiPlayerScreen(seasonId: seasonId),
+          return NoTransitionPage(
+            child: TvRouteFocusScope(
+              stableKey: 'route.bangumi.player.$seasonId',
+              child: TvBangumiPlayerScreen(seasonId: seasonId),
+            ),
           );
         },
       ),
@@ -146,13 +139,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.livePlayer,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final roomIdStr = state.pathParameters['roomId'] ?? '0';
           final roomId = int.tryParse(roomIdStr) ?? 0;
           final room = state.extra as LiveRoomItemModel?;
-          return TvRouteFocusScope(
-            stableKey: 'route.live.player.$roomId',
-            child: TvLivePlayerScreen(roomId: roomId, room: room),
+          return NoTransitionPage(
+            child: TvRouteFocusScope(
+              stableKey: 'route.live.player.$roomId',
+              child: TvLivePlayerScreen(roomId: roomId, room: room),
+            ),
           );
         },
       ),

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
@@ -66,12 +66,7 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
   Widget build(BuildContext context) {
     final tokens = TvDesignSystem.of(context);
     return Container(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        tokens.pageInset,
-        26,
-        tokens.pageInset,
-        28,
-      ),
+      padding: EdgeInsetsDirectional.fromSTEB(tokens.pageInset, 26, tokens.pageInset, 28),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -105,22 +100,14 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
               children: [
                 Row(
                   children: [
-                    if (widget.badgeText != null &&
-                        widget.badgeText!.isNotEmpty) ...[
+                    if (widget.badgeText != null && widget.badgeText!.isNotEmpty) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         margin: const EdgeInsets.only(right: 8),
                         decoration: BoxDecoration(
-                          color: (widget.badgeColor ?? tokens.accent)
-                              .withValues(alpha: 0.18),
+                          color: (widget.badgeColor ?? tokens.accent).withValues(alpha: 0.18),
                           borderRadius: tokens.cardRadius,
-                          border: Border.all(
-                            color: widget.badgeColor ?? tokens.accent,
-                            width: 0.8,
-                          ),
+                          border: Border.all(color: widget.badgeColor ?? tokens.accent, width: 0.8),
                         ),
                         child: Text(
                           widget.badgeText!,
@@ -172,11 +159,7 @@ class _TvPlayerHeaderState extends State<TvPlayerHeader> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.visibility_rounded,
-                    size: 13,
-                    color: tokens.textSecondary,
-                  ),
+                  Icon(Icons.visibility_rounded, size: 13, color: tokens.textSecondary),
                   const SizedBox(width: 5),
                   Text(
                     '${widget.onlineCount} 人在看',

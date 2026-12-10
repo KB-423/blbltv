@@ -1,7 +1,7 @@
 import 'package:bili_tv/core/theme/tv_design_system.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,14 +52,10 @@ void main() {
                           memoryKey: 'test.row.$rowIndex',
                           itemCount: 6,
                           spacing: 16,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                           itemBuilder: (context, colIndex) {
                             return TvFocusable(
-                              focusNode: rowIndex == 0 && colIndex == 0
-                                  ? firstNode
-                                  : null,
+                              focusNode: rowIndex == 0 && colIndex == 0 ? firstNode : null,
                               stableKey: 'card.$rowIndex.$colIndex',
                               autofocus: rowIndex == 0 && colIndex == 0,
                               child: SizedBox(

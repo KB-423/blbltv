@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../tv_ui/material/tv_material_theme.dart';
 import 'tv_design_system.dart';
@@ -206,21 +206,9 @@ class TvTheme {
           height: 1.15,
           letterSpacing: -0.4,
         ),
-        titleLarge: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          height: 1.3,
-        ),
-        bodyLarge: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w400,
-          height: 1.45,
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-          height: 1.4,
-        ),
+        titleLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.3),
+        bodyLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, height: 1.45),
+        bodyMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.4),
         labelLarge: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
@@ -293,26 +281,14 @@ class TvTheme {
           height: 1.2,
           letterSpacing: -0.2,
         ),
-        titleLarge: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: tokens.textPrimary,
-        ),
+        titleLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: tokens.textPrimary),
         titleMedium: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
           color: tokens.textPrimary,
         ),
-        bodyLarge: TextStyle(
-          fontSize: 15,
-          color: tokens.textPrimary,
-          height: 1.45,
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 13,
-          color: tokens.textSecondary,
-          height: 1.4,
-        ),
+        bodyLarge: TextStyle(fontSize: 15, color: tokens.textPrimary, height: 1.45),
+        bodyMedium: TextStyle(fontSize: 13, color: tokens.textSecondary, height: 1.4),
         labelLarge: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,

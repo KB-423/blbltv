@@ -64,7 +64,7 @@ class _TvFavoritesTabState extends ConsumerState<TvFavoritesTab> {
                   return TvSelectableSurface(
                     stableKey: 'user.favorites.folder.${folder.id}',
                     selected: folder.id == currentId,
-                    autofocus: index == 0,
+                    autofocus: false,
                     onSelect: () {
                       setState(() {
                         _selectedMediaId = folder.id;

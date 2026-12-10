@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,69 +44,65 @@ class _FakeLivePlayerNotifier extends LivePlayerNotifier {
 }
 
 void main() {
-  testWidgets(
-    'TvLivePlayerScreen renders cohesive TvLivePlayer controls without progress bar',
-    (tester) async {
-      tester.view.physicalSize = const Size(1920, 1080);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets('TvLivePlayerScreen renders cohesive TvLivePlayer controls without progress bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
 
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final storageService = StorageService(prefs);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final storageService = StorageService(prefs);
 
-      final fakeNotifier = _FakeLivePlayerNotifier(88888);
+    final fakeNotifier = _FakeLivePlayerNotifier(88888);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            storageServiceProvider.overrideWithValue(storageService),
-            livePlayerProvider(88888).overrideWith(() => fakeNotifier),
-          ],
-          child: MaterialApp(
-            builder: (context, child) =>
-                TvFocusRoot.wrap()(context, child ?? const SizedBox.shrink()),
-            home: const TvLivePlayerScreen(roomId: 88888),
-          ),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storageService),
+          livePlayerProvider(88888).overrideWith(() => fakeNotifier),
+        ],
+        child: MaterialApp(
+          builder: (context, child) =>
+              TvFocusRoot.wrap()(context, child ?? const SizedBox.shrink()),
+          home: const TvLivePlayerScreen(roomId: 88888),
         ),
-      );
+      ),
+    );
 
-      await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        Colors.transparent,
-      );
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, Colors.transparent);
 
-      // 按 OK 键呼出统一 LIVE 控制浮层
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 260));
+    // 按 OK 键呼出统一 LIVE 控制浮层
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
 
-      // 验证直播间标题、主播名与在线人数
-      expect(find.text('哔哩哔哩游戏官方直播间'), findsOneWidget);
-      expect(find.textContaining('哔哩哔哩电竞'), findsOneWidget);
-      expect(find.textContaining('12.8万'), findsOneWidget);
+    // 验证直播间标题、主播名与在线人数
+    expect(find.text('哔哩哔哩游戏官方直播间'), findsOneWidget);
+    expect(find.textContaining('哔哩哔哩电竞'), findsOneWidget);
+    expect(find.textContaining('12.8万'), findsOneWidget);
 
-      // 验证直播模式下绝无进度条和快进快退
-      expect(find.byType(TvProgressBar), findsNothing);
-      expect(find.text('-10s'), findsNothing);
-      expect(find.text('+10s'), findsNothing);
+    // 验证直播模式下绝无进度条和快进快退
+    expect(find.byType(TvProgressBar), findsNothing);
+    expect(find.text('-10s'), findsNothing);
+    expect(find.text('+10s'), findsNothing);
 
-      // 验证播放/暂停按钮可正常通过遥控器 OK 键切换（首焦已落在该按钮）
-      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.select);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 220));
+    // 验证播放/暂停按钮可正常通过遥控器 OK 键切换（首焦已落在该按钮）
+    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
 
-      expect(fakeNotifier.toggledPlay, isTrue);
-      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(fakeNotifier.toggledPlay, isTrue);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
 
-      // 返回键先收起控制浮层
-      expect(TvBackDispatcher.instance.handleTopBack(), isTrue);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 260));
-      expect(find.text('哔哩哔哩游戏官方直播间'), findsNothing);
-    },
-  );
+    // 返回键先收起控制浮层
+    expect(TvBackDispatcher.instance.handleTopBack(), isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(find.text('哔哩哔哩游戏官方直播间'), findsNothing);
+  });
 }

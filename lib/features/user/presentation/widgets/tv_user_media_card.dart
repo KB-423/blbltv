@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
@@ -89,10 +89,7 @@ class _TvUserMediaCardContent extends StatelessWidget {
     final supportingColor = TvInteractiveContent.color(
       context,
       idle: tokens.textSecondary,
-      focused: Color.alphaBlend(
-        tokens.textMuted.withValues(alpha: 0.56),
-        tokens.canvas,
-      ),
+      focused: Color.alphaBlend(tokens.textMuted.withValues(alpha: 0.56), tokens.canvas),
       selected: tokens.textSecondary,
     );
     return Column(
@@ -110,10 +107,7 @@ class _TvUserMediaCardContent extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        tokens.canvas.withValues(alpha: 0.76),
-                      ],
+                      colors: [Colors.transparent, tokens.canvas.withValues(alpha: 0.76)],
                       stops: const [0.58, 1.0],
                     ),
                   ),
@@ -124,10 +118,7 @@ class _TvUserMediaCardContent extends StatelessWidget {
                   top: 8,
                   right: 8,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: tokens.canvas.withValues(alpha: 0.78),
                       borderRadius: tokens.pillRadius,
@@ -147,10 +138,7 @@ class _TvUserMediaCardContent extends StatelessWidget {
                   right: 10,
                   bottom: 8,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: tokens.canvas.withValues(alpha: 0.78),
                       borderRadius: tokens.pillRadius,
@@ -176,9 +164,7 @@ class _TvUserMediaCardContent extends StatelessWidget {
                     child: FractionallySizedBox(
                       alignment: Alignment.centerLeft,
                       widthFactor: normalizedProgress,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(gradient: tokens.brandGlow),
-                      ),
+                      child: DecoratedBox(decoration: BoxDecoration(gradient: tokens.brandGlow)),
                     ),
                   ),
                 ),
@@ -205,11 +191,7 @@ class _TvUserMediaCardContent extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  style: TextStyle(color: supportingColor, fontSize: 12),
-                ),
+                Text(subtitle, maxLines: 1, style: TextStyle(color: supportingColor, fontSize: 12)),
               ],
             ),
           ),

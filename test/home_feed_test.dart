@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,11 +25,7 @@ class _FakeRecommendPlayerNotifier extends RecommendPlayerNotifier {
 
   @override
   RecommendPlayerState build() {
-    return const RecommendPlayerState(
-      isLoading: false,
-      isPurePlayback: false,
-      showControls: false,
-    );
+    return const RecommendPlayerState(isLoading: false, isPurePlayback: false, showControls: false);
   }
 
   @override
@@ -212,18 +208,14 @@ class _AutoPagingHomeFeedNotifier extends HomeFeedNotifier {
     _nextId += additions.length;
     var combined = [...state.videos, ...additions];
     if (combined.length > HomeFeedNotifier.maxQueueSize) {
-      combined = combined.sublist(
-        combined.length - HomeFeedNotifier.retainedQueueSize,
-      );
+      combined = combined.sublist(combined.length - HomeFeedNotifier.retainedQueueSize);
     }
     state = state.copyWith(videos: combined, isLoadingMore: false);
   }
 }
 
 void main() {
-  testWidgets('first home card arms idle hide after cold-start focus', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('first home card arms idle hide after cold-start focus', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -239,19 +231,13 @@ void main() {
           homeFeedProvider.overrideWith(_TestHomeFeedNotifier.new),
           recommendPlayerProvider.overrideWith(() => playerNotifier),
         ],
-        child: MaterialApp(
-          builder: TvFocusRoot.wrap(),
-          home: const TvHomeScreen(),
-        ),
+        child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(
-      FocusManager.instance.primaryFocus?.debugLabel,
-      'RecommendRailCard_BVtest0',
-    );
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'RecommendRailCard_BVtest0');
     expect(playerNotifier.resetIdleCount, greaterThan(0));
 
     await tester.pump(const Duration(seconds: 5, milliseconds: 200));
@@ -270,9 +256,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final playerNotifier = _TimedRecommendPlayerNotifier(
-      hasCompletedColdBootFocus: true,
-    );
+    final playerNotifier = _TimedRecommendPlayerNotifier(hasCompletedColdBootFocus: true);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -281,19 +265,13 @@ void main() {
           homeFeedProvider.overrideWith(_TestHomeFeedNotifier.new),
           recommendPlayerProvider.overrideWith(() => playerNotifier),
         ],
-        child: MaterialApp(
-          builder: TvFocusRoot.wrap(),
-          home: const TvHomeScreen(),
-        ),
+        child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(
-      FocusManager.instance.primaryFocus?.debugLabel,
-      'RecommendRailCard_BVtest0',
-    );
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'RecommendRailCard_BVtest0');
     expect(playerNotifier.resetIdleCount, greaterThan(0));
 
     await tester.pump(const Duration(seconds: 5, milliseconds: 200));
@@ -303,9 +281,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('TvHomeScreen D-pad refresh and infinite scroll test', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('TvHomeScreen D-pad refresh and infinite scroll test', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -321,14 +297,9 @@ void main() {
         overrides: [
           storageServiceProvider.overrideWithValue(storageService),
           homeFeedProvider.overrideWith(() => notifier),
-          recommendPlayerProvider.overrideWith(
-            _FakeRecommendPlayerNotifier.new,
-          ),
+          recommendPlayerProvider.overrideWith(_FakeRecommendPlayerNotifier.new),
         ],
-        child: MaterialApp(
-          builder: TvFocusRoot.wrap(),
-          home: const TvHomeScreen(),
-        ),
+        child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
       ),
     );
 
@@ -356,55 +327,48 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets(
-    'TvRecommendRail triggers loadMore when moving to the bottom cards',
-    (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1920, 1080);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets('TvRecommendRail triggers loadMore when moving to the bottom cards', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
 
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final storageService = StorageService(prefs);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final storageService = StorageService(prefs);
 
-      final feedNotifier = _TestHomeFeedNotifier();
-      final playerNotifier = _FakeRecommendPlayerNotifier();
+    final feedNotifier = _TestHomeFeedNotifier();
+    final playerNotifier = _FakeRecommendPlayerNotifier();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            storageServiceProvider.overrideWithValue(storageService),
-            homeFeedProvider.overrideWith(() => feedNotifier),
-            recommendPlayerProvider.overrideWith(() => playerNotifier),
-          ],
-          child: MaterialApp(
-            builder: TvFocusRoot.wrap(),
-            home: const TvHomeScreen(),
-          ),
-        ),
-      );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storageService),
+          homeFeedProvider.overrideWith(() => feedNotifier),
+          recommendPlayerProvider.overrideWith(() => playerNotifier),
+        ],
+        child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
+      ),
+    );
 
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
-      // 聚焦列表中的倒数项 (例如测试视频 6，总共有 8 项，index >= 8 - 4 会触发预加载)
-      final card6 = find.descendant(
-        of: find.byType(TvRecommendRail),
-        matching: find.text('测试视频 6'),
-      );
-      expect(card6, findsOneWidget);
-      await tester.tap(card6);
-      await tester.pump();
+    // 聚焦列表中的倒数项 (例如测试视频 6，总共有 8 项，index >= 8 - 4 会触发预加载)
+    final card6 = find.descendant(of: find.byType(TvRecommendRail), matching: find.text('测试视频 6'));
+    expect(card6, findsOneWidget);
+    await tester.tap(card6);
+    await tester.pump();
 
-      // 验证调用了 loadMore
-      expect(feedNotifier.loadMoreCount, greaterThanOrEqualTo(1));
-      // 验证触发了 playAt
-      expect(playerNotifier.playedIndex, equals(6));
+    // 验证调用了 loadMore
+    expect(feedNotifier.loadMoreCount, greaterThanOrEqualTo(1));
+    // 验证触发了 playAt
+    expect(playerNotifier.playedIndex, equals(6));
 
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump();
-    },
-  );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
 
   testWidgets('focused recommend card remains inside the rail viewport', (
     WidgetTester tester,
@@ -422,14 +386,9 @@ void main() {
         overrides: [
           storageServiceProvider.overrideWithValue(storageService),
           homeFeedProvider.overrideWith(_TestHomeFeedNotifier.new),
-          recommendPlayerProvider.overrideWith(
-            _FakeRecommendPlayerNotifier.new,
-          ),
+          recommendPlayerProvider.overrideWith(_FakeRecommendPlayerNotifier.new),
         ],
-        child: MaterialApp(
-          builder: TvFocusRoot.wrap(),
-          home: const TvHomeScreen(),
-        ),
+        child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
       ),
     );
     await tester.pump();
@@ -437,8 +396,7 @@ void main() {
 
     final surfaceFinder = find.byWidgetPredicate(
       (widget) =>
-          widget is TvMaterialInteractiveSurface &&
-          widget.stableKey == 'recommend.card.BVtest0',
+          widget is TvMaterialInteractiveSurface && widget.stableKey == 'recommend.card.BVtest0',
     );
     final surface = tester.widget<TvMaterialInteractiveSurface>(surfaceFinder);
     expect(surface.focusNode, isNotNull);
@@ -449,34 +407,20 @@ void main() {
     expect(surface.focusNode!.hasFocus, isTrue);
 
     final viewportRect = tester.getRect(
-      find.descendant(
-        of: find.byType(TvRecommendRail),
-        matching: find.byType(ListView),
-      ),
+      find.descendant(of: find.byType(TvRecommendRail), matching: find.byType(ListView)),
     );
     final scaleFinder = find
         .descendant(of: surfaceFinder, matching: find.byType(AnimatedScale))
         .first;
     expect(tester.widget<AnimatedScale>(scaleFinder).scale, greaterThan(1));
     final focusedCardRect = tester.getRect(
-      find
-          .descendant(
-            of: surfaceFinder,
-            matching: find.byType(AnimatedContainer),
-          )
-          .first,
+      find.descendant(of: surfaceFinder, matching: find.byType(AnimatedContainer)).first,
     );
 
-    expect(
-      focusedCardRect.left,
-      greaterThanOrEqualTo(viewportRect.left - 0.01),
-    );
+    expect(focusedCardRect.left, greaterThanOrEqualTo(viewportRect.left - 0.01));
     expect(focusedCardRect.top, greaterThanOrEqualTo(viewportRect.top - 0.01));
     expect(focusedCardRect.right, lessThanOrEqualTo(viewportRect.right + 0.01));
-    expect(
-      focusedCardRect.bottom,
-      lessThanOrEqualTo(viewportRect.bottom + 0.01),
-    );
+    expect(focusedCardRect.bottom, lessThanOrEqualTo(viewportRect.bottom + 0.01));
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -499,24 +443,16 @@ void main() {
         overrides: [
           storageServiceProvider.overrideWithValue(storageService),
           homeFeedProvider.overrideWith(() => feedNotifier),
-          recommendPlayerProvider.overrideWith(
-            _FakeRecommendPlayerNotifier.new,
-          ),
+          recommendPlayerProvider.overrideWith(_FakeRecommendPlayerNotifier.new),
         ],
-        child: MaterialApp(
-          builder: TvFocusRoot.wrap(),
-          home: const TvHomeScreen(),
-        ),
+        child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     final railList = tester.widget<ListView>(
-      find.descendant(
-        of: find.byType(TvRecommendRail),
-        matching: find.byType(ListView),
-      ),
+      find.descendant(of: find.byType(TvRecommendRail), matching: find.byType(ListView)),
     );
     TvCenterLockedScrollHelper.scrollToFocusedItem(
       controller: railList.controller!,
@@ -529,16 +465,12 @@ void main() {
 
     Finder cardSurface(String bvid) => find.byWidgetPredicate(
       (widget) =>
-          widget is TvMaterialInteractiveSurface &&
-          widget.stableKey == 'recommend.card.$bvid',
+          widget is TvMaterialInteractiveSurface && widget.stableKey == 'recommend.card.$bvid',
     );
-    Finder cardBox(Finder surfaceFinder) => find
-        .descendant(of: surfaceFinder, matching: find.byType(AnimatedContainer))
-        .first;
+    Finder cardBox(Finder surfaceFinder) =>
+        find.descendant(of: surfaceFinder, matching: find.byType(AnimatedContainer)).first;
 
-    final firstSurface = tester.widget<TvMaterialInteractiveSurface>(
-      cardSurface('BVwindow50'),
-    );
+    final firstSurface = tester.widget<TvMaterialInteractiveSurface>(cardSurface('BVwindow50'));
     firstSurface.focusNode!.requestFocus();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
@@ -548,8 +480,9 @@ void main() {
     await tester.pump();
 
     // 换焦后的第一帧就必须完成槽位锁定，不能先让获焦环跳到下一项。
-    final secondSurfaceOnFirstFrame = tester
-        .widget<TvMaterialInteractiveSurface>(cardSurface('BVwindow51'));
+    final secondSurfaceOnFirstFrame = tester.widget<TvMaterialInteractiveSurface>(
+      cardSurface('BVwindow51'),
+    );
     expect(secondSurfaceOnFirstFrame.focusNode!.hasFocus, isTrue);
     expect(
       tester.getCenter(cardBox(cardSurface('BVwindow51'))).dy,
@@ -559,9 +492,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
 
-    final secondSurface = tester.widget<TvMaterialInteractiveSurface>(
-      cardSurface('BVwindow51'),
-    );
+    final secondSurface = tester.widget<TvMaterialInteractiveSurface>(cardSurface('BVwindow51'));
     expect(secondSurface.focusNode!.hasFocus, isTrue);
     expect(
       tester.getCenter(cardBox(cardSurface('BVwindow51'))).dy,
@@ -569,17 +500,13 @@ void main() {
     );
 
     final focusedNode = secondSurface.focusNode!;
-    final centerBeforeTrim = tester.getCenter(
-      cardBox(cardSurface('BVwindow51')),
-    );
+    final centerBeforeTrim = tester.getCenter(cardBox(cardSurface('BVwindow51')));
     feedNotifier.trimHead(8);
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
 
-    final retainedSurface = tester.widget<TvMaterialInteractiveSurface>(
-      cardSurface('BVwindow51'),
-    );
+    final retainedSurface = tester.widget<TvMaterialInteractiveSurface>(cardSurface('BVwindow51'));
     expect(retainedSurface.focusNode, same(focusedNode));
     expect(focusedNode.hasFocus, isTrue);
     expect(
@@ -613,20 +540,14 @@ void main() {
           homeFeedProvider.overrideWith(() => feedNotifier),
           recommendPlayerProvider.overrideWith(() => playerNotifier),
         ],
-        child: MaterialApp(
-          builder: TvFocusRoot.wrap(),
-          home: const TvHomeScreen(),
-        ),
+        child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     final railList = tester.widget<ListView>(
-      find.descendant(
-        of: find.byType(TvRecommendRail),
-        matching: find.byType(ListView),
-      ),
+      find.descendant(of: find.byType(TvRecommendRail), matching: find.byType(ListView)),
     );
     TvCenterLockedScrollHelper.scrollToFocusedItem(
       controller: railList.controller!,
@@ -672,87 +593,77 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets(
-    'continuous bottom navigation keeps focus through paging and trim',
-    (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1920, 1080);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets('continuous bottom navigation keeps focus through paging and trim', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
 
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final storageService = StorageService(prefs);
-      final feedNotifier = _AutoPagingHomeFeedNotifier();
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final storageService = StorageService(prefs);
+    final feedNotifier = _AutoPagingHomeFeedNotifier();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            storageServiceProvider.overrideWithValue(storageService),
-            homeFeedProvider.overrideWith(() => feedNotifier),
-            recommendPlayerProvider.overrideWith(
-              _FakeRecommendPlayerNotifier.new,
-            ),
-          ],
-          child: MaterialApp(
-            builder: TvFocusRoot.wrap(),
-            home: const TvHomeScreen(),
-          ),
-        ),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storageService),
+          homeFeedProvider.overrideWith(() => feedNotifier),
+          recommendPlayerProvider.overrideWith(_FakeRecommendPlayerNotifier.new),
+        ],
+        child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final railList = tester.widget<ListView>(
+      find.descendant(of: find.byType(TvRecommendRail), matching: find.byType(ListView)),
+    );
+    TvCenterLockedScrollHelper.scrollToFocusedItem(
+      controller: railList.controller!,
+      index: 50,
+      itemExtent: 98.0,
+      additionalLeadingExtent: 4.0,
+      animate: false,
+    );
+    await tester.pump();
+
+    final startSurface = tester.widget<TvMaterialInteractiveSurface>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TvMaterialInteractiveSurface && widget.stableKey == 'recommend.card.BVflow50',
+      ),
+    );
+    startSurface.focusNode!.requestFocus();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+
+    for (var step = 1; step <= 80; step++) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(milliseconds: 24));
+
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'RecommendRailCard_BVflow${50 + step}',
+        reason:
+            'step $step, range ${feedNotifier.state.videos.first.bvid}..'
+            '${feedNotifier.state.videos.last.bvid}, '
+            'loading=${feedNotifier.state.isLoadingMore}',
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      final railList = tester.widget<ListView>(
-        find.descendant(
-          of: find.byType(TvRecommendRail),
-          matching: find.byType(ListView),
-        ),
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        isNot(contains('CategoryBar')),
+        reason: 'step $step escaped to the top bar',
       );
-      TvCenterLockedScrollHelper.scrollToFocusedItem(
-        controller: railList.controller!,
-        index: 50,
-        itemExtent: 98.0,
-        additionalLeadingExtent: 4.0,
-        animate: false,
-      );
-      await tester.pump();
+    }
 
-      final startSurface = tester.widget<TvMaterialInteractiveSurface>(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is TvMaterialInteractiveSurface &&
-              widget.stableKey == 'recommend.card.BVflow50',
-        ),
-      );
-      startSurface.focusNode!.requestFocus();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 320));
-
-      for (var step = 1; step <= 80; step++) {
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
-        await tester.pump(const Duration(milliseconds: 16));
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
-        await tester.pump(const Duration(milliseconds: 24));
-
-        expect(
-          FocusManager.instance.primaryFocus?.debugLabel,
-          'RecommendRailCard_BVflow${50 + step}',
-          reason:
-              'step $step, range ${feedNotifier.state.videos.first.bvid}..'
-              '${feedNotifier.state.videos.last.bvid}, '
-              'loading=${feedNotifier.state.isLoadingMore}',
-        );
-        expect(
-          FocusManager.instance.primaryFocus?.debugLabel,
-          isNot(contains('CategoryBar')),
-          reason: 'step $step escaped to the top bar',
-        );
-      }
-
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump();
-    },
-  );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
 
   test('VideoItemModel safely parses polymorphic rcmd_reason and stats', () {
     // 模拟真实 B 站 Map 结构的 rcmd_reason
@@ -764,11 +675,7 @@ void main() {
       'pic': 'http://i1.hdslb.com/bfs/archive/test.jpg',
       'duration': 831,
       'pubdate': 1793444400,
-      'owner': {
-        'mid': 730732,
-        'name': '测试UP主',
-        'face': 'http://i1.hdslb.com/bfs/face/test.jpg',
-      },
+      'owner': {'mid': 730732, 'name': '测试UP主', 'face': 'http://i1.hdslb.com/bfs/face/test.jpg'},
       'stat': {'view': 936396, 'like': 39127, 'danmaku': 1691},
       'rcmd_reason': {'content': '百万播放', 'reason_type': 1},
     };
@@ -781,20 +688,12 @@ void main() {
     expect(model1.stat?.view, 936396);
 
     // 模拟字符串类型的 rcmd_reason
-    final jsonWithStringReason = {
-      'id': 100,
-      'bvid': 'BV123',
-      'rcmd_reason': '热门精选',
-    };
+    final jsonWithStringReason = {'id': 100, 'bvid': 'BV123', 'rcmd_reason': '热门精选'};
     final model2 = VideoItemModel.fromJson(jsonWithStringReason);
     expect(model2.rcmdReason, '热门精选');
 
     // 模拟 null 类型的 rcmd_reason
-    final jsonWithNullReason = {
-      'id': 101,
-      'bvid': 'BV456',
-      'rcmd_reason': null,
-    };
+    final jsonWithNullReason = {'id': 101, 'bvid': 'BV456', 'rcmd_reason': null};
     final model3 = VideoItemModel.fromJson(jsonWithNullReason);
     expect(model3.rcmdReason, isNull);
   });

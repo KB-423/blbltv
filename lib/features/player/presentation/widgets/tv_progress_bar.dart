@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/utils/formatters.dart';
@@ -25,12 +25,8 @@ class TvProgressBar extends StatelessWidget {
         ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
 
-    final double bufferRatio =
-        (bufferedPosition != null && duration.inMilliseconds > 0)
-        ? (bufferedPosition!.inMilliseconds / duration.inMilliseconds).clamp(
-            0.0,
-            1.0,
-          )
+    final double bufferRatio = (bufferedPosition != null && duration.inMilliseconds > 0)
+        ? (bufferedPosition!.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
 
     return Padding(

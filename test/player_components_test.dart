@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 
@@ -19,8 +19,7 @@ Widget _wrapWithDpad(Widget child) {
 
 void main() {
   group('TvPlayPauseButton Tests', () {
-    testWidgets('shows pause icon when isPlaying is true and triggers callback',
-        (tester) async {
+    testWidgets('shows pause icon when isPlaying is true and triggers callback', (tester) async {
       bool toggled = false;
 
       await tester.pumpWidget(
@@ -45,12 +44,7 @@ void main() {
 
     testWidgets('shows play icon when isPlaying is false', (tester) async {
       await tester.pumpWidget(
-        _wrapWithDpad(
-          TvPlayPauseButton(
-            isPlaying: false,
-            onTogglePlay: () {},
-          ),
-        ),
+        _wrapWithDpad(TvPlayPauseButton(isPlaying: false, onTogglePlay: () {})),
       );
 
       await tester.pumpAndSettle();
@@ -60,8 +54,7 @@ void main() {
   });
 
   group('TvQuickSeekButton Tests', () {
-    testWidgets('backward button renders replay_10 and triggers onSeek',
-        (tester) async {
+    testWidgets('backward button renders replay_10 and triggers onSeek', (tester) async {
       bool seekCalled = false;
 
       await tester.pumpWidget(
@@ -84,8 +77,7 @@ void main() {
       expect(seekCalled, isTrue);
     });
 
-    testWidgets('forward button renders forward_10 and triggers onSeek',
-        (tester) async {
+    testWidgets('forward button renders forward_10 and triggers onSeek', (tester) async {
       bool seekCalled = false;
 
       await tester.pumpWidget(
@@ -110,8 +102,7 @@ void main() {
   });
 
   group('TvProgressBar Tests', () {
-    testWidgets('renders formatted position and duration cleanly',
-        (tester) async {
+    testWidgets('renders formatted position and duration cleanly', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -132,10 +123,7 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: TvProgressBar(
-              position: Duration.zero,
-              duration: Duration.zero,
-            ),
+            body: TvProgressBar(position: Duration.zero, duration: Duration.zero),
           ),
         ),
       );
@@ -186,8 +174,7 @@ void main() {
   });
 
   group('TvPlayerHeader Tests', () {
-    testWidgets('renders title, subtitle, online count and back action',
-        (tester) async {
+    testWidgets('renders title, subtitle, online count and back action', (tester) async {
       bool backed = false;
 
       await tester.pumpWidget(
@@ -220,8 +207,9 @@ void main() {
       VideoQualityItem(qn: 64, desc: '720P 高清'),
     ];
 
-    testWidgets('normal video mode displays progress bar, seek buttons and quality button',
-        (tester) async {
+    testWidgets('normal video mode displays progress bar, seek buttons and quality button', (
+      tester,
+    ) async {
       bool playToggled = false;
       bool qualityOpened = false;
 
@@ -276,8 +264,9 @@ void main() {
       expect(find.text('05:00'), findsOneWidget);
     });
 
-    testWidgets('live mode hides progress bar and quick seek buttons, shows live badge',
-        (tester) async {
+    testWidgets('live mode hides progress bar and quick seek buttons, shows live badge', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _wrapWithDpad(
           TvPlayerControls(

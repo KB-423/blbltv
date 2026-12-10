@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/tv_design_system.dart';
 
@@ -65,9 +65,7 @@ class TvPageHeader extends StatelessWidget {
                 const SizedBox(height: 5),
                 Text(
                   description!,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: tokens.textSecondary,
-                  ),
+                  style: textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
                 ),
               ],
             ],

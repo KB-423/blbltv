@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -81,8 +81,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       widget.canvasFocusNode ??
       (_ownedCanvasFocusNode ??= FocusNode(debugLabel: 'TvUgcPlayerCanvas'));
 
-  bool get _hasAnyOverlay =>
-      _showControls || _activeRightSheet != null || _showShareQr;
+  bool get _hasAnyOverlay => _showControls || _activeRightSheet != null || _showShareQr;
 
   @override
   void initState() {
@@ -362,14 +361,9 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
           ),
 
         // 4. 错误视图
-        if (widget.renderVideoViewport &&
-            data.error != null &&
-            !data.isLoading)
+        if (widget.renderVideoViewport && data.error != null && !data.isLoading)
           Center(
-            child: TvErrorView(
-              error: data.error!,
-              onRetry: widget.actions.onRetry ?? () {},
-            ),
+            child: TvErrorView(error: data.error!, onRetry: widget.actions.onRetry ?? () {}),
           ),
 
         // 5. 底部两段式控制浮层（右侧栈或扫码弹窗开启时自动隐藏）
@@ -386,8 +380,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
               onOpenShareQr: _openShareQr,
               onOpenRightSheet: _openRightSheet,
               onUserInteraction: _resetAutoHideTimer,
-              onCloseOverlay: () =>
-                  _closeAllOverlays(requestCanvasFocus: true),
+              onCloseOverlay: () => _closeAllOverlays(requestCanvasFocus: true),
             ),
           ),
 
@@ -402,11 +395,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
 
         // 7. 转发扫码分享弹窗
         if (widget.active && _showShareQr)
-          TvUgcShareQrDialog(
-            bvid: data.bvid,
-            title: data.title,
-            onClose: _closeShareQr,
-          ),
+          TvUgcShareQrDialog(bvid: data.bvid, title: data.title, onClose: _closeShareQr),
 
         // 8. 纯享态长按 OK 2 倍速提示（中间靠下简洁 2x>> Text）
         if (widget.active && _isSpeedBoostActive)
@@ -424,11 +413,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.2,
                     shadows: [
-                      Shadow(
-                        color: Color(0xCC000000),
-                        blurRadius: 8,
-                        offset: Offset(0, 1),
-                      ),
+                      Shadow(color: Color(0xCC000000), blurRadius: 8, offset: Offset(0, 1)),
                     ],
                   ),
                 ),

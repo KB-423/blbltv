@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,23 +12,86 @@ import 'package:bili_tv/widgets/tv_image.dart';
 
 // Valid 1x1 transparent PNG
 final Uint8List kTransparentPng = Uint8List.fromList([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49,
-  0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06,
-  0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44,
-  0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D,
-  0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42,
-  0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('com.alexmercerind/media_kit_video'),
       (call) async {
         if (call.method == 'VideoOutputManager.Create') {
-          return {'id': 0, 'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0}};
+          return {
+            'id': 0,
+            'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0},
+          };
         }
         return null;
       },
@@ -55,70 +118,73 @@ void main() {
       expect(session.httpHeaders['Custom-Header'], 'TestValue');
     });
 
-    test('GlobalPlayerManager claims, caches and releases player ownership across components',
-        () async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+    test(
+      'GlobalPlayerManager claims, caches and releases player ownership across components',
+      () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
 
-      final manager = container.read(globalPlayerManagerProvider.notifier);
+        final manager = container.read(globalPlayerManagerProvider.notifier);
 
-      // Component A (recommend) claims the player without external URL call
-      final sessionA = PlaybackSession(
-        sessionId: 'rec_video_1',
-        ownerId: 'recommend',
-        videoUrl: '',
-        lastPosition: const Duration(seconds: 30),
-      );
+        // Component A (recommend) claims the player without external URL call
+        final sessionA = PlaybackSession(
+          sessionId: 'rec_video_1',
+          ownerId: 'recommend',
+          videoUrl: '',
+          lastPosition: const Duration(seconds: 30),
+        );
 
-      await manager.claimPlayer(ownerId: 'recommend', session: sessionA, autoPlay: false);
+        await manager.claimPlayer(ownerId: 'recommend', session: sessionA, autoPlay: false);
 
-      var state = container.read(globalPlayerManagerProvider);
-      expect(state.activeOwnerId, 'recommend');
-      expect(state.isOwnerActive('recommend'), isTrue);
-      expect(state.isOwnerActive('popular'), isFalse);
-      expect(state.activeSession?.sessionId, 'rec_video_1');
+        var state = container.read(globalPlayerManagerProvider);
+        expect(state.activeOwnerId, 'recommend');
+        expect(state.isOwnerActive('recommend'), isTrue);
+        expect(state.isOwnerActive('popular'), isFalse);
+        expect(state.activeSession?.sessionId, 'rec_video_1');
 
-      // Test encapsulated control calls
-      await manager.setRate(1.5);
-      state = container.read(globalPlayerManagerProvider);
-      expect(state.speed, 1.5);
+        // Test encapsulated control calls
+        await manager.setRate(1.5);
+        state = container.read(globalPlayerManagerProvider);
+        expect(state.speed, 1.5);
 
-      await manager.setVolume(80.0);
-      state = container.read(globalPlayerManagerProvider);
-      expect(state.volume, 80.0);
+        await manager.setVolume(80.0);
+        state = container.read(globalPlayerManagerProvider);
+        expect(state.volume, 80.0);
 
-      // Component B (popular) claims the player -> Component A's session should be cached
-      final sessionB = PlaybackSession(
-        sessionId: 'pop_video_2',
-        ownerId: 'popular',
-        videoUrl: '',
-        lastPosition: const Duration(seconds: 10),
-      );
+        // Component B (popular) claims the player -> Component A's session should be cached
+        final sessionB = PlaybackSession(
+          sessionId: 'pop_video_2',
+          ownerId: 'popular',
+          videoUrl: '',
+          lastPosition: const Duration(seconds: 10),
+        );
 
-      await manager.claimPlayer(ownerId: 'popular', session: sessionB, autoPlay: false);
+        await manager.claimPlayer(ownerId: 'popular', session: sessionB, autoPlay: false);
 
-      state = container.read(globalPlayerManagerProvider);
-      expect(state.activeOwnerId, 'popular');
-      expect(state.isOwnerActive('popular'), isTrue);
-      expect(state.isOwnerActive('recommend'), isFalse);
-      expect(state.activeSession?.sessionId, 'pop_video_2');
+        state = container.read(globalPlayerManagerProvider);
+        expect(state.activeOwnerId, 'popular');
+        expect(state.isOwnerActive('popular'), isTrue);
+        expect(state.isOwnerActive('recommend'), isFalse);
+        expect(state.activeSession?.sessionId, 'pop_video_2');
 
-      // Verify that Component A's previous session was cached in manager
-      final cachedA = manager.getCachedSession('recommend');
-      expect(cachedA, isNotNull);
-      expect(cachedA!.sessionId, 'rec_video_1');
+        // Verify that Component A's previous session was cached in manager
+        final cachedA = manager.getCachedSession('recommend');
+        expect(cachedA, isNotNull);
+        expect(cachedA!.sessionId, 'rec_video_1');
 
-      // Component B releases player
-      final releasedB = await manager.releasePlayer('popular');
-      expect(releasedB, isNotNull);
-      expect(releasedB!.sessionId, 'pop_video_2');
-      expect(container.read(globalPlayerManagerProvider).activeOwnerId, '');
-    });
+        // Component B releases player
+        final releasedB = await manager.releasePlayer('popular');
+        expect(releasedB, isNotNull);
+        expect(releasedB!.sessionId, 'pop_video_2');
+        expect(container.read(globalPlayerManagerProvider).activeOwnerId, '');
+      },
+    );
   });
 
   group('GlobalTvVideoSurface Snapshot & Fallback Tests', () {
-    testWidgets('GlobalTvVideoSurface displays snapshot image when lastFrameBytes is present',
-        (tester) async {
+    testWidgets('GlobalTvVideoSurface displays snapshot image when lastFrameBytes is present', (
+      tester,
+    ) async {
       final sessionWithSnapshot = PlaybackSession(
         sessionId: 'test_snap',
         ownerId: 'recommend',
@@ -141,9 +207,7 @@ void main() {
             }),
           ],
           child: const MaterialApp(
-            home: Scaffold(
-              body: GlobalTvVideoSurface(expectedOwnerId: 'recommend'),
-            ),
+            home: Scaffold(body: GlobalTvVideoSurface(expectedOwnerId: 'recommend')),
           ),
         ),
       );
@@ -154,8 +218,9 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
     });
 
-    testWidgets('GlobalTvVideoSurface gracefully degrades to TvImage cover when snapshot is null',
-        (tester) async {
+    testWidgets('GlobalTvVideoSurface gracefully degrades to TvImage cover when snapshot is null', (
+      tester,
+    ) async {
       final sessionWithoutSnapshot = const PlaybackSession(
         sessionId: 'test_cover',
         ownerId: 'popular',
@@ -182,9 +247,7 @@ void main() {
             }),
           ],
           child: const MaterialApp(
-            home: Scaffold(
-              body: GlobalTvVideoSurface(expectedOwnerId: 'popular'),
-            ),
+            home: Scaffold(body: GlobalTvVideoSurface(expectedOwnerId: 'popular')),
           ),
         ),
       );

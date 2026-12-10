@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,31 +28,43 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
     controller: _scrollController,
     ownsController: false,
   );
-  final FocusNode _firstCardFocusNode = FocusNode(
-    debugLabel: 'LiveFirstCardFocus',
+  final FocusNode _firstCardFocusNode = FocusNode(debugLabel: 'LiveFirstCardFocus');
+  final TvFocusMemoryController _contentFocusMemory = TvFocusMemoryController(
+    debugLabel: 'LiveContentFocusMemory',
   );
-  bool _hasInitialFocused = false;
+  NavRailFocusService? _navFocusService;
+  Object? _contentFocusRegistration;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _tryInitialFocus();
+      if (!mounted) return;
+      final service = ref.read(navRailFocusServiceProvider);
+      _navFocusService = service;
+      _contentFocusRegistration = service.registerContentFocusCallback(_restoreContentFocus);
     });
   }
 
-  void _tryInitialFocus() {
-    if (!_hasInitialFocused && mounted) {
-      final rooms = ref.read(liveFeedProvider).rooms;
-      if (rooms.isNotEmpty && _firstCardFocusNode.canRequestFocus) {
-        _hasInitialFocused = true;
-        _firstCardFocusNode.requestFocus();
-      }
+  bool _restoreContentFocus() {
+    if (_contentFocusMemory.restore()) return true;
+    if (TvFocusRuntime.current?.focusGroupByKey('live.grid') == true) {
+      return true;
     }
+    if (_firstCardFocusNode.canRequestFocus) {
+      _firstCardFocusNode.requestFocus();
+      return true;
+    }
+    return TvFocusCoordinator.instance.focusTo(TvFocusId.regionLiveGrid);
   }
 
   @override
   void dispose() {
+    final registration = _contentFocusRegistration;
+    if (registration != null) {
+      _navFocusService?.unregisterContentFocusCallback(registration);
+    }
+    _contentFocusMemory.dispose();
     _scrollController.dispose();
     _firstCardFocusNode.dispose();
     try {
@@ -73,69 +85,60 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(liveFeedProvider, (previous, next) {
-      if (!_hasInitialFocused && next.rooms.isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _tryInitialFocus();
-        });
-      }
-    });
-
     final feedState = ref.watch(liveFeedProvider);
 
-    return TvScaffold(
-      header: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: TvFocusGroup(
-          horizontalEdge: TvEdgeBehavior.stop,
-          verticalEdge: TvEdgeBehavior.leave,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TvButton(
-                stableKey: 'live.refresh',
-                variant: TvButtonVariant.text,
-                onDirection: (direction) {
-                  if (direction == TraversalDirection.left ||
-                      direction == TraversalDirection.up) {
-                    return TvFocusCoordinator.instance.focusTo(
-                      TvFocusId.navLive,
-                    );
-                  }
-                  return false;
-                },
-                onClick: () => ref.read(liveFeedProvider.notifier).refresh(),
-                leading: feedState.isRefreshing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded, size: 17),
-                child: Text(feedState.isRefreshing ? '正在刷新...' : '刷新'),
-              ),
-              const SizedBox(width: 8),
-              TvButton(
-                stableKey: 'live.scrollTop',
-                variant: TvButtonVariant.text,
-                onClick: _scrollToTop,
-                onDirection: (direction) {
-                  if (direction == TraversalDirection.left ||
-                      direction == TraversalDirection.up) {
-                    return TvFocusCoordinator.instance.focusTo(
-                      TvFocusId.navLive,
-                    );
-                  }
-                  return false;
-                },
-                leading: const Icon(Icons.vertical_align_top_rounded, size: 17),
-                child: const Text('顶部'),
-              ),
-            ],
+    return TvFocusMemoryBoundary(
+      controller: _contentFocusMemory,
+      child: TvScaffold(
+        header: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TvFocusGroup(
+            horizontalEdge: TvEdgeBehavior.stop,
+            verticalEdge: TvEdgeBehavior.leave,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TvButton(
+                  stableKey: 'live.refresh',
+                  variant: TvButtonVariant.text,
+                  onDirection: (direction) {
+                    if (direction == TraversalDirection.left ||
+                        direction == TraversalDirection.up) {
+                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navLive);
+                    }
+                    return false;
+                  },
+                  onClick: () => ref.read(liveFeedProvider.notifier).refresh(),
+                  leading: feedState.isRefreshing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 17),
+                  child: Text(feedState.isRefreshing ? '正在刷新...' : '刷新'),
+                ),
+                const SizedBox(width: 8),
+                TvButton(
+                  stableKey: 'live.scrollTop',
+                  variant: TvButtonVariant.text,
+                  onClick: _scrollToTop,
+                  onDirection: (direction) {
+                    if (direction == TraversalDirection.left ||
+                        direction == TraversalDirection.up) {
+                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navLive);
+                    }
+                    return false;
+                  },
+                  leading: const Icon(Icons.vertical_align_top_rounded, size: 17),
+                  child: const Text('顶部'),
+                ),
+              ],
+            ),
           ),
         ),
+        body: _buildBody(feedState),
       ),
-      body: _buildBody(feedState),
     );
   }
 
@@ -167,8 +170,7 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
         }
 
         final double totalHorizontalPadding = spacing * (crossAxisCount - 1);
-        final double cardWidth =
-            (width - totalHorizontalPadding) / crossAxisCount;
+        final double cardWidth = (width - totalHorizontalPadding) / crossAxisCount;
         final double coverHeight = cardWidth * 9 / 16;
         final double textHeight = 74.0;
         final double cardHeight = coverHeight + textHeight;
@@ -197,25 +199,19 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
               childAspectRatio: childAspectRatio,
               cacheExtent: 720,
               contentPadding: const EdgeInsets.fromLTRB(6, 6, 6, 40),
-              itemCount:
-                  rooms.length + (feedState.isLoadingMore ? crossAxisCount : 0),
+              itemCount: rooms.length + (feedState.isLoadingMore ? crossAxisCount : 0),
               itemBuilder: (context, index) {
                 if (index >= rooms.length) {
                   final tokens = TvDesignSystem.of(context);
                   return Container(
-                    decoration: BoxDecoration(
-                      color: tokens.glass,
-                      borderRadius: tokens.cardRadius,
-                    ),
+                    decoration: BoxDecoration(color: tokens.glass, borderRadius: tokens.cardRadius),
                     child: Center(
                       child: SizedBox(
                         width: 24,
                         height: 24,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            tokens.textMuted,
-                          ),
+                          valueColor: AlwaysStoppedAnimation<Color>(tokens.textMuted),
                         ),
                       ),
                     ),
@@ -230,28 +226,32 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
 
                 return _TvLiveCard(
                   room: room,
-                  autofocus: isFirstCard,
+                  autofocus: false,
+                  isEntry: isFirstCard,
                   focusNode: isFirstCard ? _firstCardFocusNode : null,
+                  onOpenRoom: () async {
+                    await context.push(RoutePaths.livePlayerWithRoomId(room.roomId), extra: room);
+                    if (!mounted) return;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) {
+                        _restoreContentFocus();
+                      }
+                    });
+                  },
                   onDirection: (direction) {
                     if (isTopRow && direction == TraversalDirection.up) {
                       ref.read(topBarDisplayModeProvider.notifier).showFull();
-                      return TvFocusCoordinator.instance.focusTo(
-                        TvFocusId.navLive,
-                      );
+                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navLive);
                     }
                     if (isLeftCol && direction == TraversalDirection.left) {
-                      return TvFocusCoordinator.instance.focusTo(
-                        TvFocusId.navLive,
-                      );
+                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navLive);
                     }
                     return false;
                   },
                   onFocusChange: (focused) {
                     if (focused) {
                       if (index >= crossAxisCount) {
-                        ref
-                            .read(topBarDisplayModeProvider.notifier)
-                            .showCompact();
+                        ref.read(topBarDisplayModeProvider.notifier).showCompact();
                       } else {
                         ref.read(topBarDisplayModeProvider.notifier).showFull();
                       }
@@ -273,14 +273,18 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
 class _TvLiveCard extends StatelessWidget {
   final LiveRoomItemModel room;
   final bool autofocus;
+  final bool isEntry;
   final FocusNode? focusNode;
+  final VoidCallback onOpenRoom;
   final TvDirectionCallback? onDirection;
   final ValueChanged<bool>? onFocusChange;
 
   const _TvLiveCard({
     required this.room,
     this.autofocus = false,
+    this.isEntry = false,
     this.focusNode,
+    required this.onOpenRoom,
     this.onDirection,
     this.onFocusChange,
   });
@@ -296,10 +300,8 @@ class _TvLiveCard extends StatelessWidget {
       stableKey: 'live.card.${room.roomId}',
       focusNode: focusNode,
       autofocus: autofocus,
-      isEntry: autofocus,
-      onClick: () {
-        context.push(RoutePaths.livePlayerWithRoomId(room.roomId), extra: room);
-      },
+      isEntry: isEntry,
+      onClick: onOpenRoom,
       onDirection: onDirection,
       onFocusChange: onFocusChange,
       semanticLabel: room.title,
@@ -340,11 +342,7 @@ class _TvLiveCard extends StatelessWidget {
                       // 在线人气
                       Row(
                         children: [
-                          Icon(
-                            Icons.whatshot_rounded,
-                            size: 14,
-                            color: tokens.accent,
-                          ),
+                          Icon(Icons.whatshot_rounded, size: 14, color: tokens.accent),
                           const SizedBox(width: 3),
                           Text(
                             Formatters.formatCount(room.online),
@@ -359,20 +357,14 @@ class _TvLiveCard extends StatelessWidget {
                       // 分区标签
                       if (area.isNotEmpty)
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: tokens.canvas.withValues(alpha: 0.78),
                             borderRadius: tokens.cardRadius,
                           ),
                           child: Text(
                             area,
-                            style: TextStyle(
-                              color: tokens.textSecondary,
-                              fontSize: 11,
-                            ),
+                            style: TextStyle(color: tokens.textSecondary, fontSize: 11),
                           ),
                         ),
                     ],
@@ -414,11 +406,7 @@ class _TvLiveCard extends StatelessWidget {
                   Row(
                     children: [
                       ClipOval(
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: TvImage(imageUrl: room.face),
-                        ),
+                        child: SizedBox(width: 16, height: 16, child: TvImage(imageUrl: room.face)),
                       ),
                       const SizedBox(width: 6),
                       Expanded(

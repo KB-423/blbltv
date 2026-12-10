@@ -1,15 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_status_view.dart';
+import '../../../home/presentation/providers/recommend_player_state.dart';
 import '../../../player/presentation/ugc/tv_ugc_player.dart';
 import '../../../player/presentation/ugc/tv_ugc_player_contract.dart';
 import '../providers/popular_player_provider.dart';
@@ -31,9 +31,7 @@ class TvPopularScreen extends ConsumerStatefulWidget {
 }
 
 class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
-  final FocusNode _playerFocusNode = FocusNode(
-    debugLabel: 'PopularScreenPlayerFocus',
-  );
+  final FocusNode _playerFocusNode = FocusNode(debugLabel: 'PopularScreenPlayerFocus');
 
   bool _showChannelHUD = false;
   Timer? _channelHudTimer;
@@ -103,33 +101,27 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
   Widget build(BuildContext context) {
     final tokens = TvDesignSystem.of(context);
     final feedState = ref.watch(popularFeedProvider);
-    final isPurePlayback = ref.watch(
-      popularPlayerProvider.select((s) => s.isPurePlayback),
-    );
-    final currentVideo = ref.watch(
-      popularPlayerProvider.select((s) => s.currentVideo),
-    );
+    final playerState = ref.watch(popularPlayerProvider);
+    final isPurePlayback = playerState.isPurePlayback;
+    final showControls = playerState.showControls;
+    final currentVideo = playerState.currentVideo;
     final currentIndex = ref.watch(popularCurrentIndexProvider);
-    final isPlaying = ref.watch(
-      popularPlayerProvider.select((s) => s.isPlaying),
-    );
+    final isPlaying = playerState.isPlaying;
     final notifier = ref.read(popularPlayerProvider.notifier);
 
-    // 焦点自愈机制 (按状态变化选择性响应，避免 60fps 刷新触发)
-    ref.listen(popularPlayerProvider.select((s) => s.isPurePlayback), (
+    // 焦点自愈机制：进入纯享且无控制浮层时聚焦全屏播放器按键节点
+    ref.listen(popularPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)), (
       prev,
-      nextPure,
+      next,
     ) {
-      final prevPure = prev ?? false;
-      // 1. 进入纯享模式，焦点锚定到全屏播放器按键节点
-      if (nextPure) {
-        if (!prevPure) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _playerFocusNode.canRequestFocus) {
-              _playerFocusNode.requestFocus();
-            }
-          });
-        }
+      final (prevPure, prevControls) = prev ?? (false, false);
+      final (nextPure, nextControls) = next;
+      if (nextPure && !nextControls && (!prevPure || prevControls)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _playerFocusNode.canRequestFocus) {
+            _playerFocusNode.requestFocus();
+          }
+        });
       }
     });
 
@@ -150,8 +142,7 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
       );
     }
 
-    final kernelState = ref.watch(globalPlayerManagerProvider);
-    final isRailVisible = !isPurePlayback;
+    final isRailVisible = !isPurePlayback && !showControls;
 
     final popularUgcData = TvUgcPlayerData(
       bvid: currentVideo?.bvid ?? '',
@@ -159,18 +150,24 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
       title: currentVideo?.title ?? '',
       author: currentVideo?.owner?.name ?? '',
       description: currentVideo?.rcmdReason ?? '',
+      onlineCount: playerState.onlineCount,
       isPlaying: isPlaying,
-      position: kernelState.position,
-      duration: kernelState.duration,
-      speed: kernelState.speed,
+      isLoading: playerState.isLoading,
+      isBuffering: playerState.isBuffering,
+      position: playerState.position,
+      duration: playerState.duration,
+      speed: playerState.speed,
+      currentQn: playerState.currentQn,
+      qualities: playerState.qualities,
+      playMode: switch (playerState.playMode) {
+        TvPlayMode.sequence => TvUgcPlayMode.sequential,
+        TvPlayMode.loopSingle => TvUgcPlayMode.singleLoop,
+      },
       cardGroups: [
         if (feedState.videos.isNotEmpty)
-          TvUgcCardGroup(
-            id: 'popular_rank',
-            title: '全站热门榜单',
-            items: feedState.videos,
-          ),
+          TvUgcCardGroup(id: 'popular_rank', title: '全站热门榜单', items: feedState.videos),
       ],
+      error: playerState.error,
     );
 
     final popularUgcActions = TvUgcPlayerActions(
@@ -182,30 +179,38 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
       },
       onSeekTo: notifier.seekTo,
       onSeekBySeconds: (delta) {
-        final next = kernelState.position + Duration(seconds: delta);
-        notifier.seekTo(next < Duration.zero ? Duration.zero : next);
+        if (delta >= 0) {
+          notifier.seekForward(seconds: delta);
+        } else {
+          notifier.seekBackward(seconds: -delta);
+        }
       },
-      onSelectQuality: (_) {},
-      onSelectSpeed: (_) {},
-      onSelectPlayMode: (_) {},
+      onSelectQuality: notifier.changeQuality,
+      onSelectSpeed: notifier.changeSpeed,
+      onSelectPlayMode: (mode) {
+        notifier.setPlayMode(
+          mode == TvUgcPlayMode.singleLoop ? TvPlayMode.loopSingle : TvPlayMode.sequence,
+        );
+      },
       onSelectVideo: (video) {
         final idx = feedState.videos.indexWhere((v) => v.bvid == video.bvid);
         if (idx >= 0) {
           notifier.playAt(idx);
+          notifier.enterPurePlayback();
         }
       },
     );
 
     return TvBackHandler(
-      enabled: isPurePlayback,
+      enabled: isPurePlayback && !showControls,
       onBack: notifier.exitPurePlayback,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. 统一 UGC 整页播放器控制层
-            if (isPurePlayback)
+            // 1. 统一 UGC 整页播放器控制层（与推荐页完全一致，支持菜单/OK 呼出悬浮控制）
+            if (isPurePlayback || showControls)
               Positioned.fill(
                 key: const ValueKey('popular_pure_focus'),
                 child: TvUgcPlayer(
@@ -213,8 +218,16 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
                   data: popularUgcData,
                   actions: popularUgcActions,
                   renderVideoViewport: false,
-                  active: isPurePlayback,
+                  active: isPurePlayback || showControls,
                   canvasFocusNode: _playerFocusNode,
+                  initialShowControls: showControls,
+                  onOverlayVisibilityChanged: (visible) {
+                    if (visible && !showControls) {
+                      notifier.openControls();
+                    } else if (!visible && showControls) {
+                      notifier.closeControls();
+                    }
+                  },
                   onCanvasDirection: (direction) {
                     if (direction == TraversalDirection.up) {
                       notifier.playPrevious();
@@ -247,10 +260,7 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
                 child: AnimatedOpacity(
                   opacity: isRailVisible ? 1.0 : 0.0,
                   duration: resolveTvMotion(context, tokens.motionMedium),
-                  child: ExcludeFocus(
-                    excluding: !isRailVisible,
-                    child: const TvPopularRail(),
-                  ),
+                  child: ExcludeFocus(excluding: !isRailVisible, child: const TvPopularRail()),
                 ),
               ),
             ),
@@ -269,9 +279,7 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
     final tokens = TvDesignSystem.of(context);
     final current =
         currentVideo ??
-        (feedState.videos.isNotEmpty &&
-                currentIndex >= 0 &&
-                currentIndex < feedState.videos.length
+        (feedState.videos.isNotEmpty && currentIndex >= 0 && currentIndex < feedState.videos.length
             ? feedState.videos[currentIndex]
             : null);
 
@@ -308,9 +316,7 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: rank <= 3
-                      ? tokens.accent.withValues(alpha: 0.18)
-                      : tokens.glass,
+                  color: rank <= 3 ? tokens.accent.withValues(alpha: 0.18) : tokens.glass,
                   borderRadius: tokens.cardRadius,
                 ),
                 child: Text(
@@ -350,10 +356,7 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
                     const SizedBox(height: 3),
                     Text(
                       '${(current.owner?.name.isNotEmpty == true ? current.owner!.name : "UP主")} · ${Formatters.formatCount(current.stat?.view)}播放',
-                      style: TextStyle(
-                        color: tokens.textSecondary,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: tokens.textSecondary, fontSize: 12),
                     ),
                   ],
                 ),

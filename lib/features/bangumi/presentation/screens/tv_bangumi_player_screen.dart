@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,8 +19,7 @@ class TvBangumiPlayerScreen extends ConsumerStatefulWidget {
   const TvBangumiPlayerScreen({super.key, required this.seasonId, this.epId});
 
   @override
-  ConsumerState<TvBangumiPlayerScreen> createState() =>
-      _TvBangumiPlayerScreenState();
+  ConsumerState<TvBangumiPlayerScreen> createState() => _TvBangumiPlayerScreenState();
 }
 
 class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
@@ -47,9 +46,7 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.contextMenu ||
             event.logicalKey == LogicalKeyboardKey.keyF)) {
-      ref
-          .read(bangumiPlayerProvider(widget.seasonId).notifier)
-          .toggleControls();
+      ref.read(bangumiPlayerProvider(widget.seasonId).notifier).toggleControls();
       return true;
     }
     return false;
@@ -90,23 +87,17 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
 
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
     final isKernelBound = ref.watch(
-      globalPlayerManagerProvider.select(
-        (s) => s.activeOwnerId == 'bangumi:${widget.seasonId}',
-      ),
+      globalPlayerManagerProvider.select((s) => s.activeOwnerId == 'bangumi:${widget.seasonId}'),
     );
     final hasKernelVideo =
-        isKernelBound &&
-        ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
+        isKernelBound && ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
 
     final curEp =
-        playerState.episodes.isNotEmpty &&
-            playerState.currentEpIndex < playerState.episodes.length
+        playerState.episodes.isNotEmpty && playerState.currentEpIndex < playerState.episodes.length
         ? playerState.episodes[playerState.currentEpIndex]
         : null;
 
-    final episodeSubtitle = curEp != null
-        ? '${curEp.title} ${curEp.longTitle}'.trim()
-        : '';
+    final episodeSubtitle = curEp != null ? '${curEp.title} ${curEp.longTitle}'.trim() : '';
 
     final isHdrSurfaceActive = ref.watch(
       globalPlayerManagerProvider.select((s) => s.isHdrSurfaceActive),
@@ -137,9 +128,7 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                 isBuffering: playerState.isBuffering,
                 position: playerState.position,
                 duration: playerState.duration,
-                speed: ref.watch(
-                  globalPlayerManagerProvider.select((s) => s.speed),
-                ),
+                speed: ref.watch(globalPlayerManagerProvider.select((s) => s.speed)),
                 currentQn: playerState.currentQn,
                 qualities: playerState.qualities,
                 currentPlayUrl: playerState.currentPlayUrl,

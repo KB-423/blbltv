@@ -1,14 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 细分频道（子分区）数据模型
 class SubChannel {
   final String name;
   final int rid;
 
-  const SubChannel({
-    required this.name,
-    required this.rid,
-  });
+  const SubChannel({required this.name, required this.rid});
 }
 
 /// 一级主频道数据模型

@@ -199,6 +199,8 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
       await _setupController(
         playInfo.playUrl,
         audioUrl: playInfo.audioUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         targetQn: playInfo.currentQn,
         startPosition: startPosition,
         videoWidth: playInfo.width,
@@ -218,6 +220,8 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
   Future<void> _setupController(
     String videoUrl, {
     String audioUrl = '',
+    List<String> videoFallbackUrls = const <String>[],
+    List<String> audioFallbackUrls = const <String>[],
     int targetQn = 80,
     Duration startPosition = Duration.zero,
     int videoWidth = 0,
@@ -282,6 +286,8 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         epoch: epoch,
         videoUrl: videoUrl,
         audioUrl: audioUrl.isNotEmpty ? audioUrl : null,
+        videoFallbackUrls: videoFallbackUrls,
+        audioFallbackUrls: audioFallbackUrls,
         startPosition: startPosition,
         autoPlay: true,
         isLive: false,
@@ -374,6 +380,8 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
       await _setupController(
         playInfo.playUrl,
         audioUrl: playInfo.audioUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         targetQn: playInfo.currentQn,
         startPosition: currentPos,
         videoWidth: playInfo.width,

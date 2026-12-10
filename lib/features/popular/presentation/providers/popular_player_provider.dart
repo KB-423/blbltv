@@ -247,14 +247,15 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
   }
 
   void openControls() {
-    exitPurePlayback();
+    _idleTimer?.cancel();
+    cancelHoverPlay();
+    // 呼出悬浮控制层即收起左侧热门导轨并进入纯享播放态（已隐藏不回弹原则）
+    state = state.copyWith(isPurePlayback: true, showControls: true);
+    ref.read(topBarDisplayModeProvider.notifier).hide();
   }
 
   void closeControls() {
     state = state.copyWith(showControls: false);
-    if (!state.isPurePlayback) {
-      resetIdleTimer();
-    }
   }
 
   Future<void> playVideo(
@@ -328,6 +329,8 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
       await _setupController(
         playInfo.playUrl,
         audioUrl: playInfo.audioUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         targetQn: playInfo.currentQn,
         startPosition: startPosition,
         videoWidth: playInfo.width,
@@ -396,6 +399,8 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
   Future<void> _setupController(
     String videoUrl, {
     String audioUrl = '',
+    List<String> videoFallbackUrls = const <String>[],
+    List<String> audioFallbackUrls = const <String>[],
     int targetQn = 80,
     Duration startPosition = Duration.zero,
     int videoWidth = 0,
@@ -417,6 +422,8 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
       currentVideo: state.currentVideo,
       videoUrl: videoUrl,
       audioUrl: audioUrl,
+      videoFallbackUrls: videoFallbackUrls,
+      audioFallbackUrls: audioFallbackUrls,
       coverUrl: state.currentVideo?.pic,
       lastPosition: startPosition,
       quality: targetQn,
@@ -471,7 +478,12 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
     _completedSub =
         globalManager.completedStreamFor(_ownerId).listen((completed) {
       if (!_isDisposed && ref.mounted && completed) {
-        playNext();
+        if (state.playMode == TvPlayMode.loopSingle) {
+          seekTo(Duration.zero);
+          _kernel.playFor(_ownerId);
+        } else {
+          playNext();
+        }
       }
     });
 
@@ -499,6 +511,60 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
 
   void seekTo(Duration target) {
     _kernel.seekToFor(_ownerId, target);
+  }
+
+  void seekForward({int seconds = 10}) {
+    seekTo(state.position + Duration(seconds: seconds));
+  }
+
+  void seekBackward({int seconds = 10}) {
+    final target = state.position - Duration(seconds: seconds);
+    seekTo(target < Duration.zero ? Duration.zero : target);
+  }
+
+  Future<void> changeSpeed(double speed) async {
+    state = state.copyWith(speed: speed);
+    await _kernel.setRateFor(_ownerId, speed);
+  }
+
+  void setPlayMode(TvPlayMode mode) {
+    state = state.copyWith(playMode: mode);
+  }
+
+  Future<void> changeQuality(int targetQn) async {
+    final video = state.currentVideo;
+    if (video == null || video.bvid.isEmpty || video.cid <= 0) return;
+    if (targetQn == state.currentQn) return;
+    final resumePos = state.position;
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final playInfo = await _playerRepository.fetchPlayUrl(
+        bvid: video.bvid,
+        cid: video.cid,
+        qn: targetQn,
+      );
+      if (_isDisposed) return;
+      await _storageService.setPreferredQuality(playInfo.currentQn);
+      state = state.copyWith(
+        currentPlayUrl: playInfo.playUrl,
+        currentAudioUrl: playInfo.audioUrl,
+        currentQn: playInfo.currentQn,
+        qualities: playInfo.qualities,
+      );
+      await _setupController(
+        playInfo.playUrl,
+        audioUrl: playInfo.audioUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
+        targetQn: playInfo.currentQn,
+        startPosition: resumePos,
+        videoWidth: playInfo.width,
+        videoHeight: playInfo.height,
+      );
+    } catch (e) {
+      if (_isDisposed) return;
+      state = state.copyWith(isLoading: false, error: '切换画质失败: $e');
+    }
   }
 }
 

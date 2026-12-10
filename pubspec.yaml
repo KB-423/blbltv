@@ -1,5 +1,5 @@
 name: bili_tv
-description: "bilibilibili TV."
+description: "哔哩哔哩TV."
 version: 1.0.0+6
 
 environment:
@@ -29,6 +29,7 @@ dependencies:
   ffi: ^2.1.3
   flutter_native_splash: ^2.4.8
   qr_flutter: ^4.1.0
+  material_ui: ^1.13.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

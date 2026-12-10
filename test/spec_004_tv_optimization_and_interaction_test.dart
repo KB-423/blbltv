@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,15 +48,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('SPEC-004: TV 架构优化与大屏交互全量契约测试', () {
-    testWidgets('条款 1 & 2: 零原生裸Focus组件，全量使用 DpadFocusable 与 DpadRegion',
-        (tester) async {
+    testWidgets('条款 1 & 2: 零原生裸Focus组件，全量使用 DpadFocusable 与 DpadRegion', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
             builder: TvFocusRoot.wrap(),
-            home: const Scaffold(
-              body: TvSearchScreen(),
-            ),
+            home: const Scaffold(body: TvSearchScreen()),
           ),
         ),
       );
@@ -67,8 +64,7 @@ void main() {
       expect(find.byType(TextField), findsOneWidget);
     });
 
-    testWidgets('条款 3: 居中锁定式滚动 (TvCenterLockedScrollHelper: 焦点不动，列表动)',
-        (tester) async {
+    testWidgets('条款 3: 居中锁定式滚动 (TvCenterLockedScrollHelper: 焦点不动，列表动)', (tester) async {
       final scrollController = ScrollController();
 
       await tester.pumpWidget(
@@ -81,10 +77,7 @@ void main() {
                 itemCount: 20,
                 itemExtent: 80.0, // 每项高度 80
                 itemBuilder: (context, index) {
-                  return SizedBox(
-                    height: 80,
-                    child: Text('Item $index'),
-                  );
+                  return SizedBox(height: 80, child: Text('Item $index'));
                 },
               ),
             ),
@@ -133,8 +126,7 @@ void main() {
       scrollController.dispose();
     });
 
-    testWidgets('条款 4: TvSectionPagingView 多 DpadRegion 上下翻页动画与双向边界契约',
-        (tester) async {
+    testWidgets('条款 4: TvSectionPagingView 多 DpadRegion 上下翻页动画与双向边界契约', (tester) async {
       int changedPage = 0;
 
       await tester.pumpWidget(
@@ -146,17 +138,11 @@ void main() {
               sections: [
                 Container(
                   key: const ValueKey('Section_0'),
-                  child: TvFocusable(
-                    autofocus: true,
-                    child: const Text('Section 0 Content'),
-                  ),
+                  child: TvFocusable(autofocus: true, child: const Text('Section 0 Content')),
                 ),
                 Container(
                   key: const ValueKey('Section_1'),
-                  child: TvFocusable(
-                    autofocus: true,
-                    child: const Text('Section 1 Content'),
-                  ),
+                  child: TvFocusable(autofocus: true, child: const Text('Section 1 Content')),
                 ),
               ],
             ),
@@ -186,9 +172,7 @@ void main() {
 
     test('条款 5: 频道分区真实独立分页与 loadMore 状态流转', () async {
       final container = ProviderContainer(
-        overrides: [
-          channelRepositoryProvider.overrideWithValue(_FakeChannelRepository()),
-        ],
+        overrides: [channelRepositoryProvider.overrideWithValue(_FakeChannelRepository())],
       );
       addTearDown(container.dispose);
 
@@ -237,10 +221,7 @@ void main() {
             authProvider.overrideWith(() => _FakeAuthNotifier(loggedState)),
             userHistoryProvider.overrideWith((ref) => Future.value(const [])),
           ],
-          child: MaterialApp(
-            builder: TvFocusRoot.wrap(),
-            home: const TvUserScreen(),
-          ),
+          child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvUserScreen()),
         ),
       );
       await tester.pump();

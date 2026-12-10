@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,9 +36,7 @@ class _StaticSearchNotifier extends SearchNotifier {
 }
 
 void main() {
-  testWidgets('rapid history-search route switching keeps focus operable', (
-    tester,
-  ) async {
+  testWidgets('rapid history-search route switching keeps focus operable', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -76,13 +74,11 @@ void main() {
           routes: [
             GoRoute(
               path: RoutePaths.search,
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: TvSearchScreen()),
+              pageBuilder: (context, state) => const NoTransitionPage(child: TvSearchScreen()),
             ),
             GoRoute(
               path: RoutePaths.user,
-              pageBuilder: (context, state) =>
-                  const NoTransitionPage(child: TvUserScreen()),
+              pageBuilder: (context, state) => const NoTransitionPage(child: TvUserScreen()),
             ),
           ],
         ),
@@ -93,10 +89,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(
-          builder: TvFocusRoot.wrap(),
-          routerConfig: router,
-        ),
+        child: MaterialApp.router(builder: TvFocusRoot.wrap(), routerConfig: router),
       ),
     );
     await tester.pump();
@@ -116,20 +109,14 @@ void main() {
 
     expect(
       focusTrail.last,
-      'SearchInput',
-      reason:
-          '$focusTrail; path=${router.routerDelegate.currentConfiguration.uri}; '
-          'search=${find.byType(TvSearchScreen).evaluate().length}; '
-          'topbar=${find.byType(TvTopHeader).evaluate().length}; '
-          'topSearchCanFocus=${container.read(navRailFocusServiceProvider).searchFocusNode.canRequestFocus}; '
-          'topSearchContext=${container.read(navRailFocusServiceProvider).searchFocusNode.context != null}; '
-          'ancestors=${_focusAncestors(container.read(navRailFocusServiceProvider).searchFocusNode)}',
+      'TopSearchAction',
+      reason: '$focusTrail; path=${router.routerDelegate.currentConfiguration.uri}',
     );
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
-    expect(FocusManager.instance.primaryFocus, isNotNull);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
   });
 }
 

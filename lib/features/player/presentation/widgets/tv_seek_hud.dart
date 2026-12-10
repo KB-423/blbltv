@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/utils/formatters.dart';
@@ -22,10 +22,7 @@ class TvSeekHUD extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = TvDesignSystem.of(context);
     final double progress = duration.inMilliseconds > 0
-        ? (targetPosition.inMilliseconds / duration.inMilliseconds).clamp(
-            0.0,
-            1.0,
-          )
+        ? (targetPosition.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
 
     return Center(
@@ -50,9 +47,7 @@ class TvSeekHUD extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  isForward
-                      ? Icons.fast_forward_rounded
-                      : Icons.fast_rewind_rounded,
+                  isForward ? Icons.fast_forward_rounded : Icons.fast_rewind_rounded,
                   color: tokens.accent,
                   size: 30,
                 ),

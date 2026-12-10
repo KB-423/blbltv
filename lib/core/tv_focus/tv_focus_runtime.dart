@@ -43,6 +43,7 @@ class _TvTargetRecord {
   final FocusNode node;
   final String stableKey;
   final double? focusOrder;
+  final int? lazyIndex;
   final Object token;
   final TvFocusRequester? requester;
   final TvFocusGroupController? parentGroup;
@@ -55,6 +56,7 @@ class _TvTargetRecord {
     required this.node,
     required this.stableKey,
     required this.focusOrder,
+    required this.lazyIndex,
     required this.token,
     required this.requester,
     required this.parentGroup,
@@ -128,6 +130,7 @@ class TvFocusRuntime
   final Map<Object, _TvTargetRecord> _targetsByToken = {};
   final Map<FocusNode, _TvTargetRecord> _targetsByNode = {};
   final Map<String, String> _memoryByGroup = {};
+  final Map<String, int> _memoryIndexByGroup = {};
   final Map<String, Rect> _rectByGroup = {};
   final Map<Object, _TvFocusOrigin> _originByModalToken = {};
   final ListQueue<TvFocusEvent> _recentEvents = ListQueue<TvFocusEvent>();
@@ -139,6 +142,7 @@ class TvFocusRuntime
   int _scrollGeneration = 0;
   TvFocusReason _pendingReason = TvFocusReason.programmatic;
   _TvTargetRecord? _lastFocusedTarget;
+  FocusNode? _lastEnsuredVisibleNode;
   bool _recoveryScheduled = false;
   bool _scopeEntryScheduled = false;
   bool _active = false;
@@ -195,7 +199,7 @@ class TvFocusRuntime
     );
     _scopesByToken[token] = record;
     _scopesByNode[scope.focusScopeNode] = record;
-    if (scope.focusActive && scope.focusCapturesFocus) {
+    if (scope.focusActive && (scope.focusCapturesFocus || !scope.focusIsRoot)) {
       _originByModalToken.putIfAbsent(token, _captureOrigin);
     }
     _scheduleEnsureScopeFocus();
@@ -264,6 +268,7 @@ class TvFocusRuntime
     required FocusNode node,
     required String stableKey,
     required double? focusOrder,
+    int? lazyIndex,
     required TvFocusRequester? requester,
     required TvFocusGroupController? parentGroup,
     required TvFocusScopeController? ownerScope,
@@ -276,6 +281,7 @@ class TvFocusRuntime
       node: node,
       stableKey: stableKey,
       focusOrder: focusOrder,
+      lazyIndex: lazyIndex,
       token: token,
       requester: requester,
       parentGroup: parentGroup,
@@ -305,6 +311,7 @@ class TvFocusRuntime
     Object token, {
     Map<TraversalDirection, TvFocusRedirect>? focusProperties,
     double? focusOrder,
+    int? lazyIndex,
     TvFocusScrollPolicy? scrollPolicy,
     bool Function()? enabled,
   }) {
@@ -314,6 +321,7 @@ class TvFocusRuntime
       node: old.node,
       stableKey: old.stableKey,
       focusOrder: focusOrder ?? old.focusOrder,
+      lazyIndex: lazyIndex ?? old.lazyIndex,
       token: old.token,
       requester: old.requester,
       parentGroup: old.parentGroup,
@@ -645,8 +653,12 @@ class TvFocusRuntime
         continue;
       }
       final entry = _previewGroupEntry(child, direction: null, origin: null);
-      final rect = entry == null ? null : _rectOf(entry);
-      if (entry == null || rect == null || !_canRequest(entry)) continue;
+      final canMaterialize = child.handle.focusMaterializeItem != null;
+      // 组候选框必须优先使用组容器自身边界（例如整行 TvLazyRow 宽度），
+      // 防止某行横向移动几张卡片后再按上/下时因单卡 X 轴错位导致跨行失焦。
+      final rect = _rectOf(child.node) ?? (entry == null ? null : _rectOf(entry));
+      if (rect == null) continue;
+      if ((entry == null || !_canRequest(entry)) && !canMaterialize) continue;
       result.add(
         _TvCandidateMove(
           TvFocusCandidate(
@@ -691,8 +703,10 @@ class TvFocusRuntime
         continue;
       }
       final entry = _previewGroupEntry(group, direction: null, origin: null);
-      final rect = entry == null ? null : _rectOf(entry);
-      if (entry == null || rect == null || !_canRequest(entry)) continue;
+      final canMaterialize = group.handle.focusMaterializeItem != null;
+      final rect = _rectOf(group.node) ?? (entry == null ? null : _rectOf(entry));
+      if (rect == null) continue;
+      if ((entry == null || !_canRequest(entry)) && !canMaterialize) continue;
       result.add(
         _TvCandidateMove(
           TvFocusCandidate(
@@ -847,6 +861,34 @@ class TvFocusRuntime
     )?.payload;
   }
 
+  bool focusGroupByKey(
+    String stableKey, {
+    TraversalDirection direction = TraversalDirection.down,
+    TvFocusReason reason = TvFocusReason.programmatic,
+  }) {
+    final active = _activeScope;
+    for (final group in _groupsByToken.values) {
+      if (group.stableKey == stableKey &&
+          (active == null || identical(_scopeForGroup(group), active))) {
+        final origin = FocusManager.instance.primaryFocus;
+        if (origin == null) return _requestGroup(group, reason: reason);
+        return _focusGroupEntry(
+          group,
+          direction: direction,
+          origin: origin,
+          reason: reason,
+        );
+      }
+    }
+    return false;
+  }
+
+  void clearGroupMemory(String memoryKey) {
+    _memoryByGroup.remove(memoryKey);
+    _memoryIndexByGroup.remove(memoryKey);
+    _rectByGroup.remove(memoryKey);
+  }
+
   bool _focusGroupEntry(
     _TvGroupRecord group, {
     required TraversalDirection direction,
@@ -859,13 +901,86 @@ class TvFocusRuntime
     if (enterRedirect.isTarget) {
       return _resolveAndRequestTarget(enterRedirect.target, reason: reason);
     }
+
+    // 对齐 Compose for TV focusRestorer + LazyListState：
+    // 若记忆的目标项已被懒加载列表回收，优先通过常驻的 LazyListState 驱动滚动复原。
+    final materialize = group.handle.focusMaterializeItem;
+    if (materialize != null &&
+        group.handle.focusEnterBehavior == TvEnterBehavior.restore) {
+      final memoryKey = _memoryKey(group);
+      final rememberedKey = _memoryByGroup[memoryKey];
+      final rememberedIndex = _memoryIndexByGroup[memoryKey];
+      if (rememberedKey != null && rememberedIndex != null) {
+        final mountedRemembered = _findMountedTargetInGroup(
+          group,
+          rememberedKey,
+        );
+        if (mountedRemembered != null) {
+          return _requestNode(mountedRemembered, reason: reason);
+        }
+        final generation = ++_scrollGeneration;
+        materialize(rememberedIndex);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!_active || generation != _scrollGeneration) return;
+          final restored = _findMountedTargetInGroup(group, rememberedKey);
+          if (restored != null) {
+            _requestNode(restored, reason: reason);
+            return;
+          }
+          final fallback = _previewGroupEntry(
+            group,
+            direction: direction,
+            origin: origin,
+          );
+          if (fallback != null) {
+            _requestNode(fallback, reason: reason);
+          }
+        });
+        return true;
+      }
+    }
+
     final entry = _previewGroupEntry(
       group,
       direction: direction,
       origin: origin,
     );
-    if (entry == null) return false;
-    return _requestNode(entry, reason: reason);
+    if (entry != null) {
+      return _requestNode(entry, reason: reason);
+    }
+
+    // 无任何已挂载入口但具备懒加载驱动时，兜底滚回第 0 项并于下一帧落焦
+    if (materialize != null) {
+      final generation = ++_scrollGeneration;
+      materialize(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_active || generation != _scrollGeneration) return;
+        final fallback = _previewGroupEntry(
+          group,
+          direction: direction,
+          origin: origin,
+        );
+        if (fallback != null) {
+          _requestNode(fallback, reason: reason);
+        }
+      });
+      return true;
+    }
+    return false;
+  }
+
+  FocusNode? _findMountedTargetInGroup(
+    _TvGroupRecord group,
+    String targetKey,
+  ) {
+    for (final target in _directTargets(group)) {
+      if (target.stableKey == targetKey &&
+          target.isEnabled &&
+          _canRequest(target.node)) {
+        return target.node;
+      }
+    }
+    return null;
   }
 
   bool? _applyRedirect(TvFocusRedirect redirect, TraversalDirection direction) {
@@ -956,6 +1071,7 @@ class TvFocusRuntime
     _pendingReason = reason;
     target.node.requestFocus();
     if (target.scrollPolicy == TvFocusScrollPolicy.ensureVisible) {
+      _lastEnsuredVisibleNode = target.node;
       _ensureNodeVisible(target.node);
     }
     return true;
@@ -1145,10 +1261,6 @@ class TvFocusRuntime
     if (nodeBox is! RenderBox || !nodeBox.attached || !nodeBox.hasSize) {
       return;
     }
-    final nodeRect = MatrixUtils.transformRect(
-      nodeBox.getTransformTo(null),
-      Offset.zero & nodeBox.size,
-    );
 
     BuildContext? searchContext = context;
     RenderBox targetBox = nodeBox;
@@ -1162,6 +1274,10 @@ class TvFocusRuntime
         final viewportRect = MatrixUtils.transformRect(
           scrollableBox.getTransformTo(null),
           Offset.zero & scrollableBox.size,
+        );
+        final targetRect = MatrixUtils.transformRect(
+          targetBox.getTransformTo(null),
+          Offset.zero & targetBox.size,
         );
         final vertical =
             scrollable.axisDirection == AxisDirection.down ||
@@ -1177,10 +1293,10 @@ class TvFocusRuntime
           );
         } else {
           final needsScroll = vertical
-              ? nodeRect.top < viewportRect.top + 12.0 ||
-                    nodeRect.bottom > viewportRect.bottom - 12.0
-              : nodeRect.left < viewportRect.left + 12.0 ||
-                    nodeRect.right > viewportRect.right - 12.0;
+              ? targetRect.top < viewportRect.top + 12.0 ||
+                    targetRect.bottom > viewportRect.bottom - 12.0
+              : targetRect.left < viewportRect.left + 12.0 ||
+                    targetRect.right > viewportRect.right - 12.0;
           if (needsScroll) {
             scrollable.position.ensureVisible(
               targetBox,
@@ -1223,6 +1339,11 @@ class TvFocusRuntime
     if (identical(previous?.node, target.node)) return;
     _lastFocusedTarget = target;
     _updateMemory(target);
+    if (target.scrollPolicy == TvFocusScrollPolicy.ensureVisible &&
+        !identical(_lastEnsuredVisibleNode, target.node)) {
+      _ensureNodeVisible(target.node);
+    }
+    _lastEnsuredVisibleNode = null;
 
     final group = _groupForNode(target.node);
     final scope = _scopeForNode(target.node);
@@ -1248,6 +1369,17 @@ class TvFocusRuntime
       final childKey = _directChildKey(group, childNode);
       if (childKey != null) {
         _memoryByGroup[memoryKey] = childKey;
+        final childTarget = _targetForNode(childNode);
+        final rememberedIndex = childTarget?.lazyIndex ??
+            ((childTarget?.focusOrder != null &&
+                    childTarget!.focusOrder! >= 0 &&
+                    childTarget.focusOrder! ==
+                        childTarget.focusOrder!.roundToDouble())
+                ? childTarget.focusOrder!.round()
+                : null);
+        if (rememberedIndex != null) {
+          _memoryIndexByGroup[memoryKey] = rememberedIndex;
+        }
         final rect = _rectOf(childNode);
         if (rect != null) _rectByGroup[memoryKey] = rect;
       }

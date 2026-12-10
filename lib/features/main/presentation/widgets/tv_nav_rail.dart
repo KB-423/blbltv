@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,11 +15,7 @@ class NavRailItem {
   final IconData icon;
   final String path;
 
-  const NavRailItem({
-    required this.title,
-    required this.icon,
-    required this.path,
-  });
+  const NavRailItem({required this.title, required this.icon, required this.path});
 }
 
 /// TV 左侧悬浮折叠微光侧边导轨 (Apple TV Liquid Glass 选项 B)
@@ -37,41 +33,13 @@ class _TvNavRailState extends ConsumerState<TvNavRail> {
   final TvLazyListState _listState = TvLazyListState(estimatedItemExtent: 48);
 
   static const List<NavRailItem> items = [
-    NavRailItem(
-      title: '推荐',
-      icon: Icons.recommend_rounded,
-      path: RoutePaths.home,
-    ),
-    NavRailItem(
-      title: '热门',
-      icon: Icons.local_fire_department_rounded,
-      path: RoutePaths.popular,
-    ),
-    NavRailItem(
-      title: '直播',
-      icon: Icons.sensors_rounded,
-      path: RoutePaths.live,
-    ),
-    NavRailItem(
-      title: '追番',
-      icon: Icons.movie_filter_rounded,
-      path: RoutePaths.bangumi,
-    ),
-    NavRailItem(
-      title: '搜索',
-      icon: Icons.search_rounded,
-      path: RoutePaths.search,
-    ),
-    NavRailItem(
-      title: '我的',
-      icon: Icons.account_circle_rounded,
-      path: RoutePaths.user,
-    ),
-    NavRailItem(
-      title: '设置',
-      icon: Icons.settings_rounded,
-      path: RoutePaths.settings,
-    ),
+    NavRailItem(title: '推荐', icon: Icons.recommend_rounded, path: RoutePaths.home),
+    NavRailItem(title: '热门', icon: Icons.local_fire_department_rounded, path: RoutePaths.popular),
+    NavRailItem(title: '直播', icon: Icons.sensors_rounded, path: RoutePaths.live),
+    NavRailItem(title: '追番', icon: Icons.movie_filter_rounded, path: RoutePaths.bangumi),
+    NavRailItem(title: '搜索', icon: Icons.search_rounded, path: RoutePaths.search),
+    NavRailItem(title: '我的', icon: Icons.account_circle_rounded, path: RoutePaths.user),
+    NavRailItem(title: '设置', icon: Icons.settings_rounded, path: RoutePaths.settings),
   ];
 
   @override
@@ -94,10 +62,7 @@ class _TvNavRailState extends ConsumerState<TvNavRail> {
       borderOpacity: 0.32,
       borderWidth: 1.0,
       borderRadius: BorderRadius.circular(24),
-      padding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 8 : 10,
-        vertical: isCompact ? 16 : 20,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 10, vertical: isCompact ? 16 : 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -107,11 +72,7 @@ class _TvNavRailState extends ConsumerState<TvNavRail> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.tv_rounded,
-                  color: Colors.white,
-                  size: isCompact ? 20 : 22,
-                ),
+                Icon(Icons.tv_rounded, color: Colors.white, size: isCompact ? 20 : 22),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -143,8 +104,7 @@ class _TvNavRailState extends ConsumerState<TvNavRail> {
                   final item = items[index];
                   final isSelected = widget.currentPath.startsWith(item.path);
                   final isUserTab = item.path == RoutePaths.user;
-                  final isLoggedIn =
-                      authState.isLoggedIn && authState.user != null;
+                  final isLoggedIn = authState.isLoggedIn && authState.user != null;
 
                   final displayTitle = (isUserTab && isLoggedIn)
                       ? authState.user!.uname
@@ -197,9 +157,7 @@ class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
     super.initState();
     if (widget.isSelected) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref
-            .read(navRailFocusServiceProvider)
-            .registerSelectedRequester(_requester);
+        ref.read(navRailFocusServiceProvider).registerSelectedRequester(_requester);
       });
     }
   }
@@ -208,9 +166,7 @@ class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
   void didUpdateWidget(covariant _TvNavRailTile oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isSelected && !oldWidget.isSelected) {
-      ref
-          .read(navRailFocusServiceProvider)
-          .registerSelectedRequester(_requester);
+      ref.read(navRailFocusServiceProvider).registerSelectedRequester(_requester);
     }
   }
 
@@ -237,18 +193,13 @@ class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
         }
         return false;
       },
-      padding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 10 : 12,
-        vertical: 6,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 12, vertical: 6),
       style: TvSurfaceDefaults.colors(TvMaterialTheme.of(context)),
       child: SizedBox(
         height: isCompact ? 30 : 34,
         child: Row(
           children: [
-            if (widget.isUserTab &&
-                widget.isLoggedIn &&
-                widget.avatarUrl.isNotEmpty)
+            if (widget.isUserTab && widget.isLoggedIn && widget.avatarUrl.isNotEmpty)
               Container(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
@@ -261,19 +212,14 @@ class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
                   child: SizedBox(
                     width: isCompact ? 20 : 22,
                     height: isCompact ? 20 : 22,
-                    child: TvImage(
-                      imageUrl: widget.avatarUrl,
-                      fit: BoxFit.cover,
-                    ),
+                    child: TvImage(imageUrl: widget.avatarUrl, fit: BoxFit.cover),
                   ),
                 ),
               )
             else
               Icon(
                 widget.item.icon,
-                color: widget.isSelected
-                    ? Colors.white
-                    : const Color(0x9AFFFFFF),
+                color: widget.isSelected ? Colors.white : const Color(0x9AFFFFFF),
                 size: isCompact ? 19 : 21,
               ),
             SizedBox(width: isCompact ? 10 : 12),
@@ -283,13 +229,9 @@ class _TvNavRailTileState extends ConsumerState<_TvNavRailTile> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: widget.isSelected
-                      ? Colors.white
-                      : const Color(0x9AFFFFFF),
+                  color: widget.isSelected ? Colors.white : const Color(0x9AFFFFFF),
                   fontSize: isCompact ? 13.5 : 14.5,
-                  fontWeight: widget.isSelected
-                      ? FontWeight.w600
-                      : FontWeight.w400,
+                  fontWeight: widget.isSelected ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
             ),

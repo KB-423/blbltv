@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,13 +29,8 @@ class _TvHistoryTabState extends ConsumerState<TvHistoryTab> {
   FocusNode _focusNodeFor(UserHistoryItem item, int index) {
     final identity = item.bvid.isNotEmpty
         ? item.bvid
-        : (item.seasonId > 0
-              ? 'pgc_${item.seasonId}_${item.epId}'
-              : 'history.$index');
-    return _focusNodes.putIfAbsent(
-      identity,
-      () => FocusNode(debugLabel: 'HistoryRow_$identity'),
-    );
+        : (item.seasonId > 0 ? 'pgc_${item.seasonId}_${item.epId}' : 'history.$index');
+    return _focusNodes.putIfAbsent(identity, () => FocusNode(debugLabel: 'HistoryRow_$identity'));
   }
 
   @override
@@ -53,10 +48,8 @@ class _TvHistoryTabState extends ConsumerState<TvHistoryTab> {
 
     return historyAsync.when(
       loading: () => const TvLoadingView(message: '正在加载观看历史...'),
-      error: (error, _) => TvErrorView(
-        error: error.toString(),
-        onRetry: () => ref.invalidate(userHistoryProvider),
-      ),
+      error: (error, _) =>
+          TvErrorView(error: error.toString(), onRetry: () => ref.invalidate(userHistoryProvider)),
       data: (items) {
         if (items.isEmpty) {
           return const TvEmptyView(message: '暂无观看历史记录');
@@ -108,13 +101,11 @@ class _HistoryList extends StatelessWidget {
             ? (item.progress / item.duration).clamp(0.0, 1.0)
             : 0.0;
         return _HistoryRow(
-          key: ValueKey(
-            item.bvid.isNotEmpty ? item.bvid : 'history.roster.$index',
-          ),
+          key: ValueKey(item.bvid.isNotEmpty ? item.bvid : 'history.roster.$index'),
           item: item,
           progress: progressRatio,
           focusNode: nodeForItem(item, index),
-          autofocus: index == 0,
+          autofocus: false,
           onSelect: () => onSelect(item),
         );
       },
@@ -141,13 +132,8 @@ class _HistoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = TvMaterialTheme.of(context);
-    final author = item.authorName.isNotEmpty
-        ? item.authorName
-        : 'Bilibili 创作者';
-    final progressLabel = Formatters.formatProgress(
-      item.progress,
-      item.duration,
-    );
+    final author = item.authorName.isNotEmpty ? item.authorName : 'Bilibili 创作者';
+    final progressLabel = Formatters.formatProgress(item.progress, item.duration);
     final viewedAtLabel = Formatters.formatDateTime(item.viewAt);
     final semanticsLabel = [
       item.title,
@@ -213,10 +199,7 @@ class _HistoryThumbnail extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      tokens.canvas.withValues(alpha: 0.70),
-                    ],
+                    colors: [Colors.transparent, tokens.canvas.withValues(alpha: 0.70)],
                     stops: const [0.58, 1.0],
                   ),
                 ),
@@ -247,9 +230,7 @@ class _HistoryThumbnail extends StatelessWidget {
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
                     widthFactor: progress,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(gradient: tokens.brandGlow),
-                    ),
+                    child: DecoratedBox(decoration: BoxDecoration(gradient: tokens.brandGlow)),
                   ),
                 ),
               ),
@@ -288,10 +269,7 @@ class _HistoryCopy extends StatelessWidget {
     final supportingColor = TvInteractiveContent.color(
       context,
       idle: tokens.textSecondary,
-      focused: Color.alphaBlend(
-        tokens.textMuted.withValues(alpha: 0.56),
-        tokens.canvas,
-      ),
+      focused: Color.alphaBlend(tokens.textMuted.withValues(alpha: 0.56), tokens.canvas),
       selected: tokens.textSecondary,
     );
     final statusColor = TvInteractiveContent.color(
@@ -331,10 +309,7 @@ class _HistoryCopy extends StatelessWidget {
             ),
             if (viewedAtLabel.isNotEmpty) ...[
               const SizedBox(width: 12),
-              Text(
-                viewedAtLabel,
-                style: TextStyle(color: supportingColor, fontSize: 11.5),
-              ),
+              Text(viewedAtLabel, style: TextStyle(color: supportingColor, fontSize: 11.5)),
             ],
           ],
         ),
@@ -345,19 +320,12 @@ class _HistoryCopy extends StatelessWidget {
               Container(
                 width: 6,
                 height: 6,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
               ),
             if (progress > 0 && progress < 1) const SizedBox(width: 7),
             Text(
               progressLabel,
-              style: TextStyle(
-                color: statusColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
+              style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -385,18 +353,10 @@ class _HistoryAction extends StatelessWidget {
         children: [
           Text(
             '继续观看',
-            style: TextStyle(
-              color: contentColor,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: contentColor, fontSize: 12, fontWeight: FontWeight.w600),
           ),
           const SizedBox(width: 8),
-          Icon(
-            Icons.play_circle_outline_rounded,
-            color: contentColor,
-            size: 24,
-          ),
+          Icon(Icons.play_circle_outline_rounded, color: contentColor, size: 24),
         ],
       ),
     );

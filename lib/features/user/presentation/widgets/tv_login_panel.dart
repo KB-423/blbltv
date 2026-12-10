@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -13,8 +13,9 @@ import '../providers/auth_provider.dart';
 /// 2. 深度自适应电视屏幕比例，使用紧凑弹性布局避免文字组件挤压溢出
 class TvLoginPanel extends ConsumerStatefulWidget {
   final FocusNode? refreshFocusNode;
+  final bool autofocus;
 
-  const TvLoginPanel({super.key, this.refreshFocusNode});
+  const TvLoginPanel({super.key, this.refreshFocusNode, this.autofocus = false});
 
   @override
   ConsumerState<TvLoginPanel> createState() => _TvLoginPanelState();
@@ -125,11 +126,7 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(
-                                      Icons.refresh_rounded,
-                                      size: 36,
-                                      color: Color(0xFFF8F9FC),
-                                    ),
+                                    Icon(Icons.refresh_rounded, size: 36, color: Color(0xFFF8F9FC)),
                                     SizedBox(height: 6),
                                     Text(
                                       '二维码已过期',
@@ -151,14 +148,10 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
 
                   // 扫码状态提示
                   Text(
-                    authState.qrMessage.isNotEmpty
-                        ? authState.qrMessage
-                        : '请使用 哔哩哔哩手机客户端 扫码登录',
+                    authState.qrMessage.isNotEmpty ? authState.qrMessage : '请使用 哔哩哔哩手机客户端 扫码登录',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: authState.isQrExpired
-                          ? tokens.warning
-                          : tokens.textPrimary,
+                      color: authState.isQrExpired ? tokens.warning : tokens.textPrimary,
                       fontSize: isCompact ? 13.5 : 15,
                       fontWeight: FontWeight.w600,
                     ),
@@ -179,9 +172,8 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                     stableKey: 'user.login.refreshQr',
                     focusNode: widget.refreshFocusNode,
                     variant: TvButtonVariant.text,
-                    autofocus: true,
-                    onClick: () =>
-                        ref.read(authProvider.notifier).startQrLogin(),
+                    autofocus: widget.autofocus,
+                    onClick: () => ref.read(authProvider.notifier).startQrLogin(),
                     leading: const Icon(Icons.refresh_rounded, size: 16),
                     child: const Text('刷新二维码'),
                   ),

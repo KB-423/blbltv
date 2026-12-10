@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/tv_design_system.dart';
 import '../core/tv_ui/tv_ui.dart';
@@ -121,10 +121,7 @@ class _StatusPanel extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 560),
       padding: const EdgeInsetsDirectional.fromSTEB(34, 30, 34, 30),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          tokens.glassStrong,
-          tokens.canvas.withValues(alpha: 0.34),
-        ),
+        color: Color.alphaBlend(tokens.glassStrong, tokens.canvas.withValues(alpha: 0.34)),
         borderRadius: tokens.panelRadius,
         border: Border.all(color: tokens.hairline),
       ),
@@ -135,10 +132,7 @@ class _StatusPanel extends StatelessWidget {
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              color: Color.alphaBlend(
-                iconColor.withValues(alpha: 0.13),
-                tokens.glass,
-              ),
+              color: Color.alphaBlend(iconColor.withValues(alpha: 0.13), tokens.glass),
               borderRadius: tokens.cardRadius,
               border: Border.all(color: iconColor.withValues(alpha: 0.26)),
             ),
@@ -148,21 +142,13 @@ class _StatusPanel extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: tokens.textPrimary,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(color: tokens.textPrimary, fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 9),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: tokens.textSecondary,
-              fontSize: 14,
-              height: 1.45,
-            ),
+            style: TextStyle(color: tokens.textSecondary, fontSize: 14, height: 1.45),
           ),
           if (action != null) ...[const SizedBox(height: 22), action!],
         ],

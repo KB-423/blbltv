@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player/rail_video_binding.dart';
@@ -90,8 +90,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
     final targetIdx = resolved >= 0 ? resolved : 0;
     final targetVideo = videos[targetIdx];
     final immediateNode = _getCardFocusNode(targetVideo);
-    if (immediateNode.context?.mounted == true &&
-        immediateNode.canRequestFocus) {
+    if (immediateNode.context?.mounted == true && immediateNode.canRequestFocus) {
       immediateNode.requestFocus();
       return true;
     }
@@ -140,13 +139,10 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || generation != _navigationGeneration) return;
         final latestVideos = ref.read(homeFeedProvider).videos;
-        final latestIndex = latestVideos.indexWhere(
-          (video) => video.bvid == targetVideo.bvid,
-        );
+        final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
         if (latestIndex < 0) return;
         final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
-        if (latestNode.context?.mounted != true ||
-            !latestNode.canRequestFocus) {
+        if (latestNode.context?.mounted != true || !latestNode.canRequestFocus) {
           if (attempt < 6) {
             attemptFocus(attempt + 1);
           }
@@ -177,8 +173,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
   }
 
   bool _moveCardFocus(int fallbackIndex, TraversalDirection direction) {
-    if (direction != TraversalDirection.up &&
-        direction != TraversalDirection.down) {
+    if (direction != TraversalDirection.up && direction != TraversalDirection.down) {
       return false;
     }
     ref.read(recommendPlayerProvider.notifier).resetIdleTimer();
@@ -188,8 +183,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
         ? fallbackIndex
         : videos.indexWhere((video) => video.bvid == _focusedBvid);
     final currentIndex = focusedIndex < 0 ? fallbackIndex : focusedIndex;
-    final targetIndex =
-        currentIndex + (direction == TraversalDirection.down ? 1 : -1);
+    final targetIndex = currentIndex + (direction == TraversalDirection.down ? 1 : -1);
 
     if (targetIndex < 0) return false;
     if (targetIndex >= videos.length) {
@@ -211,13 +205,10 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || generation != _navigationGeneration) return;
         final latestVideos = ref.read(homeFeedProvider).videos;
-        final latestIndex = latestVideos.indexWhere(
-          (video) => video.bvid == targetVideo.bvid,
-        );
+        final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
         if (latestIndex < 0) return;
         final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
-        if (latestNode.context?.mounted != true ||
-            !latestNode.canRequestFocus) {
+        if (latestNode.context?.mounted != true || !latestNode.canRequestFocus) {
           if (attempt < 6) {
             attemptFocus(attempt + 1);
           }
@@ -233,20 +224,14 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
     return true;
   }
 
-  void _handleVideoWindowChange(
-    List<VideoItemModel> previous,
-    List<VideoItemModel> next,
-  ) {
+  void _handleVideoWindowChange(List<VideoItemModel> previous, List<VideoItemModel> next) {
     if (previous.isEmpty || next.isEmpty) return;
     final retainedBvids = next.map((video) => video.bvid).toSet();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final focusedNode = _focusedBvid == null
-          ? null
-          : _cardFocusNodes[_focusedBvid!];
+      final focusedNode = _focusedBvid == null ? null : _cardFocusNodes[_focusedBvid!];
       for (final entry in _cardFocusNodes.entries.toList()) {
-        if (retainedBvids.contains(entry.key) ||
-            identical(entry.value, focusedNode)) {
+        if (retainedBvids.contains(entry.key) || identical(entry.value, focusedNode)) {
           continue;
         }
         _cardFocusNodes.remove(entry.key);
@@ -254,8 +239,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       }
     });
 
-    final anchorBvid =
-        _focusedBvid ?? ref.read(recommendPlayerProvider).currentVideo?.bvid;
+    final anchorBvid = _focusedBvid ?? ref.read(recommendPlayerProvider).currentVideo?.bvid;
     if (anchorBvid == null || !_scrollController.hasClients) return;
     final oldIndex = previous.indexWhere((video) => video.bvid == anchorBvid);
     final newIndex = next.indexWhere((video) => video.bvid == anchorBvid);
@@ -277,9 +261,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
     );
     final generation = ++_windowGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          generation != _windowGeneration ||
-          !_scrollController.hasClients) {
+      if (!mounted || generation != _windowGeneration || !_scrollController.hasClients) {
         return;
       }
       final focusedNode = _cardFocusNodes[anchorBvid];
@@ -304,9 +286,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
     try {
       final registration = _contentFocusRegistration;
       if (registration != null) {
-        ref
-            .read(navRailFocusServiceProvider)
-            .unregisterContentFocusCallback(registration);
+        ref.read(navRailFocusServiceProvider).unregisterContentFocusCallback(registration);
       }
     } catch (_) {}
     _scrollController.removeListener(_onScroll);
@@ -322,9 +302,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
     final tokens = TvDesignSystem.of(context);
     final feedState = ref.watch(homeFeedProvider);
     final currentIndex = ref.watch(recommendCurrentIndexProvider);
-    final currentVideo = ref.watch(
-      recommendPlayerProvider.select((s) => s.currentVideo),
-    );
+    final currentVideo = ref.watch(recommendPlayerProvider.select((s) => s.currentVideo));
     final hasCompletedColdBoot = ref.watch(
       recommendPlayerProvider.select((s) => s.hasCompletedColdBootFocus),
     );
@@ -338,21 +316,21 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
     });
 
     // [SPEC-001 & SPEC-010] 纯享模式或控制层退出回到导轨时，立即居中并精确落焦到当前播放项
-    ref.listen(
-      recommendPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)),
-      (prev, next) {
-        final (prevPure, prevControls) = prev ?? (false, false);
-        final (nextPure, nextControls) = next;
-        if ((prevPure || prevControls) && !nextPure && !nextControls) {
-          _prealignGeneration++;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              _focusCurrentCard(jumpFirst: true);
-            }
-          });
-        }
-      },
-    );
+    ref.listen(recommendPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)), (
+      prev,
+      next,
+    ) {
+      final (prevPure, prevControls) = prev ?? (false, false);
+      final (nextPure, nextControls) = next;
+      if ((prevPure || prevControls) && !nextPure && !nextControls) {
+        _prealignGeneration++;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _focusCurrentCard(jumpFirst: true);
+          }
+        });
+      }
+    });
 
     // [SPEC-010] 导轨隐匿期间（纯享切台/控制层打开）提前预对齐滚动位置，确保唤出时即处于目标居中态
     ref.listen(recommendCurrentIndexProvider, (prev, nextIdx) {
@@ -411,11 +389,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
         duration: resolveTvMotion(context, tokens.motionMedium),
         curve: tokens.enterCurve,
         width: 344,
-        margin: EdgeInsetsDirectional.only(
-          start: tokens.pageInset - 12,
-          top: 4,
-          bottom: 20,
-        ),
+        margin: EdgeInsetsDirectional.only(start: tokens.pageInset - 12, top: 4, bottom: 20),
         padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,9 +421,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
                           height: 22,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              tokens.accent,
-                            ),
+                            valueColor: AlwaysStoppedAnimation<Color>(tokens.accent),
                           ),
                         ),
                       ),
@@ -502,9 +474,8 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
                         notifier.cancelAllTimers();
                         return TvFocusCoordinator.instance.focusTo(
                           TvFocusId.navRecommend,
-                          beforeFocus: () => ref
-                              .read(topBarDisplayModeProvider.notifier)
-                              .showFull(),
+                          beforeFocus: () =>
+                              ref.read(topBarDisplayModeProvider.notifier).showFull(),
                         );
                       }
                       return _moveCardFocus(index, direction);
@@ -577,10 +548,7 @@ class _RecommendRailCard extends StatelessWidget {
 }
 
 class _RecommendRailCardContent extends StatelessWidget {
-  const _RecommendRailCardContent({
-    required this.video,
-    required this.isPlaying,
-  });
+  const _RecommendRailCardContent({required this.video, required this.isPlaying});
 
   final VideoItemModel video;
   final bool isPlaying;
@@ -598,10 +566,7 @@ class _RecommendRailCardContent extends StatelessWidget {
     final ownerColor = TvInteractiveContent.color(
       context,
       idle: tokens.textSecondary,
-      focused: Color.alphaBlend(
-        tokens.textMuted.withValues(alpha: 0.56),
-        tokens.canvas,
-      ),
+      focused: Color.alphaBlend(tokens.textMuted.withValues(alpha: 0.56), tokens.canvas),
       selected: tokens.textSecondary,
     );
     return Row(
@@ -621,10 +586,7 @@ class _RecommendRailCardContent extends StatelessWidget {
               child: AnimatedContainer(
                 duration: resolveTvMotion(context, tokens.motionFast),
                 curve: tokens.enterCurve,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 5,
-                  vertical: 1.5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                 decoration: BoxDecoration(
                   color: tokens.canvas.withValues(alpha: 0.86),
                   borderRadius: tokens.pillRadius,

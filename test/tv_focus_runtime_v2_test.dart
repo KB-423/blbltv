@@ -1,7 +1,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,21 +11,9 @@ void main() {
     test('空间寻焦优先同轴候选并保持结果确定', () {
       const current = Rect.fromLTWH(0, 0, 100, 50);
       const candidates = [
-        TvFocusCandidate(
-          stableKey: 'B',
-          rect: Rect.fromLTWH(140, 0, 100, 50),
-          payload: 'B',
-        ),
-        TvFocusCandidate(
-          stableKey: 'A',
-          rect: Rect.fromLTWH(140, 0, 100, 50),
-          payload: 'A',
-        ),
-        TvFocusCandidate(
-          stableKey: 'C',
-          rect: Rect.fromLTWH(120, 180, 100, 50),
-          payload: 'C',
-        ),
+        TvFocusCandidate(stableKey: 'B', rect: Rect.fromLTWH(140, 0, 100, 50), payload: 'B'),
+        TvFocusCandidate(stableKey: 'A', rect: Rect.fromLTWH(140, 0, 100, 50), payload: 'A'),
+        TvFocusCandidate(stableKey: 'C', rect: Rect.fromLTWH(120, 180, 100, 50), payload: 'C'),
       ];
 
       final result = TvFocusSpatialResolver.findInDirection(
@@ -165,14 +153,8 @@ void main() {
                     autofocus: true,
                     child: const SizedBox(width: 200, height: 50),
                   ),
-                  TvFocusable(
-                    focusNode: second,
-                    child: const SizedBox(width: 200, height: 50),
-                  ),
-                  TvFocusable(
-                    focusNode: third,
-                    child: const SizedBox(width: 200, height: 50),
-                  ),
+                  TvFocusable(focusNode: second, child: const SizedBox(width: 200, height: 50)),
+                  TvFocusable(focusNode: third, child: const SizedBox(width: 200, height: 50)),
                 ],
               ),
             ),
@@ -308,22 +290,15 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(TvFocusRuntime.current?.activeScopeKey, 'modal.quality');
-      expect(
-        TvFocusRuntime.current?.registeredGroupCount,
-        greaterThanOrEqualTo(2),
-      );
-      expect(
-        TvFocusRuntime.current?.registeredTargetCount,
-        greaterThanOrEqualTo(3),
-      );
+      expect(TvFocusRuntime.current?.registeredGroupCount, greaterThanOrEqualTo(2));
+      expect(TvFocusRuntime.current?.registeredTargetCount, greaterThanOrEqualTo(3));
       expect(modalButton.hasFocus, isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();
       expect(modalButton.hasFocus, isTrue);
 
-      final backgroundRequest = TvFocusRequester()
-        ..attachNodeForTest(baseOrigin);
+      final backgroundRequest = TvFocusRequester()..attachNodeForTest(baseOrigin);
       final blocked = backgroundRequest.requestFocus();
       await tester.pump();
       await tester.pump();
@@ -435,9 +410,7 @@ void main() {
                         focusNode: origin,
                         autofocus: true,
                         focusProperties: {
-                          TraversalDirection.right: TvFocusRedirect.to(
-                            redirectRequester,
-                          ),
+                          TraversalDirection.right: TvFocusRedirect.to(redirectRequester),
                         },
                         child: const SizedBox(width: 100, height: 50),
                       ),
@@ -493,10 +466,7 @@ void main() {
                     enabled: false,
                     child: const SizedBox(width: 100, height: 50),
                   ),
-                  TvFocusable(
-                    focusNode: third,
-                    child: const SizedBox(width: 100, height: 50),
-                  ),
+                  TvFocusable(focusNode: third, child: const SizedBox(width: 100, height: 50)),
                 ],
               ),
             ),
@@ -522,9 +492,7 @@ void main() {
       );
       await tester.pump();
 
-      final request = requester.requestFocus(
-        timing: TvFocusRequestTiming.whenAvailable,
-      );
+      final request = requester.requestFocus(timing: TvFocusRequestTiming.whenAvailable);
       await tester.pump();
       await tester.pump();
       await tester.pump();
@@ -607,9 +575,7 @@ void main() {
           builder: TvFocusRoot.wrap(),
           home: Scaffold(
             body: TvFocusGroup(
-              directionalExits: const {
-                TraversalDirection.down: TvFocusRedirect.cancel(),
-              },
+              directionalExits: const {TraversalDirection.down: TvFocusRedirect.cancel()},
               child: TvFocusable(
                 focusNode: node,
                 autofocus: true,
@@ -710,9 +676,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      final first = firstRequester.requestFocus(
-        timing: TvFocusRequestTiming.afterFrame,
-      );
+      final first = firstRequester.requestFocus(timing: TvFocusRequestTiming.afterFrame);
       final second = secondRequester.requestFocus();
       await tester.pump();
       await tester.pump();
@@ -840,9 +804,7 @@ void main() {
       expect(prediction.resolution, TvBackResolution.handledByHandler);
       expect(prediction.willHandle, isTrue);
 
-      final native = TvBackDispatcher.instance.predictBack(
-        ownerScopeKey: 'no.handler.scope',
-      );
+      final native = TvBackDispatcher.instance.predictBack(ownerScopeKey: 'no.handler.scope');
       expect(native.resolution, TvBackResolution.nativePop);
 
       final root = TvBackDispatcher.instance.predictBack(

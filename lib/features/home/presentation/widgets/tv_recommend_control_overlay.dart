@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,29 +29,17 @@ class TvRecommendControlOverlay extends ConsumerStatefulWidget {
   final VoidCallback onClose;
   final ValueChanged<VideoItemModel>? onSelectVideo;
 
-  const TvRecommendControlOverlay({
-    super.key,
-    required this.onClose,
-    this.onSelectVideo,
-  });
+  const TvRecommendControlOverlay({super.key, required this.onClose, this.onSelectVideo});
 
   @override
-  ConsumerState<TvRecommendControlOverlay> createState() =>
-      _TvRecommendControlOverlayState();
+  ConsumerState<TvRecommendControlOverlay> createState() => _TvRecommendControlOverlayState();
 }
 
-class _TvRecommendControlOverlayState
-    extends ConsumerState<TvRecommendControlOverlay>
+class _TvRecommendControlOverlayState extends ConsumerState<TvRecommendControlOverlay>
     with SingleTickerProviderStateMixin {
-  final FocusNode _progressFocusNode = FocusNode(
-    debugLabel: 'RecommendProgressBar',
-  );
-  final FocusNode _peekFocusNode = FocusNode(
-    debugLabel: 'RecommendCollectionsPeek',
-  );
-  final FocusNode _collectionsFocusNode = FocusNode(
-    debugLabel: 'RecommendFirstCollectionCard',
-  );
+  final FocusNode _progressFocusNode = FocusNode(debugLabel: 'RecommendProgressBar');
+  final FocusNode _peekFocusNode = FocusNode(debugLabel: 'RecommendCollectionsPeek');
+  final FocusNode _collectionsFocusNode = FocusNode(debugLabel: 'RecommendFirstCollectionCard');
   final TvLazyListState _collectionsListState = TvLazyListState();
 
   // 下方内容抽屉展开状态：展开时向上盖住点赞栏与进度条，保持限高 260px
@@ -128,9 +116,7 @@ class _TvRecommendControlOverlayState
         timer.cancel();
         return;
       }
-      final elapsed = DateTime.now()
-          .difference(_tripleStartTime!)
-          .inMilliseconds;
+      final elapsed = DateTime.now().difference(_tripleStartTime!).inMilliseconds;
       final progress = (elapsed / 1500.0).clamp(0.0, 1.0);
       setState(() {
         _tripleProgress = progress;
@@ -171,11 +157,7 @@ class _TvRecommendControlOverlayState
     });
   }
 
-  void _onSeekRelative(
-    int seconds,
-    RecommendPlayerNotifier notifier,
-    RecommendPlayerState state,
-  ) {
+  void _onSeekRelative(int seconds, RecommendPlayerNotifier notifier, RecommendPlayerState state) {
     final cur = _previewSeekTarget ?? state.position;
     final maxDur = state.duration;
     final target = cur + Duration(seconds: seconds);
@@ -222,19 +204,11 @@ class _TvRecommendControlOverlayState
     final list = <_CollectionCategory>[];
     if (state.ugcSeason != null && state.ugcSeason!.items.isNotEmpty) {
       list.add(
-        _CollectionCategory(
-          label: '合集 · ${state.ugcSeason!.title}',
-          items: state.ugcSeason!.items,
-        ),
+        _CollectionCategory(label: '合集 · ${state.ugcSeason!.title}', items: state.ugcSeason!.items),
       );
     }
     if (state.upWorks.isNotEmpty) {
-      list.add(
-        _CollectionCategory(
-          label: 'UP主作品 (${state.upWorks.length})',
-          items: state.upWorks,
-        ),
-      );
+      list.add(_CollectionCategory(label: 'UP主作品 (${state.upWorks.length})', items: state.upWorks));
     }
     if (state.relatedVideos.isNotEmpty) {
       list.add(
@@ -332,10 +306,7 @@ class _TvRecommendControlOverlayState
                       Row(
                         children: [
                           AnimatedContainer(
-                            duration: resolveTvMotion(
-                              context,
-                              tokens.motionFast,
-                            ),
+                            duration: resolveTvMotion(context, tokens.motionFast),
                             width: 8,
                             height: 8,
                             decoration: BoxDecoration(
@@ -354,11 +325,7 @@ class _TvRecommendControlOverlayState
                           ),
                           const SizedBox(width: 20),
                           if (currentVideo?.owner != null) ...[
-                            Icon(
-                              Icons.person_pin_rounded,
-                              size: 16,
-                              color: tokens.accent,
-                            ),
+                            Icon(Icons.person_pin_rounded, size: 16, color: tokens.accent),
                             const SizedBox(width: 6),
                             Text(
                               currentVideo!.owner!.name,
@@ -394,20 +361,14 @@ class _TvRecommendControlOverlayState
                           children: [
                             // Layer 1: 点赞栏 + 进度条 + 快捷设置 + 露头提示
                             AnimatedPositioned(
-                              duration: resolveTvMotion(
-                                context,
-                                tokens.motionSlow,
-                              ),
+                              duration: resolveTvMotion(context, tokens.motionSlow),
                               curve: tokens.enterCurve,
                               top: _isCollectionsExpanded ? -270 : 0,
                               left: 0,
                               right: 0,
                               height: 260,
                               child: AnimatedOpacity(
-                                duration: resolveTvMotion(
-                                  context,
-                                  tokens.motionMedium,
-                                ),
+                                duration: resolveTvMotion(context, tokens.motionMedium),
                                 curve: tokens.enterCurve,
                                 opacity: _isCollectionsExpanded ? 0.0 : 1.0,
                                 child: ExcludeFocus(
@@ -424,29 +385,19 @@ class _TvRecommendControlOverlayState
 
                             // Layer 2: 下方内容抽屉 (上拉时完全盖住 Block 1，保持限高 260px)
                             AnimatedPositioned(
-                              duration: resolveTvMotion(
-                                context,
-                                tokens.motionSlow,
-                              ),
+                              duration: resolveTvMotion(context, tokens.motionSlow),
                               curve: tokens.enterCurve,
                               top: _isCollectionsExpanded ? 0 : 270,
                               left: 0,
                               right: 0,
                               height: 260,
                               child: AnimatedOpacity(
-                                duration: resolveTvMotion(
-                                  context,
-                                  tokens.motionMedium,
-                                ),
+                                duration: resolveTvMotion(context, tokens.motionMedium),
                                 curve: tokens.enterCurve,
                                 opacity: _isCollectionsExpanded ? 1.0 : 0.0,
                                 child: ExcludeFocus(
                                   excluding: !_isCollectionsExpanded,
-                                  child: _buildCollectionsBlock(
-                                    context,
-                                    playerState,
-                                    categories,
-                                  ),
+                                  child: _buildCollectionsBlock(context, playerState, categories),
                                 ),
                               ),
                             ),
@@ -466,10 +417,7 @@ class _TvRecommendControlOverlayState
                       curve: tokens.enterCurve,
                       child: AnimatedContainer(
                         duration: resolveTvMotion(context, tokens.motionMedium),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 28,
-                          vertical: 18,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
                         decoration: BoxDecoration(
                           color: tokens.surfaceRaised.withValues(alpha: 0.94),
                           borderRadius: tokens.panelRadius,
@@ -485,11 +433,7 @@ class _TvRecommendControlOverlayState
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.auto_awesome_rounded,
-                              color: tokens.warning,
-                              size: 32,
-                            ),
+                            Icon(Icons.auto_awesome_rounded, color: tokens.warning, size: 32),
                             const SizedBox(width: 12),
                             Text(
                               '一键三连成功！',
@@ -632,8 +576,7 @@ class _TvRecommendControlOverlayState
               isPlaying: playerState.isPlaying,
               isBuffering: playerState.isBuffering,
               onTogglePlay: notifier.togglePlay,
-              onSeekRelative: (secs) =>
-                  _onSeekRelative(secs, notifier, playerState),
+              onSeekRelative: (secs) => _onSeekRelative(secs, notifier, playerState),
             ),
           ),
           const SizedBox(height: 10),
@@ -741,10 +684,7 @@ class _TvRecommendControlOverlayState
                       stableKey: 'recommend.collections.category.$idx',
                       variant: TvButtonVariant.text,
                       selected: isSelected,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                       onClick: () {
                         setState(() {
                           _selectedCategoryIndex = idx;
@@ -759,15 +699,9 @@ class _TvRecommendControlOverlayState
                 TvButton(
                   stableKey: 'recommend.collections.collapse',
                   variant: TvButtonVariant.text,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   onClick: _collapseCollections,
-                  leading: const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 16,
-                  ),
+                  leading: const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
                   child: const Text('收起 (返回键)'),
                 ),
               ],
@@ -868,19 +802,11 @@ class _CollectionsPeekBar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.keyboard_double_arrow_up_rounded,
-            size: 16,
-            color: tokens.accent,
-          ),
+          Icon(Icons.keyboard_double_arrow_up_rounded, size: 16, color: tokens.accent),
           const SizedBox(width: 6),
           Text(
             '$hintText (按OK展开)',
-            style: TextStyle(
-              color: tokens.textPrimary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: tokens.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -894,11 +820,7 @@ class _CollectionCard extends StatefulWidget {
   final FocusNode? focusNode;
   final VoidCallback onSelect;
 
-  const _CollectionCard({
-    required this.video,
-    this.focusNode,
-    required this.onSelect,
-  });
+  const _CollectionCard({required this.video, this.focusNode, required this.onSelect});
 
   @override
   State<_CollectionCard> createState() => _CollectionCardState();
@@ -921,9 +843,7 @@ class _CollectionCardState extends State<_CollectionCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.vertical(
-                top: tokens.cardRadius.topLeft,
-              ),
+              borderRadius: BorderRadius.vertical(top: tokens.cardRadius.topLeft),
               child: AspectRatio(
                 aspectRatio: 16 / 9,
                 child: Stack(
@@ -936,10 +856,7 @@ class _CollectionCardState extends State<_CollectionCard> {
                         bottom: 6,
                         child: AnimatedContainer(
                           duration: resolveTvMotion(context, tokens.motionFast),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 1,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                           decoration: BoxDecoration(
                             color: tokens.canvas.withValues(alpha: 0.82),
                             borderRadius: tokens.cardRadius,
@@ -966,9 +883,7 @@ class _CollectionCardState extends State<_CollectionCard> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: _isFocused
-                        ? tokens.textPrimary
-                        : tokens.textSecondary,
+                    color: _isFocused ? tokens.textPrimary : tokens.textSecondary,
                     fontSize: 12,
                     fontWeight: _isFocused ? FontWeight.bold : FontWeight.w500,
                     height: 1.25,
@@ -1018,9 +933,7 @@ class _LikeActionItem extends StatelessWidget {
           color: hasLike ? tokens.accent.withValues(alpha: 0.20) : tokens.glass,
           borderRadius: tokens.cardRadius,
           border: Border.all(
-            color: hasLike
-                ? tokens.accent
-                : (isLongPressing ? tokens.warning : tokens.hairline),
+            color: hasLike ? tokens.accent : (isLongPressing ? tokens.warning : tokens.hairline),
             width: 1.5,
           ),
         ),
@@ -1057,9 +970,7 @@ class _LikeActionItem extends StatelessWidget {
                   style: TextStyle(
                     color: hasLike
                         ? tokens.accent
-                        : (isLongPressing
-                              ? tokens.warning
-                              : tokens.textPrimary),
+                        : (isLongPressing ? tokens.warning : tokens.textPrimary),
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1103,14 +1014,9 @@ class _SimpleActionItem extends StatelessWidget {
         curve: tokens.enterCurve,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive
-              ? tokens.accent.withValues(alpha: 0.18)
-              : tokens.glass,
+          color: isActive ? tokens.accent.withValues(alpha: 0.18) : tokens.glass,
           borderRadius: tokens.cardRadius,
-          border: Border.all(
-            color: isActive ? tokens.accent : tokens.hairline,
-            width: 1.5,
-          ),
+          border: Border.all(color: isActive ? tokens.accent : tokens.hairline, width: 1.5),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1195,9 +1101,7 @@ class _ProgressBarItem extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  isPlaying
-                      ? Icons.pause_circle_rounded
-                      : Icons.play_circle_rounded,
+                  isPlaying ? Icons.pause_circle_rounded : Icons.play_circle_rounded,
                   size: 20,
                   color: tokens.accent,
                 ),
@@ -1211,10 +1115,7 @@ class _ProgressBarItem extends StatelessWidget {
                     letterSpacing: 0.5,
                   ),
                 ),
-                Text(
-                  ' / ',
-                  style: TextStyle(color: tokens.textMuted, fontSize: 13),
-                ),
+                Text(' / ', style: TextStyle(color: tokens.textMuted, fontSize: 13)),
                 Text(
                   Formatters.formatDuration(duration.inSeconds),
                   style: TextStyle(color: tokens.textSecondary, fontSize: 13),
@@ -1250,10 +1151,7 @@ class _ProgressBarItem extends StatelessWidget {
                         color: tokens.accent,
                         borderRadius: tokens.pillRadius,
                         boxShadow: [
-                          BoxShadow(
-                            color: tokens.accent.withValues(alpha: 0.48),
-                            blurRadius: 8,
-                          ),
+                          BoxShadow(color: tokens.accent.withValues(alpha: 0.48), blurRadius: 8),
                         ],
                       ),
                     ),
@@ -1296,23 +1194,14 @@ class _QuickSettingItem extends StatelessWidget {
         curve: tokens.enterCurve,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: isActive
-              ? tokens.accent.withValues(alpha: 0.16)
-              : tokens.glass,
+          color: isActive ? tokens.accent.withValues(alpha: 0.16) : tokens.glass,
           borderRadius: tokens.cardRadius,
-          border: Border.all(
-            color: isActive ? tokens.accent : tokens.hairline,
-            width: 1.0,
-          ),
+          border: Border.all(color: isActive ? tokens.accent : tokens.hairline, width: 1.0),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 15,
-              color: isActive ? tokens.accent : tokens.textPrimary,
-            ),
+            Icon(icon, size: 15, color: isActive ? tokens.accent : tokens.textPrimary),
             const SizedBox(width: 6),
             Text(
               label,
@@ -1394,18 +1283,11 @@ class _QualityDialog extends StatelessWidget {
                           style: TextStyle(
                             color: isCur ? tokens.accent : tokens.textPrimary,
                             fontSize: 14,
-                            fontWeight: isCur
-                                ? FontWeight.bold
-                                : FontWeight.normal,
+                            fontWeight: isCur ? FontWeight.bold : FontWeight.normal,
                           ),
                         ),
                         const Spacer(),
-                        if (isCur)
-                          Icon(
-                            Icons.check_rounded,
-                            color: tokens.accent,
-                            size: 16,
-                          ),
+                        if (isCur) Icon(Icons.check_rounded, color: tokens.accent, size: 16),
                       ],
                     ),
                   );
@@ -1489,10 +1371,7 @@ class _SettingsDialog extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // 播放模式
-                Text(
-                  '播放方式',
-                  style: TextStyle(color: tokens.textSecondary, fontSize: 13),
-                ),
+                Text('播放方式', style: TextStyle(color: tokens.textSecondary, fontSize: 13)),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -1517,10 +1396,7 @@ class _SettingsDialog extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 // 弹幕设置
-                Text(
-                  '弹幕字号',
-                  style: TextStyle(color: tokens.textSecondary, fontSize: 13),
-                ),
+                Text('弹幕字号', style: TextStyle(color: tokens.textSecondary, fontSize: 13)),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -1539,12 +1415,7 @@ class _SettingsDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildSizePill(
-    String label,
-    double val,
-    double cur,
-    ValueChanged<double> onSelect,
-  ) {
+  Widget _buildSizePill(String label, double val, double cur, ValueChanged<double> onSelect) {
     final isCur = (cur - val).abs() < 0.05;
     return TvButton(
       stableKey: 'recommend.settings.size.$label',

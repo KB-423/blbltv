@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,8 +27,7 @@ void main() {
     VideoQualityItem(qn: 64, desc: '720P 高清'),
   ];
 
-  testWidgets('TvQualityPanel handles unlogged status correctly',
-      (WidgetTester tester) async {
+  testWidgets('TvQualityPanel handles unlogged status correctly', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -44,9 +43,7 @@ void main() {
         overrides: [
           storageServiceProvider.overrideWithValue(storage),
           authProvider.overrideWith(
-            () => _FakeAuthNotifier(
-              const AuthState(isLoggedIn: false, user: null),
-            ),
+            () => _FakeAuthNotifier(const AuthState(isLoggedIn: false, user: null)),
           ),
         ],
         child: MaterialApp(
@@ -88,8 +85,9 @@ void main() {
     expect(selectedQn, 64);
   });
 
-  testWidgets('TvQualityPanel handles logged-in non-VIP and VIP correctly',
-      (WidgetTester tester) async {
+  testWidgets('TvQualityPanel handles logged-in non-VIP and VIP correctly', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -101,21 +99,14 @@ void main() {
     int selectedQn = 0;
 
     // 普通登录用户 (vipStatus = 0)
-    final normalUser = const UserInfoModel(
-      mid: 10001,
-      uname: '普通用户',
-      isLogin: true,
-      vipStatus: 0,
-    );
+    final normalUser = const UserInfoModel(mid: 10001, uname: '普通用户', isLogin: true, vipStatus: 0);
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           storageServiceProvider.overrideWithValue(storage),
           authProvider.overrideWith(
-            () => _FakeAuthNotifier(
-              AuthState(isLoggedIn: true, user: normalUser),
-            ),
+            () => _FakeAuthNotifier(AuthState(isLoggedIn: true, user: normalUser)),
           ),
         ],
         child: MaterialApp(
@@ -151,9 +142,9 @@ void main() {
     expect(selectedQn, 80);
   });
 
-  testWidgets(
-      'TvQualityPanel allows HDR selection when display supports HDR and user is VIP',
-      (WidgetTester tester) async {
+  testWidgets('TvQualityPanel allows HDR selection when display supports HDR and user is VIP', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -164,27 +155,17 @@ void main() {
 
     int selectedQn = 0;
 
-    final vipUser = const UserInfoModel(
-      mid: 10002,
-      uname: '大会员用户',
-      isLogin: true,
-      vipStatus: 1,
-    );
+    final vipUser = const UserInfoModel(mid: 10002, uname: '大会员用户', isLogin: true, vipStatus: 1);
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           storageServiceProvider.overrideWithValue(storage),
           displayCapabilityProvider.overrideWithValue(
-            const DisplayHdrCapability(
-              isHdrSupported: true,
-              hasHdr10: true,
-            ),
+            const DisplayHdrCapability(isHdrSupported: true, hasHdr10: true),
           ),
           authProvider.overrideWith(
-            () => _FakeAuthNotifier(
-              AuthState(isLoggedIn: true, user: vipUser),
-            ),
+            () => _FakeAuthNotifier(AuthState(isLoggedIn: true, user: vipUser)),
           ),
         ],
         child: MaterialApp(
@@ -215,65 +196,59 @@ void main() {
   });
 
   testWidgets(
-      'TvQualityPanel marks 8K (qn: 127) as unsupported by hardware and shows warning on tap',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1920, 1080);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+    'TvQualityPanel marks 8K (qn: 127) as unsupported by hardware and shows warning on tap',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final storage = StorageService(prefs);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = StorageService(prefs);
 
-    int selectedQn = 0;
+      int selectedQn = 0;
 
-    const testQualities = [
-      VideoQualityItem(qn: 127, desc: '超高清 8K'),
-      VideoQualityItem(qn: 120, desc: '4K 超清'),
-      VideoQualityItem(qn: 80, desc: '1080P 高清'),
-    ];
+      const testQualities = [
+        VideoQualityItem(qn: 127, desc: '超高清 8K'),
+        VideoQualityItem(qn: 120, desc: '4K 超清'),
+        VideoQualityItem(qn: 80, desc: '1080P 高清'),
+      ];
 
-    final vipUser = const UserInfoModel(
-      mid: 10002,
-      uname: '大会员用户',
-      isLogin: true,
-      vipStatus: 1,
-    );
+      final vipUser = const UserInfoModel(mid: 10002, uname: '大会员用户', isLogin: true, vipStatus: 1);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storage),
-          authProvider.overrideWith(
-            () => _FakeAuthNotifier(
-              AuthState(isLoggedIn: true, user: vipUser),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storage),
+            authProvider.overrideWith(
+              () => _FakeAuthNotifier(AuthState(isLoggedIn: true, user: vipUser)),
             ),
-          ),
-        ],
-        child: MaterialApp(
-          builder: TvFocusRoot.wrap(),
-          home: Scaffold(
-            body: TvQualityPanel(
-              qualities: testQualities,
-              currentQn: 120,
-              onSelectQuality: (qn) => selectedQn = qn,
-              onClose: () {},
+          ],
+          child: MaterialApp(
+            builder: TvFocusRoot.wrap(),
+            home: Scaffold(
+              body: TvQualityPanel(
+                qualities: testQualities,
+                currentQn: 120,
+                onSelectQuality: (qn) => selectedQn = qn,
+                onClose: () {},
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    // 8K 必须带有 [设备不支持] 标识
-    expect(find.text('设备不支持'), findsOneWidget);
+      // 8K 必须带有 [设备不支持] 标识
+      expect(find.text('设备不支持'), findsOneWidget);
 
-    // 点击 8K 不会触发切换，弹出电视芯片不支持 8K 硬解提示
-    await tester.tap(find.text('超高清 8K'));
-    await tester.pump();
-    expect(selectedQn, 0);
-    expect(find.textContaining('暂不支持8K超高清解码'), findsOneWidget);
-  });
+      // 点击 8K 不会触发切换，弹出电视芯片不支持 8K 硬解提示
+      await tester.tap(find.text('超高清 8K'));
+      await tester.pump();
+      expect(selectedQn, 0);
+      expect(find.textContaining('暂不支持8K超高清解码'), findsOneWidget);
+    },
+  );
 }

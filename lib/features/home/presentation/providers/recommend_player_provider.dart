@@ -281,14 +281,15 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
 
   void openControls() {
     _idleTimer?.cancel();
-    state = state.copyWith(showControls: true);
+    cancelHoverPlay();
+    // 呼出悬浮控制层即视为收起左侧视频栏并进入纯享播放态，
+    // 之后隐藏控制层必须留在纯享播放，不得把已隐藏的视频栏重新弹回。
+    state = state.copyWith(isPurePlayback: true, showControls: true);
+    ref.read(topBarDisplayModeProvider.notifier).hide();
   }
 
   void closeControls() {
     state = state.copyWith(showControls: false);
-    if (!state.isPurePlayback) {
-      resetIdleTimer();
-    }
   }
 
   /// 标记冷启动卡片0自动落焦已完成
@@ -371,6 +372,8 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
       await _setupController(
         playInfo.playUrl,
         audioUrl: playInfo.audioUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         targetQn: playInfo.currentQn,
         startPosition: startPosition,
         videoWidth: playInfo.width,
@@ -519,6 +522,8 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
   Future<void> _setupController(
     String videoUrl, {
     String audioUrl = '',
+    List<String> videoFallbackUrls = const <String>[],
+    List<String> audioFallbackUrls = const <String>[],
     int targetQn = 80,
     Duration startPosition = Duration.zero,
     int videoWidth = 0,
@@ -540,6 +545,8 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
       currentVideo: state.currentVideo,
       videoUrl: videoUrl,
       audioUrl: audioUrl,
+      videoFallbackUrls: videoFallbackUrls,
+      audioFallbackUrls: audioFallbackUrls,
       coverUrl: state.currentVideo?.pic,
       lastPosition: startPosition,
       quality: targetQn,

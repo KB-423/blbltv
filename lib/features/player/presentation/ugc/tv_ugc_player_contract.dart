@@ -44,6 +44,7 @@ class TvUgcPlayerData {
   final String bvid;
   final int cid;
   final String title;
+  final String subtitle;
   final String author;
   final String description;
   final String onlineCount;
@@ -73,6 +74,7 @@ class TvUgcPlayerData {
     this.bvid = '',
     this.cid = 0,
     this.title = '',
+    this.subtitle = '',
     this.author = '',
     this.description = '',
     this.onlineCount = '',

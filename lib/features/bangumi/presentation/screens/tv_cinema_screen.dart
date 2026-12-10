@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -42,9 +42,7 @@ class _TvCinemaScreenState extends ConsumerState<TvCinemaScreen> {
       if (mounted) {
         final service = ref.read(navRailFocusServiceProvider);
         _navFocusService = service;
-        _contentFocusRegistration = service.registerContentFocusCallback(
-          _restoreContentFocus,
-        );
+        _contentFocusRegistration = service.registerContentFocusCallback(_restoreContentFocus);
       }
     });
   }
@@ -81,9 +79,7 @@ class _TvCinemaScreenState extends ConsumerState<TvCinemaScreen> {
         child: TvScaffold(
           header: TvTabRow(
             stableKey: 'cinema.tabs',
-            tabs: [
-              for (final tab in CinemaTab.values) TvTabData(label: tab.label),
-            ],
+            tabs: [for (final tab in CinemaTab.values) TvTabData(label: tab.label)],
             selectedIndex: CinemaTab.values.indexOf(state.activeTab),
             spacing: 12,
             onTabSelected: (index) {
@@ -103,17 +99,11 @@ class _TvCinemaScreenState extends ConsumerState<TvCinemaScreen> {
     }
 
     if (state.error != null && state.shelves.isEmpty) {
-      return TvErrorView(
-        error: state.error!,
-        onRetry: notifier.refresh,
-      );
+      return TvErrorView(error: state.error!, onRetry: notifier.refresh);
     }
 
     if (state.shelves.isEmpty) {
-      return TvEmptyView(
-        message: '暂无${state.activeTab.label}片单',
-        onRefresh: notifier.refresh,
-      );
+      return TvEmptyView(message: '暂无${state.activeTab.label}片单', onRefresh: notifier.refresh);
     }
 
     return TvLazyColumn(
@@ -138,9 +128,7 @@ class _TvCinemaScreenState extends ConsumerState<TvCinemaScreen> {
             }
           },
           onSelectSeason: (season) {
-            context.push(
-              RoutePaths.bangumiPlayerWithSeasonId(season.seasonId),
-            );
+            context.push(RoutePaths.bangumiPlayerWithSeasonId(season.seasonId));
           },
         );
       },
@@ -190,10 +178,7 @@ class _CinemaShelfRow extends StatelessWidget {
               memoryKey: 'cinema.row.${shelf.id}',
               itemCount: shelf.items.length,
               spacing: 16,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 8,
-              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               focusAlignment: TvLazyFocusAlignment.pivot,
               pivotFraction: 0.22,
               itemBuilder: (context, index) {
@@ -253,10 +238,7 @@ class _CinemaPosterCard extends StatelessWidget {
                         top: 8,
                         right: 8,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
                             color: tokens.accent,
                             borderRadius: BorderRadius.circular(6),
@@ -276,10 +258,7 @@ class _CinemaPosterCard extends StatelessWidget {
                         left: 8,
                         bottom: 8,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.74),
                             borderRadius: BorderRadius.circular(5),
@@ -305,10 +284,7 @@ class _CinemaPosterCard extends StatelessWidget {
                 season.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
               ),
             ),
             if (season.indexShow.isNotEmpty) ...[
@@ -317,17 +293,12 @@ class _CinemaPosterCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
                 child: Builder(
                   builder: (context) {
-                    final baseColor =
-                        DefaultTextStyle.of(context).style.color ??
-                        tokens.textMuted;
+                    final baseColor = DefaultTextStyle.of(context).style.color ?? tokens.textMuted;
                     return Text(
                       season.indexShow,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: baseColor.withValues(alpha: 0.68),
-                        fontSize: 11.5,
-                      ),
+                      style: TextStyle(color: baseColor.withValues(alpha: 0.68), fontSize: 11.5),
                     );
                   },
                 ),

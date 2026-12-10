@@ -68,7 +68,7 @@ class _TvBangumiTabState extends ConsumerState<TvBangumiTab> {
                   ? item.newEpTitle
                   : (item.badge.isNotEmpty ? item.badge : null),
               aspectRatio: 3 / 4,
-              autofocus: index == 0,
+              autofocus: false,
               onClick: item.seasonId > 0
                   ? () {
                       context.push(

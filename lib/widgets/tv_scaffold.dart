@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/tv_design_system.dart';
 
@@ -26,9 +26,7 @@ class TvScaffold extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final bool isCompact = size.height <= 650;
 
-    final double horizontalPadding = isCompact
-        ? tokens.pageInset - 16
-        : tokens.pageInset;
+    final double horizontalPadding = isCompact ? tokens.pageInset - 16 : tokens.pageInset;
     final responsivePadding =
         padding ??
         EdgeInsetsDirectional.fromSTEB(

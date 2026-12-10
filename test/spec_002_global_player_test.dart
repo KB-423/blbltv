@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,12 +14,14 @@ import 'package:bili_tv/router/route_paths.dart';
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('com.alexmercerind/media_kit_video'),
       (call) async {
         if (call.method == 'VideoOutputManager.Create') {
-          return {'id': 0, 'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0}};
+          return {
+            'id': 0,
+            'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0},
+          };
         }
         return null;
       },
@@ -31,9 +33,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
-        overrides: [
-          storageServiceProvider.overrideWithValue(StorageService(prefs)),
-        ],
+        overrides: [storageServiceProvider.overrideWithValue(StorageService(prefs))],
       );
 
       final manager = container.read(globalPlayerManagerProvider.notifier);
@@ -64,9 +64,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
-        overrides: [
-          storageServiceProvider.overrideWithValue(StorageService(prefs)),
-        ],
+        overrides: [storageServiceProvider.overrideWithValue(StorageService(prefs))],
       );
 
       final manager = container.read(globalPlayerManagerProvider.notifier);
@@ -102,27 +100,21 @@ void main() {
         routes: [
           GoRoute(
             path: RoutePaths.home,
-            builder: (context, state) => const Scaffold(
-              body: TvCategoryBar(currentPath: RoutePaths.home),
-            ),
+            builder: (context, state) =>
+                const Scaffold(body: TvCategoryBar(currentPath: RoutePaths.home)),
           ),
           GoRoute(
             path: RoutePaths.popular,
-            builder: (context, state) => const Scaffold(
-              body: TvCategoryBar(currentPath: RoutePaths.popular),
-            ),
+            builder: (context, state) =>
+                const Scaffold(body: TvCategoryBar(currentPath: RoutePaths.popular)),
           ),
         ],
       );
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            storageServiceProvider.overrideWithValue(StorageService(prefs)),
-          ],
-          child: MaterialApp.router(
-            routerConfig: router,
-          ),
+          overrides: [storageServiceProvider.overrideWithValue(StorageService(prefs))],
+          child: MaterialApp.router(routerConfig: router),
         ),
       );
 

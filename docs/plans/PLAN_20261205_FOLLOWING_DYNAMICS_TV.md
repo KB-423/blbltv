@@ -32,4 +32,4 @@ Riverpod、GoRouter 与零 Mock 规范。本次改动用现有 `core/tv_focus` �
   `dynamics_provider.freezed.dart`。
 - 动态仓库、动态页面、主框架和顶栏交接定向测试共 12 项通过。
 - 完整 Flutter 测试套件 182 项通过。
-- `dart analyze` 无错误；仓库既有 `package:flutter/material.dart` 迁移提示保持原状。
+- `dart analyze` 无错误；仓库既有 `package:material_ui/material_ui.dart` 迁移提示保持原状。

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
@@ -73,9 +73,7 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
     ownsController: false,
     estimatedItemExtent: 64,
   );
-  final FocusNode _drawerRootFocusNode = FocusNode(
-    debugLabel: 'TvEpisodeDrawerRoot',
-  );
+  final FocusNode _drawerRootFocusNode = FocusNode(debugLabel: 'TvEpisodeDrawerRoot');
 
   @override
   void initState() {
@@ -95,8 +93,7 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
 
   void _focusCurrentEpisode() {
     final targetNode =
-        _episodeFocusNodes[widget.currentIndex] ??
-        _episodeFocusNodes.values.firstOrNull;
+        _episodeFocusNodes[widget.currentIndex] ?? _episodeFocusNodes.values.firstOrNull;
     targetNode?.requestFocus();
     if (widget.currentIndex > 2 && _scrollController.hasClients) {
       _scrollController.animateTo(
@@ -112,10 +109,7 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.episodes.length != widget.episodes.length) {
       for (int i = 0; i < widget.episodes.length; i++) {
-        _episodeFocusNodes.putIfAbsent(
-          i,
-          () => FocusNode(debugLabel: 'EpisodeItem_$i'),
-        );
+        _episodeFocusNodes.putIfAbsent(i, () => FocusNode(debugLabel: 'EpisodeItem_$i'));
       }
     }
   }
@@ -152,9 +146,7 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
           height: double.infinity,
           decoration: BoxDecoration(
             color: tokens.surfaceRaised.withValues(alpha: 0.96),
-            border: BorderDirectional(
-              start: BorderSide(color: tokens.hairline),
-            ),
+            border: BorderDirectional(start: BorderSide(color: tokens.hairline)),
           ),
           padding: const EdgeInsetsDirectional.fromSTEB(24, 32, 24, 32),
           child: Column(
@@ -231,10 +223,7 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                         onClick: () {
                           widget.onSelectEpisode(index);
                         },
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         style: TvSurfaceDefaults.colors(theme),
                         child: SizedBox(
                           height: 56,
@@ -242,22 +231,15 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                             children: [
                               // 集数 / P 数编号标签
                               Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: isCurrent
-                                      ? tokens.accent
-                                      : tokens.glass,
+                                  color: isCurrent ? tokens.accent : tokens.glass,
                                   borderRadius: tokens.cardRadius,
                                 ),
                                 child: Text(
                                   item.title,
                                   style: TextStyle(
-                                    color: isCurrent
-                                        ? tokens.canvas
-                                        : tokens.textSecondary,
+                                    color: isCurrent ? tokens.canvas : tokens.textSecondary,
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -272,33 +254,22 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: isCurrent
-                                        ? tokens.accent
-                                        : tokens.textPrimary,
+                                    color: isCurrent ? tokens.accent : tokens.textPrimary,
                                     fontSize: 14,
-                                    fontWeight: isCurrent
-                                        ? FontWeight.w600
-                                        : FontWeight.normal,
+                                    fontWeight: isCurrent ? FontWeight.w600 : FontWeight.normal,
                                   ),
                                 ),
                               ),
 
                               // 专属角标 (会员/限免)
-                              if (item.badge != null &&
-                                  item.badge!.isNotEmpty) ...[
+                              if (item.badge != null && item.badge!.isNotEmpty) ...[
                                 const SizedBox(width: 6),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: tokens.accent.withValues(alpha: 0.2),
                                     borderRadius: tokens.cardRadius,
-                                    border: Border.all(
-                                      color: tokens.accent,
-                                      width: 0.8,
-                                    ),
+                                    border: Border.all(color: tokens.accent, width: 0.8),
                                   ),
                                   child: Text(
                                     item.badge!,
@@ -312,13 +283,10 @@ class _TvEpisodeDrawerState extends State<TvEpisodeDrawer> {
                               ],
 
                               // 时长
-                              if (item.durationSeconds != null &&
-                                  item.durationSeconds! > 0) ...[
+                              if (item.durationSeconds != null && item.durationSeconds! > 0) ...[
                                 const SizedBox(width: 8),
                                 Text(
-                                  Formatters.formatDuration(
-                                    item.durationSeconds!,
-                                  ),
+                                  Formatters.formatDuration(item.durationSeconds!),
                                   style: TextStyle(
                                     color: tokens.textMuted,
                                     fontSize: 12,

@@ -88,6 +88,7 @@ typedef TvFocusEnterCallback = TvFocusRedirect Function(
 typedef TvFocusExitCallback = TvFocusRedirect Function(
   TraversalDirection direction,
 );
+typedef TvFocusMaterializeItemCallback = Future<bool> Function(int index);
 
 /// Group 向 Runtime 暴露的最小控制面。
 abstract interface class TvFocusGroupController {
@@ -98,6 +99,7 @@ abstract interface class TvFocusGroupController {
   double? get focusPivotAlignment;
   TvEnterBehavior get focusEnterBehavior;
   Object? get focusEntryRequester;
+  TvFocusMaterializeItemCallback? get focusMaterializeItem;
   TvFocusRedirect focusOnEnter(TraversalDirection direction);
   TvFocusRedirect focusOnExit(TraversalDirection direction);
   TvEdgeBehavior focusEdgeFor(TraversalDirection direction);

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
@@ -94,78 +94,72 @@ class _FakeBangumiPlayerNotifier extends BangumiPlayerNotifier {
 }
 
 void main() {
-  testWidgets(
-    'TvBangumiPlayerScreen renders episodes, drawer and quality panel',
-    (tester) async {
-      tester.view.physicalSize = const Size(1920, 1080);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets('TvBangumiPlayerScreen renders episodes, drawer and quality panel', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
 
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final storageService = StorageService(prefs);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final storageService = StorageService(prefs);
 
-      final fakeNotifier = _FakeBangumiPlayerNotifier(1001);
+    final fakeNotifier = _FakeBangumiPlayerNotifier(1001);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            storageServiceProvider.overrideWithValue(storageService),
-            bangumiPlayerProvider(1001).overrideWith(() => fakeNotifier),
-          ],
-          child: MaterialApp(
-            builder: (context, child) =>
-                TvFocusRoot.wrap()(context, child ?? const SizedBox.shrink()),
-            home: const TvBangumiPlayerScreen(seasonId: 1001),
-          ),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storageService),
+          bangumiPlayerProvider(1001).overrideWith(() => fakeNotifier),
+        ],
+        child: MaterialApp(
+          builder: (context, child) =>
+              TvFocusRoot.wrap()(context, child ?? const SizedBox.shrink()),
+          home: const TvBangumiPlayerScreen(seasonId: 1001),
         ),
-      );
+      ),
+    );
 
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, Colors.transparent);
+
+    // 验证标题与当前话数渲染（统一由 TvPgcPlayer 呈现）
+    expect(find.textContaining('葬送的芙莉莲'), findsWidgets);
+    expect(find.textContaining('第1话'), findsWidgets);
+
+    // 打开右侧选集选项栈并点击第2话
+    await tester.tap(find.text('合集'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(find.textContaining('第2话'), findsWidgets);
+
+    await tester.tap(find.textContaining('第2话').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(fakeNotifier.changedEpIndex, 1);
+
+    // 选集切完后会保留右侧栈或自动返回控制浮层；直接打开画质选项栈
+    if (find.text('1080P 高清').evaluate().isEmpty) {
+      TvBackDispatcher.instance.handleTopBack();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 280));
+    }
+    await tester.tap(find.text('1080P 高清'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(find.text('720P 高清'), findsOneWidget);
 
-      expect(
-        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        Colors.transparent,
-      );
+    await tester.tap(find.text('720P 高清'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(fakeNotifier.changedQn, 64);
 
-      // 验证标题与当前话数渲染（统一由 TvPgcPlayer 呈现）
-      expect(find.textContaining('葬送的芙莉莲'), findsWidgets);
-      expect(find.textContaining('第1话'), findsWidgets);
-
-      // 打开右侧选集选项栈并点击第2话
-      await tester.tap(find.text('合集'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 280));
-      expect(find.textContaining('第2话'), findsWidgets);
-
-      await tester.tap(find.textContaining('第2话').first);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 280));
-      expect(fakeNotifier.changedEpIndex, 1);
-
-      // 选集切完后会保留右侧栈或自动返回控制浮层；直接打开画质选项栈
-      if (find.text('1080P 高清').evaluate().isEmpty) {
-        TvBackDispatcher.instance.handleTopBack();
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 280));
-      }
-      await tester.tap(find.text('1080P 高清'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 280));
-      expect(find.text('720P 高清'), findsOneWidget);
-
-      await tester.tap(find.text('720P 高清'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 280));
-      expect(fakeNotifier.changedQn, 64);
-
-      // 验证 StorageService 番剧集数与进度记忆
-      await storageService.saveBangumiProgress(1001, epId: 2, seconds: 185);
-      final saved = storageService.getBangumiProgress(1001);
-      expect(saved, isNotNull);
-      expect(saved!.$1, 2);
-      expect(saved.$2, 185);
-    },
-  );
+    // 验证 StorageService 番剧集数与进度记忆
+    await storageService.saveBangumiProgress(1001, epId: 2, seconds: 185);
+    final saved = storageService.getBangumiProgress(1001);
+    expect(saved, isNotNull);
+    expect(saved!.$1, 2);
+    expect(saved.$2, 185);
+  });
 }

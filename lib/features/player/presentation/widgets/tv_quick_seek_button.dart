@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/tv_ui/tv_ui.dart';
 
@@ -24,9 +24,7 @@ class TvQuickSeekButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = isForward
-        ? (seconds == 10
-              ? Icons.forward_10_rounded
-              : Icons.fast_forward_rounded)
+        ? (seconds == 10 ? Icons.forward_10_rounded : Icons.fast_forward_rounded)
         : (seconds == 10 ? Icons.replay_10_rounded : Icons.fast_rewind_rounded);
 
     return TvIconButton(

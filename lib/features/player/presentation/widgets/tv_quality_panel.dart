@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
@@ -40,9 +40,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
   Timer? _hintTimer;
   final Map<int, FocusNode> _qualityFocusNodes = {};
   final FocusNode _panelFocusNode = FocusNode(debugLabel: 'TvQualityPanelRoot');
-  final TvLazyListState _qualityListState = TvLazyListState(
-    estimatedItemExtent: 62,
-  );
+  final TvLazyListState _qualityListState = TvLazyListState(estimatedItemExtent: 62);
 
   @override
   void initState() {
@@ -63,8 +61,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
 
   void _focusCurrentQuality() {
     final targetNode =
-        _qualityFocusNodes[widget.currentQn] ??
-        _qualityFocusNodes.values.firstOrNull;
+        _qualityFocusNodes[widget.currentQn] ?? _qualityFocusNodes.values.firstOrNull;
     targetNode?.requestFocus();
   }
 
@@ -73,10 +70,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.qualities != widget.qualities) {
       for (final q in widget.qualities) {
-        _qualityFocusNodes.putIfAbsent(
-          q.qn,
-          () => FocusNode(debugLabel: 'QualityItem_${q.qn}'),
-        );
+        _qualityFocusNodes.putIfAbsent(q.qn, () => FocusNode(debugLabel: 'QualityItem_${q.qn}'));
       }
     }
   }
@@ -134,9 +128,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
           height: double.infinity,
           decoration: BoxDecoration(
             color: tokens.surfaceRaised.withValues(alpha: 0.96),
-            border: BorderDirectional(
-              start: BorderSide(color: tokens.hairline),
-            ),
+            border: BorderDirectional(start: BorderSide(color: tokens.hairline)),
           ),
           padding: const EdgeInsetsDirectional.fromSTEB(24, 32, 24, 32),
           child: Column(
@@ -173,10 +165,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
               if (_hintMessage != null)
                 Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: tokens.warning.withValues(alpha: 0.14),
                     borderRadius: tokens.cardRadius,
@@ -184,11 +173,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        color: tokens.warning,
-                        size: 16,
-                      ),
+                      Icon(Icons.info_outline_rounded, color: tokens.warning, size: 16),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -229,8 +214,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                       // 0. 设备硬件硬解支持判断 (8K 或超吞吐极限的 4K 120fps 等)
                       final bool is8kItem = item.qn == 127;
                       final bool isHwSupportedByMedia =
-                          item.isHardwareSupported &&
-                          (!is8kItem || codecCapability.supports8k);
+                          item.isHardwareSupported && (!is8kItem || codecCapability.supports8k);
 
                       // 1. 设备硬件 HDR / 杜比视界支持判断
                       final bool isDolbyItem = item.qn == 126;
@@ -244,8 +228,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                         isDeviceSupported = displayCapability.hasDolbyVision;
                       } else if (isHdr10Item) {
                         isDeviceSupported =
-                            displayCapability.hasHdr10 ||
-                            displayCapability.isHdrSupported;
+                            displayCapability.hasHdr10 || displayCapability.isHdrSupported;
                       }
 
                       // 2. 账号登录与大会员权限判断
@@ -260,8 +243,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                               ? '当前设备芯片硬件最高支持4K硬解，暂不支持8K超高清解码'
                               : '当前设备芯片硬件暂不支持该清晰度的超规格流（如120fps超高帧率）';
                         } else {
-                          lockReason =
-                              '当前设备或显示屏不支持 ${isDolbyItem ? "杜比视界" : "HDR10"} 硬件渲染';
+                          lockReason = '当前设备或显示屏不支持 ${isDolbyItem ? "杜比视界" : "HDR10"} 硬件渲染';
                         }
                       } else if (!isLoggedIn && item.qn >= 80) {
                         isAuthPermitted = false;
@@ -273,8 +255,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                         lockReason = '1080P高码率及以上超清画质为哔哩哔哩大会员专享';
                       }
 
-                      final bool isAvailable =
-                          isDeviceSupported && isAuthPermitted;
+                      final bool isAvailable = isDeviceSupported && isAuthPermitted;
 
                       final theme = TvMaterialTheme.of(context);
                       return TvMaterialInteractiveSurface(
@@ -306,14 +287,11 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                                             : Icons.lock_outline_rounded)
                                       : (isCurrent
                                             ? Icons.check_circle_rounded
-                                            : Icons
-                                                  .radio_button_unchecked_rounded),
+                                            : Icons.radio_button_unchecked_rounded),
                                   size: 18,
                                   color: !isAvailable
                                       ? tokens.textMuted
-                                      : (isCurrent
-                                            ? tokens.accent
-                                            : tokens.textMuted),
+                                      : (isCurrent ? tokens.accent : tokens.textMuted),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -322,22 +300,15 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                                     style: TextStyle(
                                       color: !isAvailable
                                           ? tokens.textMuted
-                                          : (isCurrent
-                                                ? tokens.textPrimary
-                                                : tokens.textPrimary),
+                                          : (isCurrent ? tokens.textPrimary : tokens.textPrimary),
                                       fontSize: 15,
-                                      fontWeight: isCurrent
-                                          ? FontWeight.bold
-                                          : FontWeight.normal,
+                                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
                                     ),
                                   ),
                                 ),
                                 if (isCurrent)
                                   Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: tokens.accent,
                                       borderRadius: tokens.cardRadius,
@@ -353,10 +324,7 @@ class _TvQualityPanelState extends ConsumerState<TvQualityPanel> {
                                   )
                                 else if (!isAvailable)
                                   Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: isDeviceSupported
                                           ? (item.qn > 80 && isLoggedIn

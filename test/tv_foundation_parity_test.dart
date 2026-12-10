@@ -1,6 +1,6 @@
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,10 +30,7 @@ void main() {
         ),
       );
 
-      expect(
-        tester.getSize(find.byKey(const ValueKey('box-chain'))),
-        const Size(100, 50),
-      );
+      expect(tester.getSize(find.byKey(const ValueKey('box-chain'))), const Size(100, 50));
       expect(find.byType(TvSpacer), findsOneWidget);
     });
 
@@ -121,10 +118,7 @@ void main() {
 
     testWidgets('LazyColumn 长列表跨视窗滚动后只落焦一个目标', (tester) async {
       final state = TvLazyListState(estimatedItemExtent: 60);
-      final nodes = List.generate(
-        20,
-        (index) => FocusNode(debugLabel: 'lazy.$index'),
-      );
+      final nodes = List.generate(20, (index) => FocusNode(debugLabel: 'lazy.$index'));
       addTearDown(state.dispose);
       addTearDown(() {
         for (final node in nodes) {
@@ -228,8 +222,7 @@ void main() {
               child: TvLazyColumn(
                 state: state,
                 itemCount: 30,
-                itemBuilder: (context, index) =>
-                    SizedBox(height: 40, child: Text('$index')),
+                itemBuilder: (context, index) => SizedBox(height: 40, child: Text('$index')),
               ),
             ),
           ),
@@ -251,10 +244,7 @@ void main() {
 
     testWidgets('LazyVerticalGrid 首行向下移动进入第二行', (tester) async {
       final state = TvLazyListState();
-      final nodes = List.generate(
-        12,
-        (index) => FocusNode(debugLabel: 'grid.$index'),
-      );
+      final nodes = List.generate(12, (index) => FocusNode(debugLabel: 'grid.$index'));
       addTearDown(state.dispose);
       addTearDown(() {
         for (final node in nodes) {
@@ -332,10 +322,7 @@ void main() {
 
     testWidgets('LazyHorizontalGrid 向右移动进入下一列', (tester) async {
       final state = TvLazyListState();
-      final nodes = List.generate(
-        9,
-        (index) => FocusNode(debugLabel: 'hgrid.$index'),
-      );
+      final nodes = List.generate(9, (index) => FocusNode(debugLabel: 'hgrid.$index'));
       addTearDown(state.dispose);
       addTearDown(() {
         for (final node in nodes) {
@@ -385,8 +372,7 @@ void main() {
             body: TvHorizontalPager(
               state: state,
               itemCount: 4,
-              itemBuilder: (context, index) =>
-                  Center(child: Text('Page $index')),
+              itemBuilder: (context, index) => Center(child: Text('Page $index')),
             ),
           ),
         ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 黑底 HDR 切换过渡遮罩组件。
 ///
@@ -10,11 +10,7 @@ class TvHdrSwitchingOverlay extends StatefulWidget {
   final bool visible;
   final String label;
 
-  const TvHdrSwitchingOverlay({
-    super.key,
-    required this.visible,
-    this.label = 'HDR 切换中',
-  });
+  const TvHdrSwitchingOverlay({super.key, required this.visible, this.label = 'HDR 切换中'});
 
   @override
   State<TvHdrSwitchingOverlay> createState() => _TvHdrSwitchingOverlayState();
@@ -27,10 +23,7 @@ class _TvHdrSwitchingOverlayState extends State<TvHdrSwitchingOverlay>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1150),
-    );
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1150));
     if (widget.visible) {
       _controller.repeat();
     }
@@ -62,11 +55,7 @@ class _TvHdrSwitchingOverlayState extends State<TvHdrSwitchingOverlay>
         curve: Curves.easeOutCubic,
         child: ColoredBox(
           color: Colors.black,
-          child: Center(
-            child: widget.visible
-                ? _buildScanlineContent()
-                : const SizedBox.shrink(),
-          ),
+          child: Center(child: widget.visible ? _buildScanlineContent() : const SizedBox.shrink()),
         ),
       ),
     );
@@ -99,9 +88,7 @@ class _TvHdrSwitchingOverlayState extends State<TvHdrSwitchingOverlay>
                 // 1. 底层素灰文字（未扫过部分）
                 Text(
                   widget.label,
-                  style: textStyle.copyWith(
-                    color: Colors.white.withValues(alpha: 0.28),
-                  ),
+                  style: textStyle.copyWith(color: Colors.white.withValues(alpha: 0.28)),
                 ),
 
                 // 2. 前景扫过变彩文字（斜向渐变遮罩）
@@ -129,17 +116,12 @@ class _TvHdrSwitchingOverlayState extends State<TvHdrSwitchingOverlay>
                       ],
                     ).createShader(bounds);
                   },
-                  child: Text(
-                    widget.label,
-                    style: textStyle.copyWith(color: Colors.white),
-                  ),
+                  child: Text(widget.label, style: textStyle.copyWith(color: Colors.white)),
                 ),
 
                 // 3. 同步斜向激光扫描线
                 Positioned.fill(
-                  child: CustomPaint(
-                    painter: _DiagonalScanlinePainter(sweepProgress: sweep),
-                  ),
+                  child: CustomPaint(painter: _DiagonalScanlinePainter(sweepProgress: sweep)),
                 ),
               ],
             );

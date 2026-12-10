@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/player/global_player_manager.dart';
@@ -13,10 +13,7 @@ import 'tv_hdr_switching_overlay.dart';
 class TvVideoViewport extends ConsumerStatefulWidget {
   final BoxFit fit;
 
-  const TvVideoViewport({
-    super.key,
-    this.fit = BoxFit.contain,
-  });
+  const TvVideoViewport({super.key, this.fit = BoxFit.contain});
 
   @override
   ConsumerState<TvVideoViewport> createState() => _TvVideoViewportState();
@@ -28,9 +25,7 @@ class _TvVideoViewportState extends ConsumerState<TvVideoViewport> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        ref
-            .read(globalPlayerManagerProvider.notifier)
-            .updateSurfaceFit(widget.fit);
+        ref.read(globalPlayerManagerProvider.notifier).updateSurfaceFit(widget.fit);
       }
     });
   }
@@ -41,9 +36,7 @@ class _TvVideoViewportState extends ConsumerState<TvVideoViewport> {
     if (oldWidget.fit != widget.fit) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          ref
-              .read(globalPlayerManagerProvider.notifier)
-              .updateSurfaceFit(widget.fit);
+          ref.read(globalPlayerManagerProvider.notifier).updateSurfaceFit(widget.fit);
         }
       });
     }
@@ -52,9 +45,7 @@ class _TvVideoViewportState extends ConsumerState<TvVideoViewport> {
   @override
   Widget build(BuildContext context) {
     final hdrState = ref.watch(
-      globalPlayerManagerProvider.select(
-        (s) => (s.isHdrSwitching, s.hdrSwitchingLabel),
-      ),
+      globalPlayerManagerProvider.select((s) => (s.isHdrSwitching, s.hdrSwitchingLabel)),
     );
     final bool isHdrSwitching = hdrState.$1;
     final String hdrSwitchingLabel = hdrState.$2;
@@ -62,16 +53,12 @@ class _TvVideoViewportState extends ConsumerState<TvVideoViewport> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (Platform.isAndroid &&
-            !GlobalPlayerManager.debugDisableNativeChannel)
+        if (Platform.isAndroid && !GlobalPlayerManager.debugDisableNativeChannel)
           const SizedBox.expand()
         else
           const ColoredBox(color: Colors.black),
         Positioned.fill(
-          child: TvHdrSwitchingOverlay(
-            visible: isHdrSwitching,
-            label: hdrSwitchingLabel,
-          ),
+          child: TvHdrSwitchingOverlay(visible: isHdrSwitching, label: hdrSwitchingLabel),
         ),
       ],
     );

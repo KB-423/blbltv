@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/danmaku/tv_danmaku_overlay.dart';
@@ -19,60 +19,38 @@ class GlobalTvVideoSurface extends ConsumerWidget {
   final String? expectedOwnerId;
   final bool showScrim;
 
-  const GlobalTvVideoSurface({
-    super.key,
-    this.expectedOwnerId,
-    this.showScrim = true,
-  });
+  const GlobalTvVideoSurface({super.key, this.expectedOwnerId, this.showScrim = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = TvDesignSystem.of(context);
     final manager = ref.read(globalPlayerManagerProvider.notifier);
-    final activeSession = ref.watch(
-      globalPlayerManagerProvider.select((s) => s.activeSession),
-    );
+    final activeSession = ref.watch(globalPlayerManagerProvider.select((s) => s.activeSession));
     final isFirstFrameRendered = ref.watch(
       globalPlayerManagerProvider.select((s) => s.isFirstFrameRendered),
     );
-    final hasError = ref.watch(
-      globalPlayerManagerProvider.select((s) => s.error != null),
-    );
-    final activeOwnerId = ref.watch(
-      globalPlayerManagerProvider.select((s) => s.activeOwnerId),
-    );
+    final hasError = ref.watch(globalPlayerManagerProvider.select((s) => s.error != null));
+    final activeOwnerId = ref.watch(globalPlayerManagerProvider.select((s) => s.activeOwnerId));
     final kernelSnapshotBytes = ref.watch(
       globalPlayerManagerProvider.select((s) => s.snapshotBytes),
     );
-    final pendingCoverUrl = ref.watch(
-      globalPlayerManagerProvider.select((s) => s.pendingCoverUrl),
-    );
-    final isPlaying = ref.watch(
-      globalPlayerManagerProvider.select((s) => s.isPlaying),
-    );
-    final position = ref.watch(
-      globalPlayerManagerProvider.select((s) => s.position),
-    );
-    final playbackSpeed = ref.watch(
-      globalPlayerManagerProvider.select((s) => s.speed),
-    );
+    final pendingCoverUrl = ref.watch(globalPlayerManagerProvider.select((s) => s.pendingCoverUrl));
+    final isPlaying = ref.watch(globalPlayerManagerProvider.select((s) => s.isPlaying));
+    final position = ref.watch(globalPlayerManagerProvider.select((s) => s.position));
+    final playbackSpeed = ref.watch(globalPlayerManagerProvider.select((s) => s.speed));
 
     // 是否应该显示实时视频画面：首帧已渲染 且 没有报错 (且若指定了 expectedOwnerId，需严格匹配 activeOwnerId)
     final bool isLiveVideoReady =
         isFirstFrameRendered &&
         !hasError &&
-        (expectedOwnerId == null
-            ? activeOwnerId.isNotEmpty
-            : activeOwnerId == expectedOwnerId);
+        (expectedOwnerId == null ? activeOwnerId.isNotEmpty : activeOwnerId == expectedOwnerId);
 
     // [SPEC-003] 多租户租约隔离：仅当活跃会话属于当前 expectedOwnerId 时展示 activeSession，
     // 否则获取当前租户的历史缓存会话；严禁 Tab B (如热门) 的封面泄露到 Tab A (如推荐)
-    final sessionToShow =
-        (expectedOwnerId == null || activeOwnerId == expectedOwnerId)
+    final sessionToShow = (expectedOwnerId == null || activeOwnerId == expectedOwnerId)
         ? activeSession
         : manager.getCachedSession(expectedOwnerId!);
-    final int activeCid =
-        (isLiveVideoReady && !(activeSession?.isLive ?? false))
+    final int activeCid = (isLiveVideoReady && !(activeSession?.isLive ?? false))
         ? (activeSession?.currentVideo?.cid ?? 0)
         : 0;
 
@@ -144,16 +122,11 @@ class GlobalTvVideoSurface extends ConsumerWidget {
     Uint8List? kernelSnapshotBytes,
     String? pendingCoverUrl,
   ) {
-    final bool isOwnerMatch =
-        expectedOwnerId == null || activeOwnerId == expectedOwnerId;
+    final bool isOwnerMatch = expectedOwnerId == null || activeOwnerId == expectedOwnerId;
 
     // 优先 0：若有预置的新视频封面预览图 (第 0 毫秒换台即时接管，消除黑屏与停顿)
     if (isOwnerMatch && pendingCoverUrl != null && pendingCoverUrl.isNotEmpty) {
-      return TvImage(
-        imageUrl: pendingCoverUrl,
-        fit: BoxFit.cover,
-        isBackground: true,
-      );
+      return TvImage(imageUrl: pendingCoverUrl, fit: BoxFit.cover, isBackground: true);
     }
 
     if (session == null) {

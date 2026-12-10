@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bili_tv/widgets/tv_image.dart';
 import 'package:bili_tv/models/video/video_item_model.dart';
@@ -10,9 +10,7 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: TvNetworkImage(
-              imageUrl: 'http://i0.hdslb.com/bfs/archive/test_cover.jpg',
-            ),
+            body: TvNetworkImage(imageUrl: 'http://i0.hdslb.com/bfs/archive/test_cover.jpg'),
           ),
         ),
       );

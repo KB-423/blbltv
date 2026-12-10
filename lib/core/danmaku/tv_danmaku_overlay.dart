@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -164,10 +164,7 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
     final epoch = _loadEpoch;
 
     final repo = ref.read(danmakuRepositoryProvider);
-    final fetched = await repo.fetchSegment(
-      cid: cid,
-      segmentIndex: segmentIndex,
-    );
+    final fetched = await repo.fetchSegment(cid: cid, segmentIndex: segmentIndex);
     if (!mounted || epoch != _loadEpoch || cid != widget.cid) return;
     if (fetched.isEmpty) return;
 
@@ -211,8 +208,7 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
     if (!mounted || !_effectiveEnabled || !widget.isPlaying) return;
     final dtSec = _lastTickerElapsed == Duration.zero
         ? 0.016
-        : ((elapsed - _lastTickerElapsed).inMicroseconds / 1000000.0)
-            .clamp(0.0, 0.08);
+        : ((elapsed - _lastTickerElapsed).inMicroseconds / 1000000.0).clamp(0.0, 0.08);
     _lastTickerElapsed = elapsed;
 
     final effectivePlaybackSpeed = widget.playbackSpeed.clamp(0.5, 3.0);
@@ -244,8 +240,7 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
     // 2. 发射到达当前时间点的弹幕
     final nowMs = _clockMs.round();
     var spawnedThisFrame = 0;
-    while (_cursor < _timeline.length &&
-        _timeline[_cursor].progressMs <= nowMs) {
+    while (_cursor < _timeline.length && _timeline[_cursor].progressMs <= nowMs) {
       final dm = _timeline[_cursor++];
       // 丢弃超过 1.2 秒的历史积压，防止切回前台瞬间刷屏
       if (nowMs - dm.progressMs > 1200) continue;
@@ -265,11 +260,10 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
   bool _trySpawn(DanmakuItem dm, double width, double height) {
     final fontSize = (18.5 * _effectiveFontSizeScale).clamp(13.0, 30.0);
     final lineHeight = fontSize * 1.38;
-    final usableHeight =
-        ((height - _topSafeInsetPx * 2) * _effectiveDisplayArea).clamp(
-          lineHeight,
-          height,
-        );
+    final usableHeight = ((height - _topSafeInsetPx * 2) * _effectiveDisplayArea).clamp(
+      lineHeight,
+      height,
+    );
     final trackCount = math.max(1, (usableHeight / lineHeight).floor());
 
     final strokePainter = TextPainter(
@@ -367,8 +361,7 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
       _ActiveDanmaku? rightmost;
       for (final item in _active) {
         if (item.mode == DanmakuMode.scroll && item.track == track) {
-          if (rightmost == null ||
-              (item.x + item.width) > (rightmost.x + rightmost.width)) {
+          if (rightmost == null || (item.x + item.width) > (rightmost.x + rightmost.width)) {
             rightmost = item;
           }
         }
@@ -392,9 +385,7 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
 
   int _allocateFixedTrack(DanmakuMode mode, int maxTracks) {
     for (var track = 0; track < maxTracks; track++) {
-      final occupied = _active.any(
-        (item) => item.mode == mode && item.track == track,
-      );
+      final occupied = _active.any((item) => item.mode == mode && item.track == track);
       if (!occupied) return track;
     }
     return -1;
@@ -460,10 +451,7 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
             return RepaintBoundary(
               child: CustomPaint(
                 size: _viewportSize,
-                painter: _DanmakuCanvasPainter(
-                  active: _active,
-                  repaint: _paintTick,
-                ),
+                painter: _DanmakuCanvasPainter(active: _active, repaint: _paintTick),
               ),
             );
           },
@@ -504,10 +492,7 @@ class _ActiveDanmaku {
 class _DanmakuCanvasPainter extends CustomPainter {
   final List<_ActiveDanmaku> active;
 
-  _DanmakuCanvasPainter({
-    required this.active,
-    required super.repaint,
-  });
+  _DanmakuCanvasPainter({required this.active, required super.repaint});
 
   @override
   void paint(Canvas canvas, Size size) {

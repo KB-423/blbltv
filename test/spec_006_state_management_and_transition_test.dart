@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,19 +25,18 @@ class _MockHomeFeedNotifier extends HomeFeedNotifier {
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('com.alexmercerind/media_kit_video'),
-          (call) async {
-            if (call.method == 'VideoOutputManager.Create') {
-              return {
-                'id': 0,
-                'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0},
-              };
-            }
-            return null;
-          },
-        );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('com.alexmercerind/media_kit_video'),
+      (call) async {
+        if (call.method == 'VideoOutputManager.Create') {
+          return {
+            'id': 0,
+            'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0},
+          };
+        }
+        return null;
+      },
+    );
   });
 
   group('SPEC-006: 状态管理严密闭环与换台平滑衔接契约测试', () {
@@ -80,14 +79,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // 验证冷启动后 Card 0 获得焦点
-      expect(
-        FocusManager.instance.primaryFocus?.debugLabel,
-        contains('RecommendRailCard_BV001'),
-      );
-      expect(
-        container.read(recommendPlayerProvider).hasCompletedColdBootFocus,
-        isTrue,
-      );
+      expect(FocusManager.instance.primaryFocus?.debugLabel, contains('RecommendRailCard_BV001'));
+      expect(container.read(recommendPlayerProvider).hasCompletedColdBootFocus, isTrue);
 
       // 模拟换台到第 2 项（视频1）
       container.read(recommendPlayerProvider.notifier).playAt(1);
@@ -101,10 +94,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // 验证退出纯享模式后，焦点精准回到 RecommendRailCard_1，绝不回跳到 Card 0！
-      expect(
-        FocusManager.instance.primaryFocus?.debugLabel,
-        contains('RecommendRailCard_BV002'),
-      );
+      expect(FocusManager.instance.primaryFocus?.debugLabel, contains('RecommendRailCard_BV002'));
 
       await tester.pumpWidget(const SizedBox());
       container.dispose();
@@ -154,10 +144,7 @@ void main() {
       // 将焦点移入顶部分类栏推荐 Tab
       navService.focusSelected(RoutePaths.home);
       await tester.pump();
-      expect(
-        FocusManager.instance.primaryFocus?.debugLabel,
-        contains('CategoryBarRecommendTab'),
-      );
+      expect(FocusManager.instance.primaryFocus?.debugLabel, contains('CategoryBarRecommendTab'));
 
       // 按下遥控器向下键
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -165,10 +152,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       // 验证焦点已顺畅交接回当前内容卡片 RecommendRailCard_0
-      expect(
-        FocusManager.instance.primaryFocus?.debugLabel,
-        contains('RecommendRailCard_BV001'),
-      );
+      expect(FocusManager.instance.primaryFocus?.debugLabel, contains('RecommendRailCard_BV001'));
 
       await tester.pumpWidget(const SizedBox());
       container.dispose();
@@ -184,10 +168,7 @@ void main() {
       );
 
       final kernelState = container.read(globalPlayerManagerProvider);
-      expect(
-        kernelState.pendingCoverUrl,
-        'https://i0.hdslb.com/bfs/archive/test_cover.jpg',
-      );
+      expect(kernelState.pendingCoverUrl, 'https://i0.hdslb.com/bfs/archive/test_cover.jpg');
       expect(kernelState.isFirstFrameRendered, isFalse);
 
       container.dispose();

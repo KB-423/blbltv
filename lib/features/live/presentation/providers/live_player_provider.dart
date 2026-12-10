@@ -14,7 +14,10 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
   final int roomId;
 
   Timer? _hideControlsTimer;
+  Timer? _failoverTimer;
   bool _isDisposed = false;
+  List<String> _candidateUrls = const [];
+  int _candidateIndex = 0;
 
   StreamSubscription<bool>? _playingSub;
   StreamSubscription<bool>? _bufferingSub;
@@ -66,6 +69,7 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
     _isDisposed = true;
 
     _hideControlsTimer?.cancel();
+    _failoverTimer?.cancel();
     _cancelSubscriptions();
 
     Future.microtask(() {
@@ -89,17 +93,18 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
     }
   }
 
-  /// 初始化直播流并起播
+  /// 初始化直播流并起播（支持多 CDN / 多协议自动故障转移）
   Future<void> _initLive(int roomId) async {
+    _failoverTimer?.cancel();
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final playUrl = await _repository.fetchLivePlayUrl(roomId);
+      final urls = await _repository.fetchLivePlayUrls(roomId);
       if (_isDisposed) return;
 
-      state = state.copyWith(streamUrl: playUrl);
-
-      await _setupController(playUrl);
+      _candidateUrls = urls;
+      _candidateIndex = 0;
+      await _mountCurrentCandidate();
     } catch (e) {
       if (_isDisposed) return;
       debugPrint('[LivePlayer] 加载直播流异常: $e');
@@ -110,10 +115,41 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
     }
   }
 
+  Future<void> _mountCurrentCandidate() async {
+    if (_isDisposed || _candidateIndex >= _candidateUrls.length) return;
+    final playUrl = _candidateUrls[_candidateIndex];
+    state = state.copyWith(
+      streamUrl: playUrl,
+      isLoading: true,
+      error: null,
+    );
+    await _setupController(playUrl);
+  }
+
+  void _tryNextCandidate(String reason) {
+    if (_isDisposed || !ref.mounted) return;
+    _failoverTimer?.cancel();
+    if (_candidateIndex + 1 < _candidateUrls.length) {
+      _candidateIndex++;
+      debugPrint(
+        '[LivePlayer] 切换备用直播线路 (${_candidateIndex + 1}/${_candidateUrls.length})，原因: $reason',
+      );
+      _mountCurrentCandidate();
+      return;
+    }
+    state = state.copyWith(
+      isLoading: false,
+      isBuffering: false,
+      isPlaying: false,
+      error: '直播流暂不可用 ($reason)',
+    );
+  }
+
   Future<void> _setupController(String playUrl) async {
     if (_isDisposed) return;
 
     _cancelSubscriptions();
+    _failoverTimer?.cancel();
 
     try {
       final epoch = await _kernel.bindOwner(_ownerId);
@@ -121,7 +157,13 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
 
       _playingSub = _kernel.playingStreamFor(_ownerId).listen((isPlaying) {
         if (!_isDisposed && ref.mounted) {
-          state = state.copyWith(isPlaying: isPlaying);
+          if (isPlaying) {
+            _failoverTimer?.cancel();
+          }
+          state = state.copyWith(
+            isPlaying: isPlaying,
+            isLoading: isPlaying ? false : state.isLoading,
+          );
         }
       });
 
@@ -133,6 +175,14 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
 
       _errorSub = _kernel.errorStreamFor(_ownerId).listen((err) {
         debugPrint('[LivePlayer] 播放器底层错误: $err');
+        _tryNextCandidate(err);
+      });
+
+      // 单条线路 7 秒内未起播则自动切换下一条备用线路，避免无限转圈
+      _failoverTimer = Timer(const Duration(seconds: 7), () {
+        if (!_isDisposed && ref.mounted && !state.isPlaying) {
+          _tryNextCandidate('起播超时');
+        }
       });
 
       await _kernel.setVolumeFor(_ownerId, 100.0);
@@ -155,7 +205,6 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
       if (!_isDisposed && ref.mounted) {
         state = state.copyWith(
           isLoading: false,
-          isPlaying: true,
           error: null,
         );
         _resetHideControlsTimer();
@@ -163,10 +212,7 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
     } catch (e) {
       if (_isDisposed) return;
       debugPrint('[LivePlayer] 初始化直播引擎异常: $e');
-      state = state.copyWith(
-        isLoading: false,
-        error: '直播引擎初始化失败: $e',
-      );
+      _tryNextCandidate('$e');
     }
   }
 

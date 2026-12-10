@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,9 +30,7 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
   final TvLazyListState _listState = TvLazyListState(estimatedItemExtent: 236);
   final Map<String, FocusNode> _itemFocusNodes = {};
   final FocusNode _loginFocusNode = FocusNode(debugLabel: 'DynamicsLogin');
-  final FocusNode _loadMoreFocusNode = FocusNode(
-    debugLabel: 'DynamicsLoadMore',
-  );
+  final FocusNode _loadMoreFocusNode = FocusNode(debugLabel: 'DynamicsLoadMore');
 
   NavRailFocusService? _navFocusService;
   Object? _contentFocusRegistration;
@@ -45,9 +43,7 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
       if (!mounted) return;
       final service = ref.read(navRailFocusServiceProvider);
       _navFocusService = service;
-      _contentFocusRegistration = service.registerContentFocusCallback(
-        _restoreContentFocus,
-      );
+      _contentFocusRegistration = service.registerContentFocusCallback(_restoreContentFocus);
     });
   }
 
@@ -98,10 +94,7 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
   }
 
   void _scheduleLoadMore(DynamicsFeedState feed) {
-    if (_loadMoreScheduled ||
-        !feed.hasMore ||
-        feed.isLoadingMore ||
-        feed.loadMoreError != null) {
+    if (_loadMoreScheduled || !feed.hasMore || feed.isLoadingMore || feed.loadMoreError != null) {
       return;
     }
     _loadMoreScheduled = true;
@@ -134,9 +127,7 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
       child: TvScaffold(
         body: _animatedBodySwitch(
           context,
-          authState.isLoggedIn
-              ? _buildLoggedInBody(context)
-              : _buildLoginPrompt(context, tokens),
+          authState.isLoggedIn ? _buildLoggedInBody(context) : _buildLoginPrompt(context, tokens),
         ),
       ),
     );
@@ -145,10 +136,7 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
   Widget _buildLoggedInBody(BuildContext context) {
     final feedAsync = ref.watch(dynamicsFeedProvider);
     return feedAsync.when(
-      loading: () => const TvLoadingView(
-        key: ValueKey('dynamics.loading'),
-        message: '正在同步关注动态...',
-      ),
+      loading: () => const TvLoadingView(key: ValueKey('dynamics.loading'), message: '正在同步关注动态...'),
       error: (error, _) => TvErrorView(
         key: const ValueKey('dynamics.error'),
         error: error.toString(),
@@ -204,8 +192,7 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
                     return _LoadMoreAction(
                       focusNode: _loadMoreFocusNode,
                       feed: feed,
-                      onLoad: () =>
-                          ref.read(dynamicsFeedProvider.notifier).loadMore(),
+                      onLoad: () => ref.read(dynamicsFeedProvider.notifier).loadMore(),
                     );
                   }
                   final item = feed.items[index];
@@ -213,7 +200,7 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
                     key: ValueKey('dynamics.card.${item.id}.$index'),
                     item: item,
                     focusNode: _focusNodeFor(item, index),
-                    autofocus: index == 0,
+                    autofocus: false,
                     isFirst: index == 0,
                     onOpenVideo: () => _openVideo(item),
                     onOpenLive: () => _openLive(item),
@@ -234,10 +221,7 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
         constraints: const BoxConstraints(maxWidth: 620),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: Color.alphaBlend(
-              tokens.glassStrong,
-              tokens.canvas.withValues(alpha: 0.38),
-            ),
+            color: Color.alphaBlend(tokens.glassStrong, tokens.canvas.withValues(alpha: 0.38)),
             borderRadius: tokens.panelRadius,
             border: Border.all(color: tokens.hairline),
           ),
@@ -271,18 +255,14 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
                 Text(
                   '扫码登录后，这里会汇集你关注的 UP 主最新投稿、图文和直播。',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: tokens.textSecondary,
-                    fontSize: 14,
-                    height: 1.55,
-                  ),
+                  style: TextStyle(color: tokens.textSecondary, fontSize: 14, height: 1.55),
                 ),
                 const SizedBox(height: 24),
                 TvButton(
                   stableKey: 'dynamics.login.entry',
                   focusNode: _loginFocusNode,
-                  autofocus: true,
-                  onClick: () => context.go(RoutePaths.user),
+                  autofocus: false,
+                  onClick: () => context.push(RoutePaths.login),
                   leading: const Icon(Icons.qr_code_rounded, size: 19),
                   child: const Text('前往扫码登录'),
                 ),
@@ -301,14 +281,12 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
       duration: duration,
       switchInCurve: tokens.enterCurve,
       switchOutCurve: tokens.exitCurve,
-      transitionBuilder: (child, animation) =>
-          FadeTransition(opacity: animation, child: child),
+      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
       layoutBuilder: (currentChild, previousChildren) {
         return Stack(
           fit: StackFit.expand,
           children: [
-            for (final previous in previousChildren)
-              ExcludeFocus(excluding: true, child: previous),
+            for (final previous in previousChildren) ExcludeFocus(excluding: true, child: previous),
             ?currentChild,
           ],
         );
@@ -342,10 +320,7 @@ class _FollowingBadge extends StatelessWidget {
                 color: tokens.success,
                 shape: BoxShape.circle,
                 boxShadow: [
-                  BoxShadow(
-                    color: tokens.success.withValues(alpha: 0.38),
-                    blurRadius: 10,
-                  ),
+                  BoxShadow(color: tokens.success.withValues(alpha: 0.38), blurRadius: 10),
                 ],
               ),
             ),
@@ -377,11 +352,7 @@ class _FeedSummary extends StatelessWidget {
       children: [
         Text(
           '最新关注',
-          style: TextStyle(
-            color: tokens.textPrimary,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
+          style: TextStyle(color: tokens.textPrimary, fontSize: 15, fontWeight: FontWeight.w700),
         ),
         const SizedBox(width: 10),
         AnimatedSwitcher(
@@ -395,10 +366,7 @@ class _FeedSummary extends StatelessWidget {
         const Spacer(),
         Icon(Icons.keyboard_arrow_down_rounded, color: tokens.textMuted),
         const SizedBox(width: 5),
-        Text(
-          '向下浏览，OK 展开或播放',
-          style: TextStyle(color: tokens.textMuted, fontSize: 12),
-        ),
+        Text('向下浏览，OK 展开或播放', style: TextStyle(color: tokens.textMuted, fontSize: 12)),
       ],
     );
   }
@@ -433,8 +401,7 @@ class _DynamicFeedCardState extends State<_DynamicFeedCard> {
   bool get _opensVideo => widget.item.video?.bvid.isNotEmpty ?? false;
 
   bool get _opensLive =>
-      widget.item.kind == DynamicCardKind.live &&
-      (widget.item.live?.roomId ?? 0) > 0;
+      widget.item.kind == DynamicCardKind.live && (widget.item.live?.roomId ?? 0) > 0;
 
   void _activate() {
     if (_opensVideo) {
@@ -538,10 +505,7 @@ class _AuthorColumn extends StatelessWidget {
     final secondary = TvInteractiveContent.color(
       context,
       idle: tokens.textSecondary,
-      focused: Color.alphaBlend(
-        tokens.textMuted.withValues(alpha: 0.58),
-        tokens.canvas,
-      ),
+      focused: Color.alphaBlend(tokens.textMuted.withValues(alpha: 0.58), tokens.canvas),
       selected: tokens.textSecondary,
     );
     final time = _publishLabel(item, author);
@@ -553,21 +517,12 @@ class _AuthorColumn extends StatelessWidget {
           children: [
             ClipOval(
               child: author != null && author.face.isNotEmpty
-                  ? TvImage(
-                      imageUrl: author.face,
-                      width: 46,
-                      height: 46,
-                      fit: BoxFit.cover,
-                    )
+                  ? TvImage(imageUrl: author.face, width: 46, height: 46, fit: BoxFit.cover)
                   : Container(
                       width: 46,
                       height: 46,
                       color: tokens.glassStrong,
-                      child: Icon(
-                        Icons.person_rounded,
-                        color: secondary,
-                        size: 23,
-                      ),
+                      child: Icon(Icons.person_rounded, color: secondary, size: 23),
                     ),
             ),
             const SizedBox(width: 11),
@@ -576,15 +531,11 @@ class _AuthorColumn extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    author == null || author.name.isEmpty
-                        ? '未提供作者信息'
-                        : author.name,
+                    author == null || author.name.isEmpty ? '未提供作者信息' : author.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: author?.isVip == true && !focused
-                          ? tokens.accentCool
-                          : primary,
+                      color: author?.isVip == true && !focused ? tokens.accentCool : primary,
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -594,11 +545,7 @@ class _AuthorColumn extends StatelessWidget {
                     time,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: secondary,
-                      fontSize: 11.5,
-                      height: 1.2,
-                    ),
+                    style: TextStyle(color: secondary, fontSize: 11.5, height: 1.2),
                   ),
                 ],
               ),
@@ -641,10 +588,7 @@ class _DynamicCopy extends StatelessWidget {
     final secondary = TvInteractiveContent.color(
       context,
       idle: tokens.textSecondary,
-      focused: Color.alphaBlend(
-        tokens.textMuted.withValues(alpha: 0.58),
-        tokens.canvas,
-      ),
+      focused: Color.alphaBlend(tokens.textMuted.withValues(alpha: 0.58), tokens.canvas),
       selected: tokens.textSecondary,
     );
     final actionColor = TvInteractiveContent.color(
@@ -669,16 +613,10 @@ class _DynamicCopy extends StatelessWidget {
       children: [
         if (showCompactAuthor) ...[
           Text(
-            item.author?.name.isNotEmpty == true
-                ? item.author!.name
-                : '未提供作者信息',
+            item.author?.name.isNotEmpty == true ? item.author!.name : '未提供作者信息',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: primary,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(color: primary, fontSize: 13, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 7),
         ],
@@ -687,11 +625,7 @@ class _DynamicCopy extends StatelessWidget {
             '#${item.topic}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: actionColor,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(color: actionColor, fontSize: 12, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 7),
         ],
@@ -715,9 +649,7 @@ class _DynamicCopy extends StatelessWidget {
             firstCurve: tokens.enterCurve,
             secondCurve: tokens.exitCurve,
             sizeCurve: Curves.easeOutCubic,
-            crossFadeState: expanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
+            crossFadeState: expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
             firstChild: Text(
               bodyText,
               maxLines: 3,
@@ -748,8 +680,7 @@ class _DynamicCopy extends StatelessWidget {
                 : '这条动态没有可展示的正文',
             style: TextStyle(color: secondary, fontSize: 14),
           ),
-        if (item.originalDescription.isNotEmpty ||
-            item.originalAuthor != null) ...[
+        if (item.originalDescription.isNotEmpty || item.originalAuthor != null) ...[
           const SizedBox(height: 14),
           AnimatedContainer(
             duration: resolveTvMotion(context, tokens.motionFast),
@@ -758,15 +689,12 @@ class _DynamicCopy extends StatelessWidget {
               color: Color.alphaBlend(tokens.glass, Colors.transparent),
               borderRadius: tokens.cardRadius,
               border: Border.all(
-                color: focused
-                    ? tokens.canvas.withValues(alpha: 0.18)
-                    : tokens.hairline,
+                color: focused ? tokens.canvas.withValues(alpha: 0.18) : tokens.hairline,
               ),
             ),
             child: Text(
               [
-                if (item.originalAuthor?.name.isNotEmpty == true)
-                  '@${item.originalAuthor!.name}',
+                if (item.originalAuthor?.name.isNotEmpty == true) '@${item.originalAuthor!.name}',
                 item.originalDescription,
               ].where((part) => part.isNotEmpty).join('  '),
               maxLines: expanded ? 8 : 2,
@@ -784,28 +712,16 @@ class _DynamicCopy extends StatelessWidget {
               color: secondary,
             ),
             const SizedBox(width: 16),
-            _Metric(
-              icon: Icons.repeat_rounded,
-              value: item.forwardCount,
-              color: secondary,
-            ),
+            _Metric(icon: Icons.repeat_rounded, value: item.forwardCount, color: secondary),
             const SizedBox(width: 16),
-            _Metric(
-              icon: Icons.thumb_up_alt_outlined,
-              value: item.likeCount,
-              color: secondary,
-            ),
+            _Metric(icon: Icons.thumb_up_alt_outlined, value: item.likeCount, color: secondary),
             const Spacer(),
             AnimatedSwitcher(
               duration: resolveTvMotion(context, tokens.motionFast),
               child: Text(
                 actionLabel,
                 key: ValueKey(actionLabel),
-                style: TextStyle(
-                  color: actionColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: TextStyle(color: actionColor, fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
             const SizedBox(width: 7),
@@ -856,10 +772,7 @@ class _DynamicMediaPreview extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    tokens.canvas.withValues(alpha: 0.78),
-                  ],
+                  colors: [Colors.transparent, tokens.canvas.withValues(alpha: 0.78)],
                   stops: const [0.48, 1],
                 ),
               ),
@@ -873,10 +786,7 @@ class _DynamicMediaPreview extends StatelessWidget {
                   borderRadius: tokens.pillRadius,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   child: Text(
                     item.kind.label,
                     style: TextStyle(
@@ -896,9 +806,7 @@ class _DynamicMediaPreview extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: tokens.canvas.withValues(alpha: 0.62),
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: tokens.textPrimary.withValues(alpha: 0.34),
-                    ),
+                    border: Border.all(color: tokens.textPrimary.withValues(alpha: 0.34)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -944,9 +852,7 @@ class _KindBadge extends StatelessWidget {
     final color = focused ? tokens.canvas : _kindColor(kind, tokens);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: focused
-            ? tokens.canvas.withValues(alpha: 0.12)
-            : color.withValues(alpha: 0.12),
+        color: focused ? tokens.canvas.withValues(alpha: 0.12) : color.withValues(alpha: 0.12),
         borderRadius: tokens.pillRadius,
         border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
@@ -954,11 +860,7 @@ class _KindBadge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         child: Text(
           kind.label,
-          style: TextStyle(
-            color: color,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800),
         ),
       ),
     );
@@ -981,11 +883,7 @@ class _Metric extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           Formatters.formatCount(value),
-          style: TextStyle(
-            color: color,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -997,11 +895,7 @@ class _LoadMoreAction extends StatelessWidget {
   final DynamicsFeedState feed;
   final VoidCallback onLoad;
 
-  const _LoadMoreAction({
-    required this.focusNode,
-    required this.feed,
-    required this.onLoad,
-  });
+  const _LoadMoreAction({required this.focusNode, required this.feed, required this.onLoad});
 
   @override
   Widget build(BuildContext context) {
@@ -1031,9 +925,7 @@ class _LoadMoreAction extends StatelessWidget {
                     ),
                   )
                 : Icon(
-                    failed
-                        ? Icons.refresh_rounded
-                        : Icons.keyboard_arrow_down_rounded,
+                    failed ? Icons.refresh_rounded : Icons.keyboard_arrow_down_rounded,
                     size: 19,
                   ),
             child: Text(label),

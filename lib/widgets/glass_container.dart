@@ -1,6 +1,7 @@
 import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Apple TV Liquid Glass 毛玻璃通用组件
 /// 严格遵循 Apple TV 沉浸式毛玻璃设计规范：
@@ -48,19 +49,19 @@ class GlassContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveSurface = surfaceColor ??
+    final effectiveSurface =
+        surfaceColor ??
         (isFocused
             ? Colors.white.withValues(alpha: 0.24)
             : Colors.white.withValues(alpha: opacity));
 
-    final effectiveBorder = borderColor ??
-        (isFocused
-            ? Colors.white
-            : Colors.white.withValues(alpha: borderOpacity));
+    final effectiveBorder =
+        borderColor ?? (isFocused ? Colors.white : Colors.white.withValues(alpha: borderOpacity));
 
     final effectiveWidth = isFocused ? 1.8 : borderWidth;
 
-    final shadows = customShadows ??
+    final shadows =
+        customShadows ??
         (isFocused
             ? [
                 BoxShadow(
@@ -88,7 +89,8 @@ class GlassContainer extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: effectiveSurface,
-        gradient: gradient ??
+        gradient:
+            gradient ??
             (isFocused
                 ? LinearGradient(
                     begin: Alignment.topLeft,
@@ -107,10 +109,7 @@ class GlassContainer extends StatelessWidget {
                     ],
                   )),
         borderRadius: borderRadius,
-        border: Border.all(
-          color: effectiveBorder,
-          width: effectiveWidth,
-        ),
+        border: Border.all(color: effectiveBorder, width: effectiveWidth),
         boxShadow: shadows,
       ),
       child: child,
@@ -121,9 +120,8 @@ class GlassContainer extends StatelessWidget {
     }
 
     // Android TV 端默认关闭视频之上的每帧离屏 BackdropFilter 高斯模糊，改用半透明渐变保障 60fps 流畅度
-    final bool shouldBlur = (enableBlur ??
-            (defaultTargetPlatform != TargetPlatform.android)) &&
-        blur > 0;
+    final bool shouldBlur =
+        (enableBlur ?? (defaultTargetPlatform != TargetPlatform.android)) && blur > 0;
 
     return ClipRRect(
       borderRadius: borderRadius,

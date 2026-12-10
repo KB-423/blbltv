@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 原生图标启动页之后的 Flutter 品牌启动页。
 ///
@@ -13,8 +13,7 @@ class TvSplashPage extends StatefulWidget {
   State<TvSplashPage> createState() => _TvSplashPageState();
 }
 
-class _TvSplashPageState extends State<TvSplashPage>
-    with SingleTickerProviderStateMixin {
+class _TvSplashPageState extends State<TvSplashPage> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _characterOpacity;
   late final Animation<double> _characterScale;
@@ -24,10 +23,7 @@ class _TvSplashPageState extends State<TvSplashPage>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 320),
-    );
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
     _characterOpacity = CurvedAnimation(
       parent: _controller,
       curve: const Interval(0.0, 0.68, curve: Curves.easeOutCubic),
@@ -42,13 +38,12 @@ class _TvSplashPageState extends State<TvSplashPage>
       parent: _controller,
       curve: const Interval(0.22, 0.82, curve: Curves.easeOutCubic),
     );
-    _wordmarkOffset =
-        Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.22, 1.0, curve: Curves.easeOutCubic),
-          ),
-        );
+    _wordmarkOffset = Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.22, 1.0, curve: Curves.easeOutCubic),
+      ),
+    );
 
     if (widget.reduceMotion) {
       _controller.value = 1;

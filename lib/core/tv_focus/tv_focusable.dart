@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tv_design_system.dart';
@@ -13,11 +13,7 @@ import 'tv_focus_scope.dart';
 import 'tv_focus_types.dart';
 
 typedef TvDirectionCallback = bool Function(TraversalDirection direction);
-typedef TvFocusBuilder = Widget Function(
-  BuildContext context,
-  bool isFocused,
-  Widget child,
-);
+typedef TvFocusBuilder = Widget Function(BuildContext context, bool isFocused, Widget child);
 
 /// TV 通用可聚焦交互单元。
 ///
@@ -102,7 +98,7 @@ class _TvFocusableState extends State<TvFocusable> {
   void initState() {
     super.initState();
     _ownsNode = widget.focusNode == null;
-    _node = widget.focusNode ?? FocusNode(debugLabel: widget.id?.key);
+    _node = widget.focusNode ?? FocusNode(debugLabel: widget.stableKey ?? widget.id?.key);
     _stableKey =
         widget.stableKey ??
         widget.id?.key ??
@@ -129,8 +125,7 @@ class _TvFocusableState extends State<TvFocusable> {
       _attachRequester();
     }
 
-    final nextStableKey =
-        widget.stableKey ?? widget.id?.key ?? _node.debugLabel ?? _stableKey;
+    final nextStableKey = widget.stableKey ?? widget.id?.key ?? _node.debugLabel ?? _stableKey;
     if (nextStableKey != _stableKey) {
       _unregister();
       _stableKey = nextStableKey;
@@ -140,15 +135,20 @@ class _TvFocusableState extends State<TvFocusable> {
     _scheduleRegistration();
   }
 
+  int? _lazyItemIndex;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final parentGroup = TvFocusGroup.maybeOf(context);
     final ownerScope = TvFocusScope.maybeOf(context);
+    final inheritedIndex = TvLazyItemIndexScope.maybeOf(context);
     if (!identical(parentGroup, _parentGroup) ||
-        !identical(ownerScope, _ownerScope)) {
+        !identical(ownerScope, _ownerScope) ||
+        inheritedIndex != _lazyItemIndex) {
       _parentGroup = parentGroup;
       _ownerScope = ownerScope;
+      _lazyItemIndex = inheritedIndex;
       _scheduleRegistration();
     }
   }
@@ -176,6 +176,7 @@ class _TvFocusableState extends State<TvFocusable> {
           node: _node,
           stableKey: _stableKey,
           focusOrder: widget.focusOrder,
+          lazyIndex: _lazyItemIndex,
           requester: _attachedRequester,
           parentGroup: _parentGroup,
           ownerScope: _ownerScope,
@@ -189,6 +190,7 @@ class _TvFocusableState extends State<TvFocusable> {
           _token,
           focusProperties: widget.focusProperties,
           focusOrder: widget.focusOrder,
+          lazyIndex: _lazyItemIndex,
           scrollPolicy: widget.scrollPolicy,
           enabled: () => mounted && widget.enabled,
         );
@@ -264,9 +266,7 @@ class _TvFocusableState extends State<TvFocusable> {
 
     if (event is KeyDownEvent) {
       final direction = _directionForKey(key);
-      if (direction != null &&
-          widget.onDirection != null &&
-          widget.onDirection!(direction)) {
+      if (direction != null && widget.onDirection != null && widget.onDirection!(direction)) {
         return KeyEventResult.handled;
       }
 
@@ -307,10 +307,7 @@ class _TvFocusableState extends State<TvFocusable> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final motionDuration = resolveTvMotion(
-      context,
-      TvDesignSystem.dark.motionFast,
-    );
+    final motionDuration = resolveTvMotion(context, TvDesignSystem.dark.motionFast);
     Widget content = widget.builder != null
         ? widget.builder!(context, _isFocused, widget.child)
         : (widget.enableEffects
@@ -323,9 +320,7 @@ class _TvFocusableState extends State<TvFocusable> {
                     curve: Curves.easeOutCubic,
                     decoration: BoxDecoration(
                       borderRadius: widget.borderRadius,
-                      border: _isFocused
-                          ? Border.all(color: scheme.primary, width: 2.0)
-                          : null,
+                      border: _isFocused ? Border.all(color: scheme.primary, width: 2.0) : null,
                       boxShadow: _isFocused
                           ? [
                               BoxShadow(
@@ -341,8 +336,7 @@ class _TvFocusableState extends State<TvFocusable> {
                 )
               : widget.child);
 
-    if (widget.enabled &&
-        (widget.onSelect != null || widget.onLongSelect != null)) {
+    if (widget.enabled && (widget.onSelect != null || widget.onLongSelect != null)) {
       content = GestureDetector(
         behavior: HitTestBehavior.translucent,
         excludeFromSemantics: true,

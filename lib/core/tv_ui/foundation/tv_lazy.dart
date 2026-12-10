@@ -23,6 +23,38 @@ ScrollCacheExtent? _scrollCacheExtent(double? pixels) {
   return pixels == null ? null : ScrollCacheExtent.pixels(pixels);
 }
 
+class _TvLazyItemKey extends LocalKey {
+  final Key inner;
+
+  const _TvLazyItemKey(this.inner);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _TvLazyItemKey && other.inner == inner;
+
+  @override
+  int get hashCode => Object.hash(_TvLazyItemKey, inner);
+}
+
+ChildIndexGetter? _wrapFindItemIndexCallback(ChildIndexGetter? callback) {
+  if (callback == null) return null;
+  return (Key key) => callback(key is _TvLazyItemKey ? key.inner : key);
+}
+
+/// 包装懒加载子项以注入逻辑索引，同时使用私有 [_TvLazyItemKey] 代理原 Key，
+/// 既保证 `findItemIndexCallback`（如头部裁剪防抖）能正确匹配到原 Element，
+/// 又不会与业务子项自身的 Key 发生重复（避免 `find.byKey` 命中两个节点）。
+Widget _wrapLazyItem(Widget child, int index) {
+  final childKey = child.key;
+  return TvLazyItemIndexScope(
+    key: childKey == null || childKey is GlobalKey
+        ? null
+        : _TvLazyItemKey(childKey),
+    index: index,
+    child: child,
+  );
+}
+
 class TvLazyListState {
   TvLazyListState({
     this.estimatedItemExtent = 64,
@@ -161,10 +193,12 @@ class TvLazyColumn extends StatelessWidget {
                 ),
                 sliver: SliverList.separated(
                   itemCount: itemCount,
-                  itemBuilder: itemBuilder,
+                  itemBuilder: (context, index) =>
+                      _wrapLazyItem(itemBuilder(context, index), index),
                   separatorBuilder: (_, _) =>
                       separator ?? SizedBox(height: spacing),
-                  findChildIndexCallback: findItemIndexCallback,
+                  findChildIndexCallback:
+                      _wrapFindItemIndexCallback(findItemIndexCallback),
                 ),
               ),
               if (footer != null)
@@ -186,10 +220,12 @@ class TvLazyColumn extends StatelessWidget {
             physics: physics,
             clipBehavior: Clip.none,
             scrollCacheExtent: _scrollCacheExtent(cacheExtent),
-            findItemIndexCallback: findItemIndexCallback,
+            findItemIndexCallback:
+                _wrapFindItemIndexCallback(findItemIndexCallback),
             padding: contentPadding,
             itemCount: itemCount,
-            itemBuilder: itemBuilder,
+            itemBuilder: (context, index) =>
+                _wrapLazyItem(itemBuilder(context, index), index),
             separatorBuilder: (_, _) => separator ?? SizedBox(height: spacing),
           );
     if (focusAlignment == TvLazyFocusAlignment.center) {
@@ -208,6 +244,7 @@ class TvLazyColumn extends StatelessWidget {
       pivotAlignment: focusAlignment == TvLazyFocusAlignment.pivot
           ? pivotFraction
           : null,
+      onMaterializeItem: (index) => state.scrollToItem(index, animate: false),
       child: list,
     );
   }
@@ -316,6 +353,7 @@ class TvLazyRow extends StatelessWidget {
       pivotAlignment: focusAlignment == TvLazyFocusAlignment.pivot
           ? pivotFraction
           : null,
+      onMaterializeItem: (index) => state.scrollToItem(index, animate: false),
       child: ListView.separated(
         controller: state.controller,
         scrollDirection: Axis.horizontal,
@@ -325,7 +363,8 @@ class TvLazyRow extends StatelessWidget {
         scrollCacheExtent: _scrollCacheExtent(cacheExtent),
         padding: contentPadding,
         itemCount: itemCount,
-        itemBuilder: itemBuilder,
+        itemBuilder: (context, index) =>
+            _wrapLazyItem(itemBuilder(context, index), index),
         separatorBuilder: (_, _) => separator ?? SizedBox(width: spacing),
       ),
     );
@@ -387,6 +426,8 @@ class TvLazyVerticalGrid extends StatelessWidget {
       memoryKey: memoryKey,
       horizontalEdge: horizontalEdge,
       verticalEdge: verticalEdge,
+      onMaterializeItem: (index) =>
+          state.scrollToItem(index ~/ crossAxisCount, animate: false),
       child: hasHeaderOrFooter
           ? CustomScrollView(
               controller: state.controller,
@@ -404,7 +445,8 @@ class TvLazyVerticalGrid extends StatelessWidget {
                   sliver: SliverGrid.builder(
                     gridDelegate: gridDelegate,
                     itemCount: itemCount,
-                    itemBuilder: itemBuilder,
+                    itemBuilder: (context, index) =>
+                        _wrapLazyItem(itemBuilder(context, index), index),
                   ),
                 ),
                 if (footer != null)
@@ -422,7 +464,8 @@ class TvLazyVerticalGrid extends StatelessWidget {
               padding: contentPadding,
               gridDelegate: gridDelegate,
               itemCount: itemCount,
-              itemBuilder: itemBuilder,
+              itemBuilder: (context, index) =>
+                  _wrapLazyItem(itemBuilder(context, index), index),
             ),
     );
   }
@@ -472,6 +515,8 @@ class TvLazyHorizontalGrid extends StatelessWidget {
       memoryKey: memoryKey,
       horizontalEdge: horizontalEdge,
       verticalEdge: verticalEdge,
+      onMaterializeItem: (index) =>
+          state.scrollToItem(index ~/ rowCount, animate: false),
       child: GridView.builder(
         controller: state.controller,
         scrollDirection: Axis.horizontal,
@@ -486,7 +531,8 @@ class TvLazyHorizontalGrid extends StatelessWidget {
           childAspectRatio: childAspectRatio,
         ),
         itemCount: itemCount,
-        itemBuilder: itemBuilder,
+        itemBuilder: (context, index) =>
+            _wrapLazyItem(itemBuilder(context, index), index),
       ),
     );
   }

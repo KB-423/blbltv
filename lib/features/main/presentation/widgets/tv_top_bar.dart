@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -32,9 +32,7 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
   String _currentTime = '';
 
   void _navigateOrFocus(String path) {
-    final navService = ref.read(navRailFocusServiceProvider);
     if (widget.currentPath == path) {
-      navService.focusContent();
       return;
     }
     if (_navigationUnlockTimer?.isActive ?? false) return;
@@ -91,12 +89,7 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
       duration: resolveTvMotion(context, tokens.motionMedium),
       curve: tokens.enterCurve,
       alignment: Alignment.center,
-      padding: EdgeInsetsDirectional.fromSTEB(
-        tokens.pageInset - 16,
-        8,
-        tokens.pageInset - 16,
-        8,
-      ),
+      padding: EdgeInsetsDirectional.fromSTEB(tokens.pageInset - 16, 8, tokens.pageInset - 16, 8),
       child: TvFocusGroup(
         stableKey: 'shell.navigation',
         horizontalEdge: TvEdgeBehavior.stop,
@@ -169,9 +162,7 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
                           padding: const EdgeInsetsDirectional.only(start: 8),
                           child: _MembershipBadge(authState: authState),
                         )
-                      : const SizedBox.shrink(
-                          key: ValueKey('membership.compact'),
-                        ),
+                      : const SizedBox.shrink(key: ValueKey('membership.compact')),
                 ),
                 SizedBox(width: isCompact ? 10 : 14),
                 Text(
@@ -204,12 +195,7 @@ class TvCategoryBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = TvDesignSystem.of(context);
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        tokens.pageInset,
-        0,
-        tokens.pageInset,
-        8,
-      ),
+      padding: EdgeInsetsDirectional.fromSTEB(tokens.pageInset, 0, tokens.pageInset, 8),
       child: TvFocusGroup(
         stableKey: 'shell.category.navigation',
         horizontalEdge: TvEdgeBehavior.stop,
@@ -339,12 +325,10 @@ class _CategoryNavItem extends ConsumerWidget {
 
   bool get _selected {
     if (path == RoutePaths.home) {
-      return currentPath == RoutePaths.home ||
-          currentPath == RoutePaths.initial;
+      return currentPath == RoutePaths.home || currentPath == RoutePaths.initial;
     }
     if (path == RoutePaths.channel) {
-      return currentPath == RoutePaths.channel ||
-          currentPath == RoutePaths.partition;
+      return currentPath == RoutePaths.channel || currentPath == RoutePaths.partition;
     }
     return currentPath == path;
   }
@@ -358,7 +342,6 @@ class _CategoryNavItem extends ConsumerWidget {
       focusNode: focusNode,
       onClick: () {
         if (_selected) {
-          ref.read(navRailFocusServiceProvider).focusContent();
           return;
         }
         context.go(path);
@@ -482,20 +465,12 @@ class _AccountAction extends ConsumerWidget {
         }
       },
       onDirection: (direction) => _handleNavDown(ref, direction, contentPath),
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 8 : 12,
-        vertical: 6,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 6),
       leading: SizedBox.square(
         dimension: 28,
         child: ClipOval(
           child: user != null && user.face.isNotEmpty
-              ? TvImage(
-                  imageUrl: user.face,
-                  width: 28,
-                  height: 28,
-                  fit: BoxFit.cover,
-                )
+              ? TvImage(imageUrl: user.face, width: 28, height: 28, fit: BoxFit.cover)
               : const DecoratedBox(
                   decoration: BoxDecoration(color: Color(0x24242D3A)),
                   child: Icon(Icons.person_rounded, size: 16),
@@ -535,11 +510,7 @@ class _MembershipBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: isVip ? tokens.warning.withValues(alpha: 0.14) : tokens.glass,
         borderRadius: tokens.pillRadius,
-        border: Border.all(
-          color: isVip
-              ? tokens.warning.withValues(alpha: 0.34)
-              : tokens.hairline,
-        ),
+        border: Border.all(color: isVip ? tokens.warning.withValues(alpha: 0.34) : tokens.hairline),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -583,11 +554,7 @@ TvFocusId? _contentRegionForPath(String path) {
   return null;
 }
 
-bool _handleNavDown(
-  WidgetRef ref,
-  TraversalDirection direction,
-  String currentPath,
-) {
+bool _handleNavDown(WidgetRef ref, TraversalDirection direction, String currentPath) {
   if (direction != TraversalDirection.down) return false;
   if (ref.read(navRailFocusServiceProvider).focusContent()) return true;
   final region = _contentRegionForPath(currentPath);

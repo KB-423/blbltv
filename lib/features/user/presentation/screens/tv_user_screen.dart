@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
@@ -24,9 +24,7 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
   final TvFocusMemoryController _contentFocusMemory = TvFocusMemoryController(
     debugLabel: 'UserContentFocusMemory',
   );
-  final FocusNode _loginRefreshFocusNode = FocusNode(
-    debugLabel: 'UserLoginRefresh',
-  );
+  final FocusNode _loginRefreshFocusNode = FocusNode(debugLabel: 'UserLoginRefresh');
   NavRailFocusService? _navFocusService;
   Object? _contentFocusRegistration;
   int _selectedTabIndex = 0;
@@ -44,9 +42,7 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
       if (mounted) {
         final service = ref.read(navRailFocusServiceProvider);
         _navFocusService = service;
-        _contentFocusRegistration = service.registerContentFocusCallback(
-          _restoreContentFocus,
-        );
+        _contentFocusRegistration = service.registerContentFocusCallback(_restoreContentFocus);
       }
     });
   }
@@ -64,8 +60,7 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
 
   bool _restoreContentFocus() {
     if (_contentFocusMemory.restore()) return true;
-    if (!ref.read(authProvider).isLoggedIn &&
-        _loginRefreshFocusNode.canRequestFocus) {
+    if (!ref.read(authProvider).isLoggedIn && _loginRefreshFocusNode.canRequestFocus) {
       _loginRefreshFocusNode.requestFocus();
       return true;
     }
@@ -97,11 +92,10 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
         TvTabRow(
           stableKey: 'user.assets.tabs',
           tabs: [
-            for (final tab in _tabs)
-              TvTabData(label: tab.label, icon: Icon(tab.icon, size: 16)),
+            for (final tab in _tabs) TvTabData(label: tab.label, icon: Icon(tab.icon, size: 16)),
           ],
           selectedIndex: _selectedTabIndex,
-          autofocus: true,
+          autofocus: false,
           spacing: 12,
           onTabSelected: (index) {
             setState(() {

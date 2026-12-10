@@ -1,3 +1,5 @@
 {
-    "cmake.sourceDirectory": "/home/kitasaitamablues/VSCodeProjects/bili_tv/linux"
+    "cmake.sourceDirectory": "/home/kitasaitamablues/VSCodeProjects/bili_tv/linux",
+    "kb.gradle.projectPaths": ["android"],
+    "kb.gradle.javaHome": "/home/kitasaitamablues/jdk/jdk-21.0.2/"
 }

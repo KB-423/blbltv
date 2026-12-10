@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -66,8 +66,7 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
       TvFocusCoordinator.instance.focusTo(
         _navIdForPath(currentPath),
         waitNextFrame: true,
-        beforeFocus: () =>
-            ref.read(topBarDisplayModeProvider.notifier).showFull(),
+        beforeFocus: () => ref.read(topBarDisplayModeProvider.notifier).showFull(),
       );
       return true;
     }
@@ -81,22 +80,16 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
     // 3. 若已在顶栏但非推荐首页，返回推荐首页
     if (currentPath != RoutePaths.home && currentPath != RoutePaths.initial) {
       context.go(RoutePaths.home);
-      TvFocusCoordinator.instance.focusTo(
-        TvFocusId.navRecommend,
-        waitNextFrame: true,
-      );
+      TvFocusCoordinator.instance.focusTo(TvFocusId.navRecommend, waitNextFrame: true);
       return true;
     }
 
     // 4. 已在推荐页顶栏：若处于退出窗口内，先硬停播并释放全局播放器再退出应用
     if (_isReadyToExit) {
       _exitResetTimer?.cancel();
-      ref
-          .read(globalPlayerManagerProvider.notifier)
-          .stopAndDisposeForExit()
-          .whenComplete(() {
-            SystemNavigator.pop();
-          });
+      ref.read(globalPlayerManagerProvider.notifier).stopAndDisposeForExit().whenComplete(() {
+        SystemNavigator.pop();
+      });
       return true;
     }
 
@@ -105,12 +98,8 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
     setState(() => _isReadyToExit = true);
     if (mounted) {
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('再按一次返回键退出'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('再按一次返回键退出'), duration: Duration(seconds: 2)));
     }
     _exitResetTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) {
@@ -122,35 +111,24 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
 
   Widget _buildBackground(ShellBackgroundState bgState, String currentPath) {
     final tokens = TvDesignSystem.of(context);
-    final isHome =
-        currentPath == RoutePaths.home || currentPath == RoutePaths.initial;
+    final isHome = currentPath == RoutePaths.home || currentPath == RoutePaths.initial;
     final isPopular = currentPath == RoutePaths.popular;
     final isBangumi = currentPath == RoutePaths.bangumi;
 
     // 1. 推荐主页：挂载推荐租户全屏视频视窗
     if (isHome) {
       final showRailScrim = ref.watch(
-        recommendPlayerProvider.select(
-          (state) => !state.isPurePlayback && !state.showControls,
-        ),
+        recommendPlayerProvider.select((state) => !state.isPurePlayback && !state.showControls),
       );
-      return GlobalTvVideoSurface(
-        expectedOwnerId: 'recommend',
-        showScrim: showRailScrim,
-      );
+      return GlobalTvVideoSurface(expectedOwnerId: 'recommend', showScrim: showRailScrim);
     }
 
     // 2. 热门视频流页：挂载热门租户全屏视频视窗
     if (isPopular) {
       final showRailScrim = ref.watch(
-        popularPlayerProvider.select(
-          (state) => !state.isPurePlayback && !state.showControls,
-        ),
+        popularPlayerProvider.select((state) => !state.isPurePlayback && !state.showControls),
       );
-      return GlobalTvVideoSurface(
-        expectedOwnerId: 'popular',
-        showScrim: showRailScrim,
-      );
+      return GlobalTvVideoSurface(expectedOwnerId: 'popular', showScrim: showRailScrim);
     }
 
     // 3. 番剧专区：严格仅在番剧路由下展示当前番剧海报大图（暗黑半透遮罩）
@@ -211,10 +189,7 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
                   key: ValueKey(
                     '${widget.state.matchedLocation}_${widget.state.matchedLocation == RoutePaths.bangumi ? bgState.imageUrl : ""}',
                   ),
-                  child: _buildBackground(
-                    bgState,
-                    widget.state.matchedLocation,
-                  ),
+                  child: _buildBackground(bgState, widget.state.matchedLocation),
                 ),
               ),
             ),
@@ -234,19 +209,14 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
                         offstage: isHidden,
                         child: ExcludeFocus(
                           excluding: isHidden,
-                          child: TvTopHeader(
-                            currentPath: widget.state.matchedLocation,
-                          ),
+                          child: TvTopHeader(currentPath: widget.state.matchedLocation),
                         ),
                       ),
                     ),
                   ),
 
                   Expanded(
-                    child: TvFocusGroup(
-                      stableKey: 'shell.content',
-                      child: widget.child,
-                    ),
+                    child: TvFocusGroup(stableKey: 'shell.content', child: widget.child),
                   ),
                 ],
               ),

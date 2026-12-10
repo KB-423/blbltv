@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,10 +125,7 @@ void main() {
           searchProvider.overrideWith(() => fakeNotifier),
           tvImeGatewayProvider.overrideWithValue(imeGateway),
         ],
-        child: MaterialApp(
-          builder: TvFocusRoot.wrap(),
-          home: const TvSearchScreen(),
-        ),
+        child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvSearchScreen()),
       ),
     );
 
@@ -168,16 +165,12 @@ void main() {
     expect(fakeNotifier.lastQuery, 'Flutter大屏');
   });
 
-  testWidgets('search hot words return to input and top bar restores content', (
-    tester,
-  ) async {
+  testWidgets('search hot words return to input and top bar restores content', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    final fakeNotifier = _FakeSearchNotifier(
-      const SearchState(hotWords: ['黑神话悟空', '2026新番']),
-    );
+    final fakeNotifier = _FakeSearchNotifier(const SearchState(hotWords: ['黑神话悟空', '2026新番']));
     final imeGateway = _FakeTvImeGateway();
 
     await tester.pumpWidget(
@@ -234,19 +227,16 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump();
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
+    // 点击已选中顶栏项不自动抢占焦点进入内容，焦点留在顶栏；按 Down 再进入内容
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'TopSearchAction');
   });
 
-  testWidgets('search input opens IME and exits editing with D-Pad or back', (
-    tester,
-  ) async {
+  testWidgets('search input opens IME and exits editing with D-Pad or back', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    final fakeNotifier = _FakeSearchNotifier(
-      const SearchState(hotWords: ['黑神话悟空', '2026新番']),
-    );
+    final fakeNotifier = _FakeSearchNotifier(const SearchState(hotWords: ['黑神话悟空', '2026新番']));
     final imeGateway = _FakeTvImeGateway();
 
     await tester.pumpWidget(
@@ -288,19 +278,13 @@ void main() {
     // 隐形原生 EditText 实时同步输入文本
     imeGateway.emitInline(const TvInlineImeTextChanged('塞尔达'));
     await tester.pump();
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
-      '塞尔达',
-    );
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '塞尔达');
 
     // 编辑态按向下键切走焦点到热搜词
     imeGateway.emitInline(const TvInlineImeExited('down'));
     await tester.pump();
 
-    expect(
-      TvFocusRuntime.current?.diagnosticsSnapshot.currentTargetKey,
-      'search.hot.1.黑神话悟空',
-    );
+    expect(TvFocusRuntime.current?.diagnosticsSnapshot.currentTargetKey, 'search.hot.1.黑神话悟空');
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
@@ -357,9 +341,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    final fakeNotifier = _FakeSearchNotifier(
-      const SearchState(hotWords: ['黑神话悟空']),
-    );
+    final fakeNotifier = _FakeSearchNotifier(const SearchState(hotWords: ['黑神话悟空']));
     final imeGateway = _FakeTvImeGateway(
       showResult: const TvImeUnavailable(TvImeFailureCode.platformError),
     );

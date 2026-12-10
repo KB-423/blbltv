@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -65,13 +65,9 @@ class _ScrimHarness extends StatelessWidget {
 }
 
 void main() {
-  testWidgets('overlay exit excludes focus while animating then unmounts', (
-    tester,
-  ) async {
+  testWidgets('overlay exit excludes focus while animating then unmounts', (tester) async {
     final harnessKey = GlobalKey<_OverlayHarnessState>();
-    await tester.pumpWidget(
-      MaterialApp(home: _OverlayHarness(key: harnessKey)),
-    );
+    await tester.pumpWidget(MaterialApp(home: _OverlayHarness(key: harnessKey)));
     await tester.pump();
 
     final state = harnessKey.currentState!;
@@ -94,9 +90,7 @@ void main() {
     expect(find.byKey(const ValueKey('overlay-content')), findsNothing);
   });
 
-  testWidgets('video rail scrim follows explicit visibility state', (
-    tester,
-  ) async {
+  testWidgets('video rail scrim follows explicit visibility state', (tester) async {
     await tester.pumpWidget(const _ScrimHarness(showScrim: false));
     await tester.pump();
 

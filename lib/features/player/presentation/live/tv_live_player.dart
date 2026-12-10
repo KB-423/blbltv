@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -70,8 +70,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   bool _showShareQr = false;
 
   FocusNode get _canvasNode =>
-      widget.canvasFocusNode ??
-      (_ownedCanvasNode ??= FocusNode(debugLabel: 'TvLivePlayerCanvas'));
+      widget.canvasFocusNode ?? (_ownedCanvasNode ??= FocusNode(debugLabel: 'TvLivePlayerCanvas'));
 
   bool get _hasAnyOverlay => _showControls || _showDetail || _showShareQr;
 
@@ -184,6 +183,10 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
     return Stack(
       fit: StackFit.expand,
       children: [
+        // 0. 起播前深色底板，避免路由切入与首帧渲染间隙出现白屏闪烁
+        if (widget.isLoading || !widget.renderVideoViewport)
+          const ColoredBox(color: Color(0xFF0C0E14)),
+
         // 1. 直播视频画布
         TvFocusable(
           id: TvFocusId.playerCanvas,
@@ -194,8 +197,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
           onSelect: _openControls,
           onDirection: (direction) {
             if (!_hasAnyOverlay &&
-                (direction == TraversalDirection.down ||
-                    direction == TraversalDirection.up)) {
+                (direction == TraversalDirection.down || direction == TraversalDirection.up)) {
               _openControls();
               return true;
             }
@@ -311,9 +313,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                             stableKey: 'live.act.play',
                             focusNode: _firstControlNode,
                             autofocus: true,
-                            icon: widget.isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
+                            icon: widget.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                             label: widget.isPlaying ? '暂停' : '播放',
                             onSelect: () {
                               _resetAutoHideTimer();
@@ -421,27 +421,18 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                             const SizedBox(height: 6),
                             Text(
                               '主播：${widget.uname.isNotEmpty ? widget.uname : "未知"}',
-                              style: const TextStyle(
-                                color: Color(0xFFB8C0CC),
-                                fontSize: 12.5,
-                              ),
+                              style: const TextStyle(color: Color(0xFFB8C0CC), fontSize: 12.5),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               '房间号：${widget.roomId}',
-                              style: const TextStyle(
-                                color: Color(0xFF949CA8),
-                                fontSize: 12,
-                              ),
+                              style: const TextStyle(color: Color(0xFF949CA8), fontSize: 12),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 8),
-                      _LiveRightCloseButton(
-                        focusNode: _rightEntryNode,
-                        onSelect: _openControls,
-                      ),
+                      _LiveRightCloseButton(focusNode: _rightEntryNode, onSelect: _openControls),
                     ],
                   ),
                 ),
@@ -493,10 +484,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        _LiveRightCloseButton(
-                          focusNode: _rightEntryNode,
-                          onSelect: _openControls,
-                        ),
+                        _LiveRightCloseButton(focusNode: _rightEntryNode, onSelect: _openControls),
                       ],
                     ),
                   ),
@@ -552,11 +540,7 @@ class _LivePillButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  icon,
-                  size: 19,
-                  color: focused ? const Color(0xFF14161C) : Colors.white,
-                ),
+                Icon(icon, size: 19, color: focused ? const Color(0xFF14161C) : Colors.white),
                 if (focused) ...[
                   const SizedBox(width: 6),
                   Text(
@@ -582,10 +566,7 @@ class _LiveRightCloseButton extends StatelessWidget {
   final FocusNode focusNode;
   final VoidCallback onSelect;
 
-  const _LiveRightCloseButton({
-    required this.focusNode,
-    required this.onSelect,
-  });
+  const _LiveRightCloseButton({required this.focusNode, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {

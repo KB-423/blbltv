@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../core/constants/api_constants.dart';
 import '../core/theme/tv_theme.dart';
 
@@ -120,12 +121,7 @@ class TvNetworkImage extends StatelessWidget {
       width: width,
       height: height,
       color: TvTheme.tvSurface,
-      child: const Icon(
-        Icons.broken_image_rounded,
-        color: TvTheme.tvTextDisabled,
-        size: 28,
-      ),
+      child: const Icon(Icons.broken_image_rounded, color: TvTheme.tvTextDisabled, size: 28),
     );
   }
 }
-

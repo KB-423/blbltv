@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,8 +24,7 @@ class _MockRecommendPlayerNotifier extends RecommendPlayerNotifier {
   bool enteredPure = false;
 
   @override
-  RecommendPlayerState build() =>
-      const RecommendPlayerState(isPurePlayback: false);
+  RecommendPlayerState build() => const RecommendPlayerState(isPurePlayback: false);
 
   @override
   void cancelAllTimers() {
@@ -58,8 +57,7 @@ class _MockPopularPlayerNotifier extends PopularPlayerNotifier {
   int? playedIndex;
 
   @override
-  RecommendPlayerState build() =>
-      const RecommendPlayerState(isPurePlayback: false);
+  RecommendPlayerState build() => const RecommendPlayerState(isPurePlayback: false);
 
   @override
   void cancelAllTimers() {
@@ -184,10 +182,7 @@ void main() {
             home: Scaffold(
               body: Column(
                 children: [
-                  Focus(
-                    focusNode: topBarNode,
-                    child: const Text('PopularTopBar'),
-                  ),
+                  Focus(focusNode: topBarNode, child: const Text('PopularTopBar')),
                   const Expanded(child: TvPopularRail()),
                 ],
               ),
@@ -217,76 +212,67 @@ void main() {
       topBarNode.dispose();
     });
 
-    testWidgets(
-      'SPEC-010 条款1: 纯享模式下切台至视窗外第 11 项 (index=10) 后退出纯享，列表居中对齐且焦点准确落于该卡片',
-      (tester) async {
-        tester.view.physicalSize = const Size(1280, 720);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final notifier = _PureSwitchMockRecommendNotifier();
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              storageServiceProvider.overrideWithValue(StorageService(prefs)),
-              recommendPlayerProvider.overrideWith(() => notifier),
-              homeFeedProvider.overrideWith(() => _LongDummyFeedNotifier()),
-            ],
-            child: MaterialApp(
-              builder: TvFocusRoot.wrap(),
-              home: const TvHomeScreen(),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        // 进入纯享模式并在纯享中切台至 index=10
-        notifier.enterPurePlayback();
-        await tester.pump();
-        notifier.switchToIndex(10);
-        await tester.pump(const Duration(milliseconds: 50));
-
-        // 按返回键退出纯享唤出左侧视频栏
-        notifier.exitPurePlayback();
-        await tester.pump();
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-
-        // 验证目标卡片已在导轨视窗内构建，且其 FocusNode 实际持有主焦点
-        final targetTextFinder = find.descendant(
-          of: find.byType(TvRecommendRail),
-          matching: find.text('长列表视频 10'),
-        );
-        expect(targetTextFinder, findsOneWidget);
-
-        final primaryFocus = FocusManager.instance.primaryFocus;
-        expect(primaryFocus, isNotNull);
-        expect(primaryFocus!.debugLabel, 'RecommendRailCard_BVLong10');
-
-        // 验证 ScrollController 已居中对齐至 index=10
-        final listView = tester.widget<ListView>(find.byType(ListView));
-        final scrollController = listView.controller!;
-        final expectedOffset = TvCenterLockedScrollHelper.computeTargetOffset(
-          controller: scrollController,
-          index: 10,
-          itemExtent: 98.0,
-          additionalLeadingExtent: 4.0,
-        );
-        expect(expectedOffset, isNotNull);
-        expect(
-          (scrollController.offset - expectedOffset!).abs(),
-          lessThan(2.0),
-        );
-      },
-    );
-
-    testWidgets('SPEC-010 条款2: 菜单键呼出播放控制浮层后，上下方向键可在点赞行/进度条/设置行/合集区顺畅转移', (
+    testWidgets('SPEC-010 条款1: 纯享模式下切台至视窗外第 11 项 (index=10) 后退出纯享，列表居中对齐且焦点准确落于该卡片', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final notifier = _PureSwitchMockRecommendNotifier();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(StorageService(prefs)),
+            recommendPlayerProvider.overrideWith(() => notifier),
+            homeFeedProvider.overrideWith(() => _LongDummyFeedNotifier()),
+          ],
+          child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      // 进入纯享模式并在纯享中切台至 index=10
+      notifier.enterPurePlayback();
+      await tester.pump();
+      notifier.switchToIndex(10);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // 按返回键退出纯享唤出左侧视频栏
+      notifier.exitPurePlayback();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // 验证目标卡片已在导轨视窗内构建，且其 FocusNode 实际持有主焦点
+      final targetTextFinder = find.descendant(
+        of: find.byType(TvRecommendRail),
+        matching: find.text('长列表视频 10'),
+      );
+      expect(targetTextFinder, findsOneWidget);
+
+      final primaryFocus = FocusManager.instance.primaryFocus;
+      expect(primaryFocus, isNotNull);
+      expect(primaryFocus!.debugLabel, 'RecommendRailCard_BVLong10');
+
+      // 验证 ScrollController 已居中对齐至 index=10
+      final listView = tester.widget<ListView>(find.byType(ListView));
+      final scrollController = listView.controller!;
+      final expectedOffset = TvCenterLockedScrollHelper.computeTargetOffset(
+        controller: scrollController,
+        index: 10,
+        itemExtent: 98.0,
+        additionalLeadingExtent: 4.0,
+      );
+      expect(expectedOffset, isNotNull);
+      expect((scrollController.offset - expectedOffset!).abs(), lessThan(2.0));
+    });
+
+    testWidgets('SPEC-010 条款2: 菜单键呼出播放控制浮层后，上下方向键可在点赞行/进度条/设置行/合集区顺畅转移', (tester) async {
       tester.view.physicalSize = const Size(1280, 720);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -303,10 +289,7 @@ void main() {
             recommendPlayerProvider.overrideWith(() => notifier),
             homeFeedProvider.overrideWith(() => _LongDummyFeedNotifier()),
           ],
-          child: MaterialApp(
-            builder: TvFocusRoot.wrap(),
-            home: const TvHomeScreen(),
-          ),
+          child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
         ),
       );
       await tester.pump();
@@ -318,10 +301,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.byType(TvUgcControlOverlay), findsOneWidget);
-      expect(
-        FocusManager.instance.primaryFocus?.debugLabel,
-        'UgcProgressBarFocus',
-      );
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'UgcProgressBarFocus');
 
       // 按上方向键 -> 从进度条上移至第一行点赞/操作栏
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
@@ -333,10 +313,7 @@ void main() {
       // 按下方向键 -> 返回进度条行
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      expect(
-        FocusManager.instance.primaryFocus?.debugLabel,
-        'UgcProgressBarFocus',
-      );
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'UgcProgressBarFocus');
 
       // 再按下方向键 -> 进入功能行（弹幕/画质/倍速/设置）
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -348,10 +325,7 @@ void main() {
       // 再按下方向键 -> 滚动进入推荐卡片组首张卡片
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump(const Duration(milliseconds: 280));
-      expect(
-        FocusManager.instance.primaryFocus?.debugLabel,
-        'UgcCardGroupFirst.1',
-      );
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'ugc.rec.related.BVRel1');
     });
   });
 }
@@ -359,10 +333,7 @@ void main() {
 class _LongDummyFeedNotifier extends HomeFeedNotifier {
   @override
   HomeFeedState build() => HomeFeedState(
-    videos: List.generate(
-      20,
-      (i) => VideoItemModel(bvid: 'BVLong$i', title: '长列表视频 $i'),
-    ),
+    videos: List.generate(20, (i) => VideoItemModel(bvid: 'BVLong$i', title: '长列表视频 $i')),
   );
 }
 

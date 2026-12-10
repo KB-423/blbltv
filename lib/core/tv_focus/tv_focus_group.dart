@@ -31,6 +31,7 @@ class TvFocusGroup extends StatefulWidget {
   final TvFocusId? Function(TraversalDirection direction)? onExit;
   final bool enabled;
   final double? pivotAlignment;
+  final TvFocusMaterializeItemCallback? onMaterializeItem;
   final String? debugLabel;
   final Widget child;
 
@@ -55,6 +56,7 @@ class TvFocusGroup extends StatefulWidget {
     this.onExit,
     this.enabled = true,
     this.pivotAlignment,
+    this.onMaterializeItem,
     this.debugLabel,
     required this.child,
   });
@@ -103,6 +105,10 @@ class _TvFocusGroupState extends State<TvFocusGroup>
 
   @override
   Object? get focusEntryRequester => widget.entryRequester;
+
+  @override
+  TvFocusMaterializeItemCallback? get focusMaterializeItem =>
+      widget.onMaterializeItem;
 
   @override
   void initState() {
@@ -265,5 +271,28 @@ class _TvFocusGroupInherited extends InheritedWidget {
   @override
   bool updateShouldNotify(_TvFocusGroupInherited oldWidget) {
     return !identical(group, oldWidget.group);
+  }
+}
+
+/// 由懒加载列表（TvLazyRow/TvLazyColumn/TvLazyGrid）为子项注入的逻辑索引，
+/// 供 [TvFocusable] 与 [TvFocusRuntime] 在子项被视口回收后通过状态对象按需复原焦点。
+class TvLazyItemIndexScope extends InheritedWidget {
+  final int index;
+
+  const TvLazyItemIndexScope({
+    super.key,
+    required this.index,
+    required super.child,
+  });
+
+  static int? maybeOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<TvLazyItemIndexScope>()
+        ?.index;
+  }
+
+  @override
+  bool updateShouldNotify(TvLazyItemIndexScope oldWidget) {
+    return index != oldWidget.index;
   }
 }

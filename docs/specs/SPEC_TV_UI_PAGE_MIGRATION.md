@@ -159,6 +159,6 @@ Item FocusNode 不变性、模态当前项落焦和跨组件同步交接。它�
 
 - `flutter test`：158 项全部通过。
 - Dart 项目分析：0 error、0 warning。
-- 剩余 74 条 info 是 Flutter SDK 对 `package:flutter/material.dart` 的批量弃用提示，
+- 剩余 74 条 info 是 Flutter SDK 对 `package:material_ui/material_ui.dart` 的批量弃用提示，
   属于后续仓库级 `material_ui` 迁移，不影响本轮页面与焦点能力验收。
 - 当次验证时没有运行中的 Flutter 应用，因此未执行 hot reload；代码已通过完整测试冷编译。

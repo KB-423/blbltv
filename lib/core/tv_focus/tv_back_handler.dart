@@ -41,9 +41,24 @@ class TvBackDispatcher extends ChangeNotifier {
     return _entries.any(
       (entry) =>
           entry.enabled &&
-          entry.ownerScopeKey == ownerScopeKey &&
-          _entryIsActive(entry),
+          _entryIsActive(entry) &&
+          _matchesOwnerScope(entry, ownerScopeKey),
     );
+  }
+
+  bool _matchesOwnerScope(_BackHandlerEntry entry, String? ownerScopeKey) {
+    if (ownerScopeKey == null) return true;
+    if (entry.ownerScopeKey == ownerScopeKey) return true;
+    final entryScope = entry.ownerScopeKey;
+    if (entryScope == null) return false;
+    final runtime = TvFocusRuntime.current;
+    if (runtime == null) return false;
+    if (!runtime.isScopeInActiveChain(ownerScopeKey) ||
+        !runtime.isScopeInActiveChain(entryScope)) {
+      return false;
+    }
+    return runtime.scopeDepthForKey(entryScope) >=
+        runtime.scopeDepthForKey(ownerScopeKey);
   }
 
   @visibleForTesting
@@ -125,8 +140,7 @@ class TvBackDispatcher extends ChangeNotifier {
               (entry) =>
                   entry.enabled &&
                   _entryIsActive(entry) &&
-                  (ownerScopeKey == null ||
-                      entry.ownerScopeKey == ownerScopeKey),
+                  _matchesOwnerScope(entry, ownerScopeKey),
             )
             .toList(growable: false)
           ..sort((a, b) {
@@ -158,7 +172,7 @@ class TvBackDispatcher extends ChangeNotifier {
           (entry) =>
               entry.enabled &&
               _entryIsActive(entry) &&
-              (ownerScopeKey == null || entry.ownerScopeKey == ownerScopeKey),
+              _matchesOwnerScope(entry, ownerScopeKey),
         )
         .length;
     if (enabledCount > 0) {

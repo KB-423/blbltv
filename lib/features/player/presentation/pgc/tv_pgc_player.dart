@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../models/video/play_url_model.dart';
 import '../../../../models/video/video_item_model.dart';
@@ -77,9 +77,7 @@ class TvPgcPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currentEp =
-        (episodes.isNotEmpty &&
-            currentEpIndex >= 0 &&
-            currentEpIndex < episodes.length)
+        (episodes.isNotEmpty && currentEpIndex >= 0 && currentEpIndex < episodes.length)
         ? episodes[currentEpIndex]
         : null;
 
@@ -105,9 +103,7 @@ class TvPgcPlayer extends StatelessWidget {
         VideoItemModel(
           bvid: ep.bvid.isNotEmpty ? ep.bvid : 'ep_${ep.id}',
           cid: ep.cid,
-          title: ep.longTitle.isNotEmpty
-              ? '${ep.title} · ${ep.longTitle}'
-              : ep.title,
+          title: ep.longTitle.isNotEmpty ? '${ep.title} · ${ep.longTitle}' : ep.title,
           pic: ep.cover,
           owner: VideoOwner(mid: seasonId, name: seasonTitle),
         ),
@@ -117,9 +113,10 @@ class TvPgcPlayer extends StatelessWidget {
       bvid: currentEp?.bvid ?? '',
       cid: currentEp?.cid ?? 0,
       title: seasonTitle.isNotEmpty ? seasonTitle : '正在加载剧集...',
+      subtitle: epSubtitle,
       author: epSubtitle,
       description: epSubtitle,
-      onlineCount: epSubtitle,
+      onlineCount: '',
       isPlaying: isPlaying,
       isLoading: isLoading,
       isBuffering: isBuffering,
@@ -133,18 +130,13 @@ class TvPgcPlayer extends StatelessWidget {
       cdnLines: [
         if (currentPlayUrl.isNotEmpty)
           TvUgcCdnLine(
-            label:
-                '主线路 (${Uri.tryParse(currentPlayUrl)?.host ?? "PGC CDN"})',
+            label: '主线路 (${Uri.tryParse(currentPlayUrl)?.host ?? "PGC CDN"})',
             url: currentPlayUrl,
           ),
       ],
       cardGroups: [
         if (episodeCards.length > 1)
-          TvUgcCardGroup(
-            id: 'pgc_episodes',
-            title: '选集 (${episodes.length})',
-            items: episodeCards,
-          ),
+          TvUgcCardGroup(id: 'pgc_episodes', title: '选集 (${episodes.length})', items: episodeCards),
       ],
       error: error,
     );
@@ -161,8 +153,7 @@ class TvPgcPlayer extends StatelessWidget {
       onSelectVideo: (video) {
         final idx = episodes.indexWhere(
           (ep) =>
-              (ep.cid > 0 && ep.cid == video.cid) ||
-              (ep.bvid.isNotEmpty && ep.bvid == video.bvid),
+              (ep.cid > 0 && ep.cid == video.cid) || (ep.bvid.isNotEmpty && ep.bvid == video.bvid),
         );
         if (idx >= 0) {
           onSelectEpisode(idx);

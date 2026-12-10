@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
@@ -70,10 +70,7 @@ class _TvVideoCardContent extends StatelessWidget {
     final secondaryColor = TvInteractiveContent.color(
       context,
       idle: tokens.textSecondary,
-      focused: Color.alphaBlend(
-        tokens.textMuted.withValues(alpha: 0.56),
-        tokens.canvas,
-      ),
+      focused: Color.alphaBlend(tokens.textMuted.withValues(alpha: 0.56), tokens.canvas),
       selected: tokens.textSecondary,
     );
     return Column(
@@ -94,10 +91,7 @@ class _TvVideoCardContent extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          tokens.canvas.withValues(alpha: 0.64),
-                        ],
+                        colors: [Colors.transparent, tokens.canvas.withValues(alpha: 0.64)],
                         stops: const [0.66, 1.0],
                       ),
                     ),
@@ -115,11 +109,7 @@ class _TvVideoCardContent extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.play_arrow_rounded,
-                              size: 14,
-                              color: tokens.textPrimary,
-                            ),
+                            Icon(Icons.play_arrow_rounded, size: 14, color: tokens.textPrimary),
                             const SizedBox(width: 2),
                             Text(
                               Formatters.formatCount(video.stat!.view),
@@ -135,10 +125,7 @@ class _TvVideoCardContent extends StatelessWidget {
                         const SizedBox.shrink(),
                       if (video.duration > 0)
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2.5,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                           decoration: BoxDecoration(
                             color: tokens.canvas.withValues(alpha: 0.82),
                             borderRadius: tokens.pillRadius,
@@ -176,11 +163,7 @@ class _TvVideoCardContent extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       height: 1.32,
                     ),
-                    child: Text(
-                      video.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                   ),
                 ),
                 const SizedBox(height: 4),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
@@ -32,8 +32,7 @@ class TvPlayPauseButton extends StatelessWidget {
       onClick: onTogglePlay,
       icon: AnimatedSwitcher(
         duration: resolveTvMotion(context, tokens.motionFast),
-        transitionBuilder: (child, animation) =>
-            ScaleTransition(scale: animation, child: child),
+        transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
         child: Icon(
           isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
           key: ValueKey<bool>(isPlaying),

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/danmaku/danmaku_settings_provider.dart';
@@ -42,8 +42,7 @@ class TvUgcControlOverlay extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<TvUgcControlOverlay> createState() =>
-      _TvUgcControlOverlayState();
+  ConsumerState<TvUgcControlOverlay> createState() => _TvUgcControlOverlayState();
 }
 
 class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
@@ -53,10 +52,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
 
   final ScrollController _sectionScrollController = ScrollController();
   final Map<String, TvLazyListState> _groupRowStates = {};
-  final FocusNode _progressFocusNode = FocusNode(
-    debugLabel: 'UgcProgressBarFocus',
-  );
-  final Map<int, FocusNode> _groupFirstCardNodes = {};
+  final FocusNode _progressFocusNode = FocusNode(debugLabel: 'UgcProgressBarFocus');
 
   /// 0 = 主控区 (Block 0)；1..N = 第 (index - 1) 个推荐卡片组
   int _activeSectionIndex = 0;
@@ -74,8 +70,13 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
   @override
   void didUpdateWidget(TvUgcControlOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.data.bvid != widget.data.bvid && _activeSectionIndex != 0) {
-      _scrollToSection(0, focusProgress: true);
+    if (oldWidget.data.bvid != widget.data.bvid) {
+      for (final group in oldWidget.data.cardGroups) {
+        TvFocusRuntime.current?.clearGroupMemory('ugc.group.${group.id}');
+      }
+      if (_activeSectionIndex != 0) {
+        _scrollToSection(0, focusProgress: true);
+      }
     }
   }
 
@@ -86,21 +87,11 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
     for (final state in _groupRowStates.values) {
       state.dispose();
     }
-    for (final node in _groupFirstCardNodes.values) {
-      node.dispose();
-    }
     super.dispose();
   }
 
   TvLazyListState _rowStateFor(String id) {
     return _groupRowStates.putIfAbsent(id, TvLazyListState.new);
-  }
-
-  FocusNode _firstCardNodeFor(int sectionIndex) {
-    return _groupFirstCardNodes.putIfAbsent(
-      sectionIndex,
-      () => FocusNode(debugLabel: 'UgcCardGroupFirst.$sectionIndex'),
-    );
   }
 
   void _scrollToSection(int targetIndex, {bool focusProgress = false}) {
@@ -130,13 +121,23 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
         if (focusProgress && _progressFocusNode.canRequestFocus) {
           _progressFocusNode.requestFocus();
         }
-      } else {
-        final node = _firstCardNodeFor(clamped);
-        if (node.canRequestFocus) {
-          node.requestFocus();
-        }
+        return;
       }
+      _focusCardGroupSection(clamped);
     });
+  }
+
+  void _focusCardGroupSection(int sectionIndex) {
+    final groupIndex = sectionIndex - 1;
+    if (groupIndex < 0 || groupIndex >= widget.data.cardGroups.length) return;
+    final group = widget.data.cardGroups[groupIndex];
+    if (group.items.isEmpty) return;
+
+    // 统一交由底层 TvFocusRuntime + TvLazyListState 完成组级焦点记忆恢复与按需复原
+    TvFocusRuntime.current?.focusGroupByKey(
+      'ugc.group.${group.id}',
+      direction: TraversalDirection.down,
+    );
   }
 
   void _handleBack() {
@@ -167,9 +168,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final danmakuEnabled = ref.watch(
-      danmakuSettingsProvider.select((s) => s.enabled),
-    );
+    final danmakuEnabled = ref.watch(danmakuSettingsProvider.select((s) => s.enabled));
     final groups = widget.data.cardGroups;
     final totalSections = 1 + groups.length;
 
@@ -203,14 +202,26 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                           shadows: [
-                            Shadow(
-                              color: Color(0xB3000000),
-                              blurRadius: 8,
-                              offset: Offset(0, 1),
-                            ),
+                            Shadow(color: Color(0xB3000000), blurRadius: 8, offset: Offset(0, 1)),
                           ],
                         ),
                       ),
+                    if (widget.data.subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        widget.data.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xEBFFFFFF),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          shadows: [
+                            Shadow(color: Color(0xB3000000), blurRadius: 6, offset: Offset(0, 1)),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (widget.data.onlineCount.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
@@ -224,11 +235,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w500,
                           shadows: [
-                            Shadow(
-                              color: Color(0xB3000000),
-                              blurRadius: 6,
-                              offset: Offset(0, 1),
-                            ),
+                            Shadow(color: Color(0xB3000000), blurRadius: 6, offset: Offset(0, 1)),
                           ],
                         ),
                       ),
@@ -238,7 +245,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
               ),
             ),
 
-            // 2. 底部限高分段 ListView（无外层背景容器，每次只显示一块）
+            // 2. 底部限高分段 ListView（底层 TvFocusRuntime + TvLazyListState 原生驱动记忆与复原）
             Positioned(
               left: 0,
               right: 0,
@@ -279,10 +286,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
   }
 
   /// Block 0：无背景容器的主控区（互动圆形→胶囊行 + 播放态/进度条 + 功能行/进度时长）
-  Widget _buildControlBlock({
-    required bool danmakuEnabled,
-    required bool hasGroupsBelow,
-  }) {
+  Widget _buildControlBlock({required bool danmakuEnabled, required bool hasGroupsBelow}) {
     final data = widget.data;
     final actions = widget.actions;
 
@@ -323,9 +327,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                   ],
                   _CircleToPillActionButton(
                     stableKey: 'ugc.act.like',
-                    icon: data.hasLike
-                        ? Icons.thumb_up_rounded
-                        : Icons.thumb_up_outlined,
+                    icon: data.hasLike ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
                     label: data.hasLike ? '已点赞' : '点赞',
                     active: data.hasLike,
                     onSelect: () {
@@ -340,9 +342,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                   const SizedBox(width: 12),
                   _CircleToPillActionButton(
                     stableKey: 'ugc.act.dislike',
-                    icon: data.hasDislike
-                        ? Icons.thumb_down_rounded
-                        : Icons.thumb_down_outlined,
+                    icon: data.hasDislike ? Icons.thumb_down_rounded : Icons.thumb_down_outlined,
                     label: data.hasDislike ? '已点踩' : '点踩',
                     active: data.hasDislike,
                     onSelect: () {
@@ -364,9 +364,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                   const SizedBox(width: 12),
                   _CircleToPillActionButton(
                     stableKey: 'ugc.act.fav',
-                    icon: data.hasFav
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
+                    icon: data.hasFav ? Icons.star_rounded : Icons.star_outline_rounded,
                     label: data.hasFav ? '已收藏' : '收藏',
                     active: data.hasFav,
                     onSelect: () {
@@ -406,9 +404,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
             children: [
               ExcludeFocus(
                 child: Icon(
-                  data.isPlaying
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
+                  data.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                   color: Colors.white,
                   size: 28,
                 ),
@@ -440,12 +436,8 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
             stableKey: 'ugc.function.row',
             horizontalEdge: TvEdgeBehavior.stop,
             verticalEdge: TvEdgeBehavior.leave,
-            downEdge: hasGroupsBelow
-                ? TvEdgeBehavior.leave
-                : TvEdgeBehavior.stop,
-            directionalExits: const {
-              TraversalDirection.up: TvFocusRedirect.to('ugc.progress.bar'),
-            },
+            downEdge: hasGroupsBelow ? TvEdgeBehavior.leave : TvEdgeBehavior.stop,
+            directionalExits: const {TraversalDirection.up: TvFocusRedirect.to('ugc.progress.bar')},
             child: Row(
               children: [
                 if (data.hasCollection) ...[
@@ -463,9 +455,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                 ],
                 _FunctionChipButton(
                   stableKey: 'ugc.fn.danmaku',
-                  icon: danmakuEnabled
-                      ? Icons.subtitles_rounded
-                      : Icons.subtitles_off_rounded,
+                  icon: danmakuEnabled ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
                   label: danmakuEnabled ? '弹幕开' : '弹幕关',
                   active: danmakuEnabled,
                   onSelect: () {
@@ -517,11 +507,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                       fontWeight: FontWeight.w600,
                       fontFeatures: [FontFeature.tabularFigures()],
                       shadows: [
-                        Shadow(
-                          color: Color(0xB3000000),
-                          blurRadius: 6,
-                          offset: Offset(0, 1),
-                        ),
+                        Shadow(color: Color(0xB3000000), blurRadius: 6, offset: Offset(0, 1)),
                       ],
                     ),
                   ),
@@ -553,13 +539,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                 color: Colors.white,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                shadows: [
-                  Shadow(
-                    color: Color(0xB3000000),
-                    blurRadius: 6,
-                    offset: Offset(0, 1),
-                  ),
-                ],
+                shadows: [Shadow(color: Color(0xB3000000), blurRadius: 6, offset: Offset(0, 1))],
               ),
             ),
           ),
@@ -568,12 +548,10 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
               state: _rowStateFor(group.id),
               focusGroupKey: 'ugc.group.${group.id}',
               memoryKey: 'ugc.group.${group.id}',
+              verticalEdge: TvEdgeBehavior.stop,
               itemCount: group.items.length,
               spacing: 16,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 6,
-              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               focusAlignment: TvLazyFocusAlignment.pivot,
               pivotFraction: 0.2,
               itemBuilder: (context, index) {
@@ -581,16 +559,15 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                 return _UgcRecommendCard(
                   groupId: group.id,
                   video: video,
-                  focusNode: index == 0
-                      ? _firstCardNodeFor(sectionIndex)
-                      : null,
+                  onFocusChange: (focused) {
+                    if (focused) {
+                      widget.onUserInteraction();
+                    }
+                  },
                   onDirection: (direction) {
                     widget.onUserInteraction();
                     if (direction == TraversalDirection.up) {
-                      _scrollToSection(
-                        sectionIndex - 1,
-                        focusProgress: sectionIndex == 1,
-                      );
+                      _scrollToSection(sectionIndex - 1, focusProgress: sectionIndex == 1);
                       return true;
                     }
                     if (direction == TraversalDirection.down) {
@@ -655,10 +632,7 @@ class _CircleToPillActionButton extends StatelessWidget {
           height: 40,
           constraints: const BoxConstraints(minWidth: 40),
           padding: EdgeInsets.symmetric(horizontal: focused ? 14 : 10),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(999),
-          ),
+          decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(999)),
           child: AnimatedSize(
             duration: resolveTvMotion(context, tokens.motionFast),
             curve: tokens.enterCurve,
@@ -670,11 +644,7 @@ class _CircleToPillActionButton extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     label,
-                    style: TextStyle(
-                      color: fgColor,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(color: fgColor, fontSize: 13.5, fontWeight: FontWeight.w700),
                   ),
                 ],
               ],
@@ -723,8 +693,7 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
 
   void _stepSeek(bool forward) {
     final now = DateTime.now();
-    final isContinuous =
-        _lastStepAt != null && now.difference(_lastStepAt!).inMilliseconds < 420;
+    final isContinuous = _lastStepAt != null && now.difference(_lastStepAt!).inMilliseconds < 420;
     _lastStepAt = now;
     _consecutiveSteps = isContinuous ? (_consecutiveSteps + 1) : 1;
 
@@ -765,9 +734,7 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
     final tokens = TvDesignSystem.of(context);
     final displayPos = _scrubTarget ?? widget.position;
     final totalMs = widget.duration.inMilliseconds;
-    final progress = totalMs > 0
-        ? (displayPos.inMilliseconds / totalMs).clamp(0.0, 1.0)
-        : 0.0;
+    final progress = totalMs > 0 ? (displayPos.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0;
 
     return TvFocusable(
       stableKey: 'ugc.progress.bar',
@@ -834,12 +801,7 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
                           color: Colors.white,
                           shape: BoxShape.circle,
                           boxShadow: focused
-                              ? const [
-                                  BoxShadow(
-                                    color: Color(0x88FFFFFF),
-                                    blurRadius: 8,
-                                  ),
-                                ]
+                              ? const [BoxShadow(color: Color(0x88FFFFFF), blurRadius: 8)]
                               : null,
                         ),
                       ),
@@ -889,9 +851,7 @@ class _FunctionChipButton extends StatelessWidget {
         return false;
       },
       builder: (context, focused, _) {
-        final bgColor = focused
-            ? Colors.white
-            : const Color(0x991E2129);
+        final bgColor = focused ? Colors.white : const Color(0x991E2129);
         final fgColor = focused
             ? const Color(0xFF14161C)
             : active
@@ -903,10 +863,7 @@ class _FunctionChipButton extends StatelessWidget {
           curve: tokens.enterCurve,
           height: 36,
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(4),
-          ),
+          decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(4)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -933,14 +890,14 @@ class _FunctionChipButton extends StatelessWidget {
 class _UgcRecommendCard extends StatelessWidget {
   final String groupId;
   final VideoItemModel video;
-  final FocusNode? focusNode;
+  final ValueChanged<bool>? onFocusChange;
   final TvDirectionCallback onDirection;
   final VoidCallback onSelect;
 
   const _UgcRecommendCard({
     required this.groupId,
     required this.video,
-    this.focusNode,
+    this.onFocusChange,
     required this.onDirection,
     required this.onSelect,
   });
@@ -950,8 +907,8 @@ class _UgcRecommendCard extends StatelessWidget {
     final tokens = TvDesignSystem.of(context);
     return TvFocusable(
       stableKey: 'ugc.rec.$groupId.${video.bvid}',
-      focusNode: focusNode,
       enableEffects: false,
+      onFocusChange: onFocusChange,
       onDirection: onDirection,
       onSelect: onSelect,
       builder: (context, focused, _) {
@@ -970,11 +927,7 @@ class _UgcRecommendCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: TvImage(
-                    imageUrl: video.pic,
-                    width: 240,
-                    fit: BoxFit.cover,
-                  ),
+                  child: TvImage(imageUrl: video.pic, width: 240, fit: BoxFit.cover),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
@@ -986,9 +939,7 @@ class _UgcRecommendCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: focused
-                              ? const Color(0xFF14161C)
-                              : Colors.white,
+                          color: focused ? const Color(0xFF14161C) : Colors.white,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -999,9 +950,7 @@ class _UgcRecommendCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: focused
-                              ? const Color(0xFF4B5563)
-                              : const Color(0xFF9CA3AF),
+                          color: focused ? const Color(0xFF4B5563) : const Color(0xFF9CA3AF),
                           fontSize: 11.5,
                         ),
                       ),

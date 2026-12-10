@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,14 +22,13 @@ import 'package:bili_tv/models/video/video_item_model.dart';
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('com.alexmercerind/media_kit_video'),
       (call) async {
         if (call.method == 'VideoOutputManager.Create') {
           return {
             'id': 0,
-            'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0}
+            'rect': {'top': 0, 'bottom': 0, 'left': 0, 'right': 0},
           };
         }
         return null;
@@ -43,9 +42,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
 
       final container = ProviderContainer(
-        overrides: [
-          storageServiceProvider.overrideWithValue(StorageService(prefs)),
-        ],
+        overrides: [storageServiceProvider.overrideWithValue(StorageService(prefs))],
       );
 
       final manager = container.read(globalPlayerManagerProvider.notifier);
@@ -62,11 +59,7 @@ void main() {
         coverUrl: 'https://img.com/cover.jpg',
       );
 
-      await manager.claimPlayer(
-        ownerId: 'test_owner',
-        session: session,
-        autoPlay: false,
-      );
+      await manager.claimPlayer(ownerId: 'test_owner', session: session, autoPlay: false);
 
       final state = container.read(globalPlayerManagerProvider);
       expect(state.activeOwnerId, 'test_owner');
@@ -140,8 +133,7 @@ void main() {
       container.dispose();
     });
 
-    testWidgets('条款3: 个人中心 SectionPagingView 跨区域平滑切换与历史节目行焦点无死锁贯通',
-        (tester) async {
+    testWidgets('条款3: 个人中心 SectionPagingView 跨区域平滑切换与历史节目行焦点无死锁贯通', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
 
@@ -170,11 +162,9 @@ void main() {
         overrides: [
           storageServiceProvider.overrideWithValue(StorageService(prefs)),
           authProvider.overrideWith(
-            () => _MockAuthNotifier(const AuthState(
-              isCheckingLogin: false,
-              isLoggedIn: true,
-              user: mockUser,
-            )),
+            () => _MockAuthNotifier(
+              const AuthState(isCheckingLogin: false, isLoggedIn: true, user: mockUser),
+            ),
           ),
           userHistoryProvider.overrideWith((ref) => Future.value(mockHistory)),
           userBangumiProvider.overrideWith((ref) => Future.value([])),
@@ -198,10 +188,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp.router(
-            theme: ThemeData.dark(),
-            routerConfig: router,
-          ),
+          child: MaterialApp.router(theme: ThemeData.dark(), routerConfig: router),
         ),
       );
 

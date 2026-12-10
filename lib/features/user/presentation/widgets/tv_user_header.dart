@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
@@ -26,10 +26,7 @@ class TvUserHeader extends ConsumerWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color.alphaBlend(
-              tokens.accent.withValues(alpha: 0.10),
-              tokens.surfaceRaised,
-            ),
+            Color.alphaBlend(tokens.accent.withValues(alpha: 0.10), tokens.surfaceRaised),
             tokens.surface.withValues(alpha: 0.92),
           ],
         ),
@@ -72,11 +69,7 @@ class TvUserHeader extends ConsumerWidget {
                     ? TvImage(imageUrl: user.face, fit: BoxFit.cover)
                     : Container(
                         color: tokens.glass,
-                        child: Icon(
-                          Icons.person_rounded,
-                          color: tokens.textSecondary,
-                          size: 32,
-                        ),
+                        child: Icon(Icons.person_rounded, color: tokens.textSecondary, size: 32),
                       ),
               ),
             ),
@@ -102,10 +95,7 @@ class TvUserHeader extends ConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: tokens.glass,
                         borderRadius: tokens.pillRadius,
@@ -123,10 +113,7 @@ class TvUserHeader extends ConsumerWidget {
                     if (isVip) ...[
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
                           color: tokens.warning.withValues(alpha: 0.12),
                           borderRadius: tokens.pillRadius,
@@ -136,9 +123,7 @@ class TvUserHeader extends ConsumerWidget {
                           ),
                         ),
                         child: Text(
-                          user.vipLabelText.isNotEmpty
-                              ? user.vipLabelText
-                              : '年度大会员',
+                          user.vipLabelText.isNotEmpty ? user.vipLabelText : '年度大会员',
                           style: TextStyle(
                             color: tokens.warning,
                             fontSize: 11,
@@ -154,24 +139,15 @@ class TvUserHeader extends ConsumerWidget {
                   children: [
                     Text(
                       'UID: ${user.mid}',
-                      style: TextStyle(
-                        color: tokens.textSecondary,
-                        fontSize: 12.5,
-                      ),
+                      style: TextStyle(color: tokens.textSecondary, fontSize: 12.5),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(
-                        '·',
-                        style: TextStyle(color: tokens.textMuted),
-                      ),
+                      child: Text('·', style: TextStyle(color: tokens.textMuted)),
                     ),
                     Text(
                       '硬币: ${user.money.toStringAsFixed(1)}',
-                      style: TextStyle(
-                        color: tokens.textSecondary,
-                        fontSize: 12.5,
-                      ),
+                      style: TextStyle(color: tokens.textSecondary, fontSize: 12.5),
                     ),
                   ],
                 ),
@@ -185,11 +161,7 @@ class TvUserHeader extends ConsumerWidget {
             onClick: () => _confirmLogout(context, ref),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.logout_rounded, size: 16),
-                SizedBox(width: 7),
-                Text('退出登录'),
-              ],
+              children: [Icon(Icons.logout_rounded, size: 16), SizedBox(width: 7), Text('退出登录')],
             ),
           ),
         ],

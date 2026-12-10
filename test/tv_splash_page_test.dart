@@ -1,6 +1,6 @@
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/features/splash/presentation/widgets/tv_splash_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -10,24 +10,20 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      MaterialApp(builder: TvFocusRoot.wrap(), home: const TvSplashPage()),
-    );
+    await tester.pumpWidget(MaterialApp(builder: TvFocusRoot.wrap(), home: const TvSplashPage()));
     await tester.pump(const Duration(milliseconds: 360));
 
     final characterFinder = find.byWidgetPredicate(
       (widget) =>
           widget is Image &&
           widget.image is AssetImage &&
-          (widget.image as AssetImage).assetName ==
-              'assets/brand/bilibili_splash_2233.png',
+          (widget.image as AssetImage).assetName == 'assets/brand/bilibili_splash_2233.png',
     );
     final wordmarkFinder = find.byWidgetPredicate(
       (widget) =>
           widget is Image &&
           widget.image is AssetImage &&
-          (widget.image as AssetImage).assetName ==
-              'assets/brand/bilibili_wordmark.png',
+          (widget.image as AssetImage).assetName == 'assets/brand/bilibili_wordmark.png',
     );
 
     expect(characterFinder, findsOneWidget);

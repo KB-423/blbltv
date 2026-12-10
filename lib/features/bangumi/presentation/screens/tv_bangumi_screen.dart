@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,34 +28,52 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
     controller: _scrollController,
     ownsController: false,
   );
-  final FocusNode _firstCardFocusNode = FocusNode(
-    debugLabel: 'BangumiFirstCardFocus',
+  final FocusNode _firstCardFocusNode = FocusNode(debugLabel: 'BangumiFirstCardFocus');
+  final TvFocusMemoryController _contentFocusMemory = TvFocusMemoryController(
+    debugLabel: 'BangumiContentFocusMemory',
   );
-  bool _hasInitialFocused = false;
+  NavRailFocusService? _navFocusService;
+  Object? _contentFocusRegistration;
+  bool _hasUpdatedBackdrop = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _tryInitialFocus();
+      if (!mounted) return;
+      final service = ref.read(navRailFocusServiceProvider);
+      _navFocusService = service;
+      _contentFocusRegistration = service.registerContentFocusCallback(_restoreContentFocus);
+      _updateInitialBackdrop();
     });
   }
 
-  void _tryInitialFocus() {
-    if (!_hasInitialFocused && mounted) {
+  void _updateInitialBackdrop() {
+    if (!_hasUpdatedBackdrop && mounted) {
       final seasons = ref.read(bangumiFeedProvider).seasons;
       if (seasons.isNotEmpty) {
+        _hasUpdatedBackdrop = true;
         ref.read(shellBackgroundProvider.notifier).showImage(seasons[0].cover);
-      }
-      if (seasons.isNotEmpty && _firstCardFocusNode.canRequestFocus) {
-        _hasInitialFocused = true;
-        _firstCardFocusNode.requestFocus();
       }
     }
   }
 
+  bool _restoreContentFocus() {
+    if (_contentFocusMemory.restore()) return true;
+    if (_firstCardFocusNode.canRequestFocus) {
+      _firstCardFocusNode.requestFocus();
+      return true;
+    }
+    return TvFocusCoordinator.instance.focusTo(TvFocusId.regionBangumiGrid);
+  }
+
   @override
   void dispose() {
+    final registration = _contentFocusRegistration;
+    if (registration != null) {
+      _navFocusService?.unregisterContentFocusCallback(registration);
+    }
+    _contentFocusMemory.dispose();
     _scrollController.dispose();
     _firstCardFocusNode.dispose();
     try {
@@ -78,68 +96,67 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(bangumiFeedProvider, (previous, next) {
-      if (!_hasInitialFocused && next.seasons.isNotEmpty) {
+      if (!_hasUpdatedBackdrop && next.seasons.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _tryInitialFocus();
+          _updateInitialBackdrop();
         });
       }
     });
 
     final feedState = ref.watch(bangumiFeedProvider);
 
-    return TvScaffold(
-      header: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: TvFocusGroup(
-          horizontalEdge: TvEdgeBehavior.stop,
-          verticalEdge: TvEdgeBehavior.leave,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TvButton(
-                stableKey: 'bangumi.refresh',
-                variant: TvButtonVariant.text,
-                onDirection: (direction) {
-                  if (direction == TraversalDirection.left ||
-                      direction == TraversalDirection.up) {
-                    return TvFocusCoordinator.instance.focusTo(
-                      TvFocusId.navBangumi,
-                    );
-                  }
-                  return false;
-                },
-                onClick: () => ref.read(bangumiFeedProvider.notifier).refresh(),
-                leading: feedState.isRefreshing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded, size: 17),
-                child: Text(feedState.isRefreshing ? '正在刷新...' : '刷新'),
-              ),
-              const SizedBox(width: 8),
-              TvButton(
-                stableKey: 'bangumi.scrollTop',
-                variant: TvButtonVariant.text,
-                onClick: _scrollToTop,
-                onDirection: (direction) {
-                  if (direction == TraversalDirection.left ||
-                      direction == TraversalDirection.up) {
-                    return TvFocusCoordinator.instance.focusTo(
-                      TvFocusId.navBangumi,
-                    );
-                  }
-                  return false;
-                },
-                leading: const Icon(Icons.vertical_align_top_rounded, size: 17),
-                child: const Text('顶部'),
-              ),
-            ],
+    return TvFocusMemoryBoundary(
+      controller: _contentFocusMemory,
+      child: TvScaffold(
+        header: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TvFocusGroup(
+            horizontalEdge: TvEdgeBehavior.stop,
+            verticalEdge: TvEdgeBehavior.leave,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TvButton(
+                  stableKey: 'bangumi.refresh',
+                  variant: TvButtonVariant.text,
+                  onDirection: (direction) {
+                    if (direction == TraversalDirection.left ||
+                        direction == TraversalDirection.up) {
+                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navBangumi);
+                    }
+                    return false;
+                  },
+                  onClick: () => ref.read(bangumiFeedProvider.notifier).refresh(),
+                  leading: feedState.isRefreshing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 17),
+                  child: Text(feedState.isRefreshing ? '正在刷新...' : '刷新'),
+                ),
+                const SizedBox(width: 8),
+                TvButton(
+                  stableKey: 'bangumi.scrollTop',
+                  variant: TvButtonVariant.text,
+                  onClick: _scrollToTop,
+                  onDirection: (direction) {
+                    if (direction == TraversalDirection.left ||
+                        direction == TraversalDirection.up) {
+                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navBangumi);
+                    }
+                    return false;
+                  },
+                  leading: const Icon(Icons.vertical_align_top_rounded, size: 17),
+                  child: const Text('顶部'),
+                ),
+              ],
+            ),
           ),
         ),
+        body: _buildBody(feedState),
       ),
-      body: _buildBody(feedState),
     );
   }
 
@@ -171,8 +188,7 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
         }
 
         final double totalHorizontalPadding = spacing * (crossAxisCount - 1);
-        final double cardWidth =
-            (width - totalHorizontalPadding) / crossAxisCount;
+        final double cardWidth = (width - totalHorizontalPadding) / crossAxisCount;
         final double coverHeight = cardWidth * 4 / 3;
         final double textHeight = 64.0;
         final double cardHeight = coverHeight + textHeight;
@@ -201,26 +217,19 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
               childAspectRatio: childAspectRatio,
               cacheExtent: 720,
               contentPadding: const EdgeInsets.fromLTRB(6, 6, 6, 40),
-              itemCount:
-                  seasons.length +
-                  (feedState.isLoadingMore ? crossAxisCount : 0),
+              itemCount: seasons.length + (feedState.isLoadingMore ? crossAxisCount : 0),
               itemBuilder: (context, index) {
                 if (index >= seasons.length) {
                   final tokens = TvDesignSystem.of(context);
                   return Container(
-                    decoration: BoxDecoration(
-                      color: tokens.glass,
-                      borderRadius: tokens.cardRadius,
-                    ),
+                    decoration: BoxDecoration(color: tokens.glass, borderRadius: tokens.cardRadius),
                     child: Center(
                       child: SizedBox(
                         width: 24,
                         height: 24,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            tokens.textMuted,
-                          ),
+                          valueColor: AlwaysStoppedAnimation<Color>(tokens.textMuted),
                         ),
                       ),
                     ),
@@ -235,31 +244,23 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
 
                 return _TvBangumiCard(
                   season: season,
-                  autofocus: isFirstCard,
+                  autofocus: false,
                   focusNode: isFirstCard ? _firstCardFocusNode : null,
                   onDirection: (direction) {
                     if (isTopRow && direction == TraversalDirection.up) {
                       ref.read(topBarDisplayModeProvider.notifier).showFull();
-                      return TvFocusCoordinator.instance.focusTo(
-                        TvFocusId.navBangumi,
-                      );
+                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navBangumi);
                     }
                     if (isLeftCol && direction == TraversalDirection.left) {
-                      return TvFocusCoordinator.instance.focusTo(
-                        TvFocusId.navBangumi,
-                      );
+                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navBangumi);
                     }
                     return false;
                   },
                   onFocusChange: (focused) {
                     if (focused) {
-                      ref
-                          .read(shellBackgroundProvider.notifier)
-                          .showImage(season.cover);
+                      ref.read(shellBackgroundProvider.notifier).showImage(season.cover);
                       if (index >= crossAxisCount) {
-                        ref
-                            .read(topBarDisplayModeProvider.notifier)
-                            .showCompact();
+                        ref.read(topBarDisplayModeProvider.notifier).showCompact();
                       } else {
                         ref.read(topBarDisplayModeProvider.notifier).showFull();
                       }
@@ -330,10 +331,7 @@ class _TvBangumiCard extends ConsumerWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            tokens.canvas.withValues(alpha: 0.82),
-                          ],
+                          colors: [Colors.transparent, tokens.canvas.withValues(alpha: 0.82)],
                           stops: const [0.58, 1.0],
                         ),
                       ),
@@ -344,10 +342,7 @@ class _TvBangumiCard extends ConsumerWidget {
                       top: 8,
                       right: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: tokens.canvas.withValues(alpha: 0.82),
                           borderRadius: tokens.pillRadius,
@@ -368,9 +363,7 @@ class _TvBangumiCard extends ConsumerWidget {
                     right: 10,
                     bottom: 8,
                     child: Text(
-                      season.indexShow.isNotEmpty
-                          ? season.indexShow
-                          : season.order,
+                      season.indexShow.isNotEmpty ? season.indexShow : season.order,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

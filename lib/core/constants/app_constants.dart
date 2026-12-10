@@ -1,14 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// TV 应用全局尺寸、间距与配置常量
 class AppConstants {
   AppConstants._();
 
   // TV Overscan 安全边距
-  static const EdgeInsets tvSafePadding = EdgeInsets.symmetric(
-    horizontal: 40.0,
-    vertical: 28.0,
-  );
+  static const EdgeInsets tvSafePadding = EdgeInsets.symmetric(horizontal: 40.0, vertical: 28.0);
 
   // TV 侧边栏宽度
   static const double sideBarWidthCollapsed = 88.0;
@@ -30,4 +27,3 @@ class AppConstants {
   static const String keyWbiSubKey = 'key_wbi_sub_key';
   static const String keyThemeMode = 'key_theme_mode';
 }
-
