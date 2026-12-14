@@ -24,6 +24,7 @@ import 'tv_ugc_right_option_stack.dart';
 class TvUgcControlOverlay extends ConsumerStatefulWidget {
   final TvUgcPlayerData data;
   final TvUgcPlayerActions actions;
+  final String? initialFocusKey;
   final VoidCallback onProgressBarOk;
   final VoidCallback onOpenShareQr;
   final ValueChanged<TvUgcRightSheetKind> onOpenRightSheet;
@@ -34,6 +35,7 @@ class TvUgcControlOverlay extends ConsumerStatefulWidget {
     super.key,
     required this.data,
     required this.actions,
+    this.initialFocusKey,
     required this.onProgressBarOk,
     required this.onOpenShareQr,
     required this.onOpenRightSheet,
@@ -61,7 +63,13 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _progressFocusNode.canRequestFocus) {
+      if (!mounted) return;
+      final restoreKey = widget.initialFocusKey;
+      if (restoreKey != null &&
+          TvFocusRuntime.current?.focusTargetByKey(restoreKey) == true) {
+        return;
+      }
+      if (_progressFocusNode.canRequestFocus) {
         _progressFocusNode.requestFocus();
       }
     });

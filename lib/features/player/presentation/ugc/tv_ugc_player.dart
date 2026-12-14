@@ -66,10 +66,14 @@ class TvUgcPlayer extends ConsumerStatefulWidget {
 class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   FocusNode? _ownedCanvasFocusNode;
   Timer? _autoHideTimer;
+  late final ValueNotifier<TvUgcPlayerData> _dataNotifier;
+  Route<void>? _activeModalRoute;
+  bool _suppressRestoreControlsOnRoutePop = false;
 
   bool _showControls = false;
   TvUgcRightSheetKind? _activeRightSheet;
   bool _showShareQr = false;
+  String? _overlayReturnFocusKey;
 
   // 长按 OK 2x 倍速播放状态
   Timer? _boostHoldTimer;
@@ -86,6 +90,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   @override
   void initState() {
     super.initState();
+    _dataNotifier = ValueNotifier<TvUgcPlayerData>(widget.data);
     _showControls = widget.initialShowControls;
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     if (_showControls) {
@@ -96,10 +101,19 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   @override
   void didUpdateWidget(TvUgcPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(_dataNotifier.value, widget.data)) {
+      final latestData = widget.data;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !identical(_dataNotifier.value, latestData)) {
+          _dataNotifier.value = latestData;
+        }
+      });
+    }
     if (oldWidget.data.bvid != widget.data.bvid) {
       _autoHideTimer?.cancel();
       _activeRightSheet = null;
       _showShareQr = false;
+      _dismissActiveModalRoute(restoreControls: false);
     }
     if (!widget.active && _hasAnyOverlay) {
       _closeAllOverlays(requestCanvasFocus: false);
@@ -111,8 +125,26 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     _autoHideTimer?.cancel();
     _endSpeedBoost(restore: false);
+    _dismissActiveModalRoute(restoreControls: false);
+    _dataNotifier.dispose();
     _ownedCanvasFocusNode?.dispose();
     super.dispose();
+  }
+
+  void _dismissActiveModalRoute({required bool restoreControls}) {
+    final route = _activeModalRoute;
+    if (route == null) return;
+    _activeModalRoute = null;
+    if (!restoreControls) {
+      _suppressRestoreControlsOnRoutePop = true;
+    }
+    if (route.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) {
+          route.navigator?.removeRoute(route);
+        }
+      });
+    }
   }
 
   bool _isOkKey(LogicalKeyboardKey key) {
@@ -182,6 +214,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   }
 
   void _openControlsOverlay() {
+    _overlayReturnFocusKey = null;
     setState(() {
       _showControls = true;
       _activeRightSheet = null;
@@ -193,6 +226,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
 
   void _closeAllOverlays({required bool requestCanvasFocus}) {
     _autoHideTimer?.cancel();
+    _dismissActiveModalRoute(restoreControls: false);
     setState(() {
       _showControls = false;
       _activeRightSheet = null;
@@ -234,7 +268,10 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   }
 
   void _openRightSheet(TvUgcRightSheetKind kind) {
+    if (!mounted || _activeModalRoute != null) return;
     _autoHideTimer?.cancel();
+    _suppressRestoreControlsOnRoutePop = false;
+    _overlayReturnFocusKey = TvFocusRuntime.current?.currentTargetKey;
     setState(() {
       // 右侧透明选项栈打开时自动隐藏底部控制栏
       _showControls = false;
@@ -242,34 +279,86 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       _activeRightSheet = kind;
     });
     _notifyOverlayVisibility();
-  }
 
-  void _closeRightSheet() {
-    setState(() {
-      _activeRightSheet = null;
-      _showControls = true;
+    late final TvModalOverlayRoute<void> route;
+    route = TvUgcRightOptionStack.buildRoute(
+      kind: kind,
+      dataListenable: _dataNotifier,
+      actions: widget.actions,
+      onClose: () {
+        if (route.isActive) {
+          route.navigator?.pop();
+        }
+      },
+    );
+    _activeModalRoute = route;
+    Navigator.of(context).push<void>(route).whenComplete(() {
+      if (identical(_activeModalRoute, route)) {
+        _activeModalRoute = null;
+      }
+      final suppress = _suppressRestoreControlsOnRoutePop;
+      _suppressRestoreControlsOnRoutePop = false;
+      if (!mounted) return;
+      if (suppress || !widget.active) {
+        if (_activeRightSheet != null) {
+          setState(() => _activeRightSheet = null);
+          _notifyOverlayVisibility();
+        }
+        return;
+      }
+      setState(() {
+        _activeRightSheet = null;
+        _showControls = true;
+      });
+      _notifyOverlayVisibility();
+      _resetAutoHideTimer();
     });
-    _notifyOverlayVisibility();
-    _resetAutoHideTimer();
   }
 
   void _openShareQr() {
+    if (!mounted || _activeModalRoute != null) return;
     _autoHideTimer?.cancel();
+    _suppressRestoreControlsOnRoutePop = false;
+    _overlayReturnFocusKey = TvFocusRuntime.current?.currentTargetKey;
     setState(() {
       _showControls = false;
       _activeRightSheet = null;
       _showShareQr = true;
     });
     _notifyOverlayVisibility();
-  }
 
-  void _closeShareQr() {
-    setState(() {
-      _showShareQr = false;
-      _showControls = true;
+    late final TvModalOverlayRoute<void> route;
+    route = TvUgcShareQrDialog.buildRoute(
+      bvid: widget.data.bvid,
+      title: widget.data.title,
+      onClose: () {
+        if (route.isActive) {
+          route.navigator?.pop();
+        }
+      },
+    );
+    _activeModalRoute = route;
+    Navigator.of(context).push<void>(route).whenComplete(() {
+      if (identical(_activeModalRoute, route)) {
+        _activeModalRoute = null;
+      }
+      final suppress = _suppressRestoreControlsOnRoutePop;
+      _suppressRestoreControlsOnRoutePop = false;
+      if (!mounted) return;
+      if (suppress || !widget.active) {
+        if (_showShareQr) {
+          setState(() => _showShareQr = false);
+          _notifyOverlayVisibility();
+        }
+        return;
+      }
+      setState(() {
+        _showShareQr = false;
+        _showControls = true;
+      });
+      _notifyOverlayVisibility();
+      _resetAutoHideTimer();
     });
-    _notifyOverlayVisibility();
-    _resetAutoHideTimer();
   }
 
   void _resetAutoHideTimer() {
@@ -376,6 +465,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
             child: TvUgcControlOverlay(
               data: data,
               actions: widget.actions,
+              initialFocusKey: _overlayReturnFocusKey,
               onProgressBarOk: _handleProgressBarOk,
               onOpenShareQr: _openShareQr,
               onOpenRightSheet: _openRightSheet,
@@ -384,20 +474,8 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
             ),
           ),
 
-        // 6. 右侧透明垂直选项栈（画质/倍速/合集/视频详情/设置→二级页）
-        if (widget.active && _activeRightSheet != null)
-          TvUgcRightOptionStack(
-            kind: _activeRightSheet!,
-            data: data,
-            actions: widget.actions,
-            onClose: _closeRightSheet,
-          ),
-
-        // 7. 转发扫码分享弹窗
-        if (widget.active && _showShareQr)
-          TvUgcShareQrDialog(bvid: data.bvid, title: data.title, onClose: _closeShareQr),
-
-        // 8. 纯享态长按 OK 2 倍速提示（中间靠下简洁 2x>> Text）
+        // 6. 纯享态长按 OK 2 倍速提示（中间靠下简洁 2x>> Text）
+        // 注：右侧透明选项栈与扫码分享弹窗已迁入独立 TvModalOverlayRoute，不再内联于 Stack 中。
         if (widget.active && _isSpeedBoostActive)
           const Positioned(
             left: 0,

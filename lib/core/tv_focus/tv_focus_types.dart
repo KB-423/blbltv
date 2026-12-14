@@ -77,6 +77,11 @@ class TvFocusRedirect {
   const TvFocusRedirect.to(Object this.target)
     : kind = TvFocusRedirectKind.target;
 
+  /// 按优先级声明多个候选目标 Label（单组件或分组），责任链将选择第一个符合资格的目标。
+  const TvFocusRedirect.toAny(List<String> targets)
+    : kind = TvFocusRedirectKind.target,
+      target = targets;
+
   bool get isDefault => kind == TvFocusRedirectKind.defaultTraversal;
   bool get isCancel => kind == TvFocusRedirectKind.cancel;
   bool get isTarget => kind == TvFocusRedirectKind.target;
@@ -89,6 +94,34 @@ typedef TvFocusExitCallback = TvFocusRedirect Function(
   TraversalDirection direction,
 );
 typedef TvFocusMaterializeItemCallback = Future<bool> Function(int index);
+
+/// 焦点转移资格审查上下文（供责任链拦截器检查候选目标或分组是否具备获焦资格）。
+@immutable
+class TvFocusEligibilityContext {
+  final FocusNode? originNode;
+  final String? originTargetKey;
+  final String? originGroupKey;
+  final TraversalDirection? direction;
+  final String candidateKey;
+  final bool isGroup;
+  final FocusNode? candidateNode;
+  final String? candidateScopeKey;
+
+  const TvFocusEligibilityContext({
+    required this.originNode,
+    required this.originTargetKey,
+    required this.originGroupKey,
+    required this.direction,
+    required this.candidateKey,
+    required this.isGroup,
+    required this.candidateNode,
+    required this.candidateScopeKey,
+  });
+}
+
+/// 焦点转移资格审查拦截器：返回 true 表示允许该候选获焦，false 表示拒绝并继续责任链。
+typedef TvFocusEligibilityInterceptor =
+    bool Function(TvFocusEligibilityContext context);
 
 /// Group 向 Runtime 暴露的最小控制面。
 abstract interface class TvFocusGroupController {

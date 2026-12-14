@@ -134,8 +134,23 @@ class TvFocusRuntime
   final Map<String, Rect> _rectByGroup = {};
   final Map<Object, _TvFocusOrigin> _originByModalToken = {};
   final ListQueue<TvFocusEvent> _recentEvents = ListQueue<TvFocusEvent>();
+  final List<TvFocusEligibilityInterceptor> _eligibilityInterceptors = [];
   final StreamController<TvFocusEvent> _events =
       StreamController<TvFocusEvent>.broadcast(sync: true);
+
+  /// 强门禁开关：仅允许已注册 TV 组件（以及正在输入中的 EditableText）持有主焦点。
+  bool enforceTvOnlyGate = true;
+  bool _gateSnapBackScheduled = false;
+
+  void addEligibilityInterceptor(TvFocusEligibilityInterceptor interceptor) {
+    if (!_eligibilityInterceptors.contains(interceptor)) {
+      _eligibilityInterceptors.add(interceptor);
+    }
+  }
+
+  void removeEligibilityInterceptor(TvFocusEligibilityInterceptor interceptor) {
+    _eligibilityInterceptors.remove(interceptor);
+  }
 
   int _scopeOrder = 0;
   int _requestGeneration = 0;
@@ -178,6 +193,7 @@ class TvFocusRuntime
     _memoryByGroup.clear();
     _rectByGroup.clear();
     _originByModalToken.clear();
+    _eligibilityInterceptors.clear();
     _recentEvents.clear();
     _events.close();
   }
@@ -191,9 +207,18 @@ class TvFocusRuntime
     if (!_active || !_nodeMounted(scope.focusScopeNode)) return;
     final old = _scopesByToken[token];
     _scopesByNode.remove(old?.handle.focusScopeNode);
+    TvFocusScopeController? effectiveParent = parentScope;
+    if (effectiveParent == null && !scope.focusIsRoot) {
+      for (final existing in _scopesByToken.values) {
+        if (existing.handle.focusIsRoot) {
+          effectiveParent = existing.handle;
+          break;
+        }
+      }
+    }
     final record = _TvScopeRecord(
       handle: scope,
-      parentScope: parentScope,
+      parentScope: effectiveParent,
       token: token,
       activationOrder: scope.focusActive ? ++_scopeOrder : _scopeOrder,
     );
@@ -422,7 +447,11 @@ class TvFocusRuntime
       final redirect =
           currentTarget.focusProperties[direction] ??
           const TvFocusRedirect.defaultTraversal();
-      final redirected = _applyRedirect(redirect, direction);
+      final redirected = _applyRedirect(
+        redirect,
+        direction,
+        originNode: currentNode,
+      );
       if (redirected != null) return redirected;
     }
 
@@ -477,7 +506,11 @@ class TvFocusRuntime
     required TraversalDirection direction,
   }) {
     final exitRedirect = group.handle.focusOnExit(direction);
-    final redirected = _applyRedirect(exitRedirect, direction);
+    final redirected = _applyRedirect(
+      exitRedirect,
+      direction,
+      originNode: currentNode,
+    );
     if (redirected != null) return redirected;
 
     final edge = group.handle.focusEdgeFor(direction);
@@ -547,7 +580,11 @@ class TvFocusRuntime
     if (group == null || currentRect == null) return null;
     if (!group.handle.focusEnabled) return false;
 
-    final candidates = _candidatesForGroup(group);
+    final candidates = _candidatesForGroup(
+      group,
+      originNode: currentNode,
+      direction: direction,
+    );
     final best = TvFocusSpatialResolver.findInDirection(
       currentRect: currentRect,
       direction: direction,
@@ -572,7 +609,11 @@ class TvFocusRuntime
     if (scope == null || currentRect == null) return null;
     if (!_scopeAllowsTargets(scope)) return false;
 
-    final candidates = _candidatesForScope(scope);
+    final candidates = _candidatesForScope(
+      scope,
+      originNode: currentNode,
+      direction: direction,
+    );
     final best = TvFocusSpatialResolver.findInDirection(
       currentRect: currentRect,
       direction: direction,
@@ -595,7 +636,11 @@ class TvFocusRuntime
   ) {
     if (currentRect == null) return null;
     final currentTarget = _targetForNode(currentNode);
-    final candidates = _candidatesForGroup(group);
+    final candidates = _candidatesForGroup(
+      group,
+      originNode: currentNode,
+      direction: direction,
+    );
     final wrapped = TvFocusSpatialResolver.wrapTarget(
       currentRect: currentRect,
       direction: direction,
@@ -627,13 +672,81 @@ class TvFocusRuntime
     }
   }
 
-  List<_TvCandidateMove> _candidatesForGroup(_TvGroupRecord group) {
+  bool _isTargetEligible(
+    _TvTargetRecord target, {
+    FocusNode? originNode,
+    TraversalDirection? direction,
+  }) {
+    if (!target.isEnabled || !_canRequest(target.node)) return false;
+    final scope = _scopeForNode(target.node);
+    if (scope != null && !_scopeAllowsTargets(scope)) return false;
+    if (_eligibilityInterceptors.isEmpty) return true;
+    final originTarget = originNode == null ? null : _targetForNode(originNode);
+    final originGroup = originNode == null ? null : _groupForNode(originNode);
+    final ctx = TvFocusEligibilityContext(
+      originNode: originNode,
+      originTargetKey: originTarget?.stableKey,
+      originGroupKey: originGroup?.stableKey,
+      direction: direction,
+      candidateKey: target.stableKey,
+      isGroup: false,
+      candidateNode: target.node,
+      candidateScopeKey: scope?.handle.focusStableKey,
+    );
+    for (final interceptor in List<TvFocusEligibilityInterceptor>.of(
+      _eligibilityInterceptors,
+    )) {
+      if (!interceptor(ctx)) return false;
+    }
+    return true;
+  }
+
+  bool _isGroupEligible(
+    _TvGroupRecord group, {
+    FocusNode? originNode,
+    TraversalDirection? direction,
+  }) {
+    if (!group.handle.focusEnabled) return false;
+    final scope = _scopeForGroup(group);
+    if (scope != null && !_scopeAllowsTargets(scope)) return false;
+    if (_eligibilityInterceptors.isEmpty) return true;
+    final originTarget = originNode == null ? null : _targetForNode(originNode);
+    final originGroup = originNode == null ? null : _groupForNode(originNode);
+    final ctx = TvFocusEligibilityContext(
+      originNode: originNode,
+      originTargetKey: originTarget?.stableKey,
+      originGroupKey: originGroup?.stableKey,
+      direction: direction,
+      candidateKey: group.stableKey,
+      isGroup: true,
+      candidateNode: group.node,
+      candidateScopeKey: scope?.handle.focusStableKey,
+    );
+    for (final interceptor in List<TvFocusEligibilityInterceptor>.of(
+      _eligibilityInterceptors,
+    )) {
+      if (!interceptor(ctx)) return false;
+    }
+    return true;
+  }
+
+  List<_TvCandidateMove> _candidatesForGroup(
+    _TvGroupRecord group, {
+    FocusNode? originNode,
+    TraversalDirection? direction,
+  }) {
     final result = <_TvCandidateMove>[];
     for (final target in _targetsByToken.values) {
-      if (!target.isEnabled) continue;
       if (!identical(_groupForNode(target.node), group)) continue;
+      if (!_isTargetEligible(
+        target,
+        originNode: originNode,
+        direction: direction,
+      )) {
+        continue;
+      }
       final rect = _rectOf(target.node);
-      if (rect == null || !_canRequest(target.node)) continue;
+      if (rect == null) continue;
       result.add(
         _TvCandidateMove(
           TvFocusCandidate(
@@ -649,7 +762,11 @@ class TvFocusRuntime
 
     for (final child in _groupsByToken.values) {
       if (!identical(_parentGroup(child), group) ||
-          !child.handle.focusEnabled) {
+          !_isGroupEligible(
+            child,
+            originNode: originNode,
+            direction: direction,
+          )) {
         continue;
       }
       final entry = _previewGroupEntry(child, direction: null, origin: null);
@@ -674,15 +791,24 @@ class TvFocusRuntime
     return result;
   }
 
-  List<_TvCandidateMove> _candidatesForScope(_TvScopeRecord scope) {
+  List<_TvCandidateMove> _candidatesForScope(
+    _TvScopeRecord scope, {
+    FocusNode? originNode,
+    TraversalDirection? direction,
+  }) {
     final result = <_TvCandidateMove>[];
     for (final target in _targetsByToken.values) {
-      if (!target.isEnabled || !identical(_scopeForNode(target.node), scope)) {
+      if (!identical(_scopeForNode(target.node), scope)) continue;
+      if (_groupForNode(target.node) != null) continue;
+      if (!_isTargetEligible(
+        target,
+        originNode: originNode,
+        direction: direction,
+      )) {
         continue;
       }
-      if (_groupForNode(target.node) != null) continue;
       final rect = _rectOf(target.node);
-      if (rect == null || !_canRequest(target.node)) continue;
+      if (rect == null) continue;
       result.add(
         _TvCandidateMove(
           TvFocusCandidate(
@@ -699,7 +825,11 @@ class TvFocusRuntime
     for (final group in _groupsByToken.values) {
       if (!identical(_scopeForGroup(group), scope) ||
           _parentGroup(group) != null ||
-          !group.handle.focusEnabled) {
+          !_isGroupEligible(
+            group,
+            originNode: originNode,
+            direction: direction,
+          )) {
         continue;
       }
       final entry = _previewGroupEntry(group, direction: null, origin: null);
@@ -861,6 +991,21 @@ class TvFocusRuntime
     )?.payload;
   }
 
+  bool focusTargetByKey(
+    String stableKey, {
+    TvFocusReason reason = TvFocusReason.programmatic,
+  }) {
+    final active = _activeScope;
+    for (final record in _targetsByToken.values) {
+      if (record.stableKey == stableKey &&
+          (active == null || identical(_scopeForNode(record.node), active)) &&
+          _isTargetEligible(record)) {
+        return _requestTargetNode(record, reason: reason);
+      }
+    }
+    return false;
+  }
+
   bool focusGroupByKey(
     String stableKey, {
     TraversalDirection direction = TraversalDirection.down,
@@ -983,30 +1128,58 @@ class TvFocusRuntime
     return null;
   }
 
-  bool? _applyRedirect(TvFocusRedirect redirect, TraversalDirection direction) {
+  bool? _applyRedirect(
+    TvFocusRedirect redirect,
+    TraversalDirection direction, {
+    FocusNode? originNode,
+  }) {
     if (redirect.isDefault) return null;
-    if (redirect.isCancel) return false;
+    if (redirect.isCancel) return true;
     return _resolveAndRequestTarget(
       redirect.target,
       reason: TvFocusReason.programmatic,
+      originNode: originNode,
+      direction: direction,
     );
   }
 
   bool _resolveAndRequestTarget(
     Object? target, {
     required TvFocusReason reason,
+    FocusNode? originNode,
+    TraversalDirection? direction,
   }) {
+    if (target is List<String>) {
+      for (final label in target) {
+        if (_resolveAndRequestTarget(
+          label,
+          reason: reason,
+          originNode: originNode,
+          direction: direction,
+        )) {
+          return true;
+        }
+      }
+      return false;
+    }
     if (target is TvFocusRequester) {
       return requestNow(target, reason: reason);
     }
     if (target is TvFocusGroupController) {
       final group = _groupsByHandle[target];
-      if (group == null) return false;
-      final origin = FocusManager.instance.primaryFocus;
+      if (group == null ||
+          !_isGroupEligible(
+            group,
+            originNode: originNode,
+            direction: direction,
+          )) {
+        return false;
+      }
+      final origin = originNode ?? FocusManager.instance.primaryFocus;
       if (origin == null) return _requestGroup(group, reason: reason);
       return _focusGroupEntry(
         group,
-        direction: TraversalDirection.down,
+        direction: direction ?? TraversalDirection.down,
         origin: origin,
         reason: reason,
       );
@@ -1016,15 +1189,35 @@ class TvFocusRuntime
     }
     if (target is String) {
       final active = _activeScope;
+      final originScope = originNode == null ? null : _scopeForNode(originNode);
+      bool scopeMatches(_TvScopeRecord? candidateScope) {
+        if (candidateScope == null) return true;
+        if (!_scopeAllowsTargets(candidateScope)) return false;
+        if (originScope != null && identical(candidateScope, originScope)) {
+          return true;
+        }
+        return active == null || identical(candidateScope, active);
+      }
+
       for (final record in _targetsByToken.values) {
         if (record.stableKey == target &&
-            (active == null || identical(_scopeForNode(record.node), active))) {
+            scopeMatches(_scopeForNode(record.node)) &&
+            _isTargetEligible(
+              record,
+              originNode: originNode,
+              direction: direction,
+            )) {
           return _requestTargetNode(record, reason: reason);
         }
       }
       for (final group in _groupsByToken.values) {
         if (group.stableKey == target &&
-            (active == null || identical(_scopeForGroup(group), active))) {
+            scopeMatches(_scopeForGroup(group)) &&
+            _isGroupEligible(
+              group,
+              originNode: originNode,
+              direction: direction,
+            )) {
           return _requestGroup(group, reason: reason);
         }
       }
@@ -1334,7 +1527,37 @@ class TvFocusRuntime
     }
 
     final target = _targetForNode(primary);
-    if (target == null) return;
+    if (target == null) {
+      if (enforceTvOnlyGate &&
+          primary is! FocusScopeNode &&
+          !_isWhitelistedEditableNode(primary)) {
+        assert(() {
+          debugPrint(
+            '[TvFocusGate] 拦截非 TV 节点获焦: '
+            '${primary.debugLabel ?? primary.runtimeType}',
+          );
+          return true;
+        }());
+        _scheduleGateSnapBack(primary);
+      }
+      return;
+    }
+
+    final targetScope = _scopeForNode(target.node);
+    if (enforceTvOnlyGate &&
+        targetScope != null &&
+        !_scopeAllowsTargets(targetScope)) {
+      assert(() {
+        debugPrint(
+          '[TvFocusGate] 拦截被遮挡 Scope 的背景 TV 节点抢焦: '
+          '${target.stableKey} (scope=${targetScope.handle.focusStableKey}, '
+          'active=$activeScopeKey)',
+        );
+        return true;
+      }());
+      _scheduleGateSnapBack(primary);
+      return;
+    }
     final previous = _lastFocusedTarget;
     if (identical(previous?.node, target.node)) return;
     _lastFocusedTarget = target;
@@ -1359,6 +1582,36 @@ class TvFocusRuntime
     if (_recentEvents.length >= 30) _recentEvents.removeFirst();
     _recentEvents.add(event);
     _pendingReason = TvFocusReason.programmatic;
+  }
+
+  bool _isWhitelistedEditableNode(FocusNode node) {
+    final ctx = node.context;
+    if (ctx == null || !ctx.mounted) return false;
+    return ctx.widget is EditableText ||
+        ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  void _scheduleGateSnapBack(FocusNode blockedNode) {
+    if (_gateSnapBackScheduled) return;
+    _gateSnapBackScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _gateSnapBackScheduled = false;
+      if (!_active) return;
+      final current = FocusManager.instance.primaryFocus;
+      if (!identical(current, blockedNode)) return;
+      final previous = _lastFocusedTarget;
+      if (previous != null && _isTargetEligible(previous)) {
+        _requestTargetNode(previous, reason: TvFocusReason.recovery);
+        return;
+      }
+      if (_focusScopeEntry(_activeScope, reason: TvFocusReason.recovery)) {
+        return;
+      }
+      _scheduleRecovery(
+        previous == null ? null : _groupForNode(previous.node),
+        previous == null ? _activeScope : _scopeForNode(previous.node),
+      );
+    });
   }
 
   void _updateMemory(_TvTargetRecord target) {
@@ -1463,11 +1716,39 @@ class TvFocusRuntime
         final primaryScope = _scopeForNode(primary);
         if (primaryScope != null && identical(primaryScope, active)) return;
         if (!active.handle.focusIsRoot) {
-          _focusScopeEntry(active, reason: TvFocusReason.routeEnter);
+          if (!_focusScopeEntry(active, reason: TvFocusReason.routeEnter)) {
+        // 新挂载的 modal Scope 的子 TvFocusable 可能在同帧稍晚注册，延迟一帧兜底落焦
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!_active) return;
+          final latestActive = _activeScope;
+          if (latestActive == null) return;
+          final latestPrimary = FocusManager.instance.primaryFocus;
+          if (latestPrimary != null) {
+            final latestScope = _scopeForNode(latestPrimary);
+            if (latestScope != null && _scopeAllowsTargets(latestScope)) return;
+          }
+          _focusScopeEntry(latestActive, reason: TvFocusReason.routeEnter);
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+      }
         }
         return;
       }
-      _focusScopeEntry(active, reason: TvFocusReason.routeEnter);
+      if (!_focusScopeEntry(active, reason: TvFocusReason.routeEnter)) {
+        // 新挂载的 modal Scope 的子 TvFocusable 可能在同帧稍晚注册，延迟一帧兜底落焦
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!_active) return;
+          final latestActive = _activeScope;
+          if (latestActive == null) return;
+          final latestPrimary = FocusManager.instance.primaryFocus;
+          if (latestPrimary != null) {
+            final latestScope = _scopeForNode(latestPrimary);
+            if (latestScope != null && _scopeAllowsTargets(latestScope)) return;
+          }
+          _focusScopeEntry(latestActive, reason: TvFocusReason.routeEnter);
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+      }
     });
   }
 
@@ -1476,6 +1757,18 @@ class TvFocusRuntime
     required TvFocusReason reason,
   }) {
     if (scope == null || !_scopeAllowsTargets(scope)) return false;
+    for (final group in _groupsByToken.values) {
+      if (!identical(_scopeForGroup(group), scope)) continue;
+      final rememberedKey = _memoryByGroup[_memoryKey(group)];
+      if (rememberedKey == null) continue;
+      for (final target in _targetsByToken.values) {
+        if (target.stableKey == rememberedKey &&
+            identical(_scopeForNode(target.node), scope) &&
+            _isTargetEligible(target)) {
+          return _requestTargetNode(target, reason: reason);
+        }
+      }
+    }
     final candidates = _candidatesForScope(scope);
     if (candidates.isEmpty) return false;
     final chosen = TvFocusSpatialResolver.topLeftMost(
@@ -1753,7 +2046,10 @@ class TvFocusTraversalPolicy extends ReadingOrderTraversalPolicy {
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {
     final runtime = TvFocusRuntime.current;
     if (runtime != null) {
-      return runtime.moveFocus(currentNode, direction);
+      runtime.moveFocus(currentNode, direction);
+      // 终态原地驻留锁：只要处于 TvFocusRuntime 接管下，始终消费方向事件；
+      // 若责任链未找到任何合格的 TV 目标，焦点原地不动，绝不泄漏给 Flutter 默认遍历。
+      return true;
     }
     return super.inDirection(currentNode, direction);
   }

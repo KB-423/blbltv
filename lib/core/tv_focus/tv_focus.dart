@@ -10,3 +10,4 @@ export 'tv_focus_runtime.dart';
 export 'tv_focus_scope.dart';
 export 'tv_focus_types.dart';
 export 'tv_focusable.dart';
+export 'tv_modal_overlay_route.dart';
