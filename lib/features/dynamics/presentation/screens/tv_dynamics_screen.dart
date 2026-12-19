@@ -7,6 +7,7 @@ import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../router/route_paths.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
@@ -106,15 +107,11 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
   }
 
   void _openVideo(DynamicFeedItem item) {
-    final bvid = item.video?.bvid ?? '';
-    if (bvid.isEmpty) return;
-    context.push(RoutePaths.playerWithBvid(bvid));
+    TvMediaDispatcher.openUgc(context, item.video?.bvid ?? '');
   }
 
   void _openLive(DynamicFeedItem item) {
-    final roomId = item.live?.roomId ?? 0;
-    if (roomId <= 0) return;
-    context.push(RoutePaths.livePlayerWithRoomId(roomId));
+    TvMediaDispatcher.openLive(context, item.live?.roomId ?? 0);
   }
 
   @override
@@ -292,50 +289,6 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
         );
       },
       child: child,
-    );
-  }
-}
-
-class _FollowingBadge extends StatelessWidget {
-  const _FollowingBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = TvDesignSystem.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tokens.glass,
-        borderRadius: tokens.pillRadius,
-        border: Border.all(color: tokens.hairline),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: tokens.success,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(color: tokens.success.withValues(alpha: 0.38), blurRadius: 10),
-                ],
-              ),
-            ),
-            const SizedBox(width: 7),
-            Text(
-              '关注流',
-              style: TextStyle(
-                color: tokens.textSecondary,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

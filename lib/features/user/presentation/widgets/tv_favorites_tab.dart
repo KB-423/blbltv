@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
-import '../../../../router/route_paths.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../providers/user_content_provider.dart';
 import 'tv_user_media_card.dart';
@@ -52,6 +52,7 @@ class _TvFavoritesTabState extends ConsumerState<TvFavoritesTab> {
                 state: _folderListState,
                 focusGroupKey: 'user.favorites.folders',
                 memoryKey: 'user.favorites.folders',
+                horizontalEdge: TvEdgeBehavior.leave,
                 itemCount: folders.length,
                 spacing: 10,
                 contentPadding: const EdgeInsets.only(
@@ -65,6 +66,16 @@ class _TvFavoritesTabState extends ConsumerState<TvFavoritesTab> {
                     stableKey: 'user.favorites.folder.${folder.id}',
                     selected: folder.id == currentId,
                     autofocus: false,
+                    onDirection: (direction) {
+                      if (direction == TraversalDirection.right) {
+                        return TvFocusRuntime.current?.focusGroupByKey(
+                              'user.favorites.content',
+                              direction: TraversalDirection.right,
+                            ) ??
+                            false;
+                      }
+                      return false;
+                    },
                     onSelect: () {
                       setState(() {
                         _selectedMediaId = folder.id;
@@ -122,31 +133,47 @@ class _TvFavoritesTabState extends ConsumerState<TvFavoritesTab> {
           return const TvEmptyView(message: '该收藏夹暂无视频');
         }
 
-        return TvLazyVerticalGrid(
-          state: _contentGridState,
-          focusGroupKey: 'user.favorites.content',
-          memoryKey: 'user.favorites.content',
-          itemCount: items.length,
-          crossAxisCount: 3,
-          childAspectRatio: 1.22,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 14,
-            horizontal: 6,
-          ),
-          itemBuilder: (context, index) {
-            final item = items[index];
-            return TvUserMediaCard(
-              stableKey: 'user.favorite.${item.bvid}',
-              coverUrl: item.cover,
-              title: item.title,
-              subtitle: item.upperName.isNotEmpty
-                  ? item.upperName
-                  : 'Bilibili 创作者',
-              durationSeconds: item.duration,
-              onClick: () {
-                context.push(RoutePaths.playerWithBvid(item.bvid));
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            const crossAxisCount = 3;
+            const spacing = 16.0;
+            const horizontalPad = 12.0;
+            final availableWidth =
+                (constraints.maxWidth - horizontalPad - spacing * (crossAxisCount - 1))
+                    .clamp(240.0, double.infinity);
+            final cardWidth = availableWidth / crossAxisCount;
+            final coverHeight = cardWidth * 9 / 16;
+            const textHeight = 86.0;
+            final childAspectRatio = cardWidth / (coverHeight + textHeight);
+
+            return TvLazyVerticalGrid(
+              state: _contentGridState,
+              focusGroupKey: 'user.favorites.content',
+              memoryKey: 'user.favorites.content',
+              horizontalEdge: TvEdgeBehavior.leave,
+              itemCount: items.length,
+              crossAxisCount: crossAxisCount,
+              childAspectRatio: childAspectRatio,
+              crossAxisSpacing: spacing,
+              mainAxisSpacing: spacing,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 14,
+                horizontal: 6,
+              ),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return TvUserMediaCard(
+                  stableKey: 'user.favorite.${item.bvid}',
+                  coverUrl: item.cover,
+                  title: item.title,
+                  subtitle: item.upperName.isNotEmpty
+                      ? item.upperName
+                      : 'Bilibili 创作者',
+                  durationSeconds: item.duration,
+                  onClick: () {
+                    TvMediaDispatcher.openUgc(context, item.bvid);
+                  },
+                );
               },
             );
           },

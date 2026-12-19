@@ -9,6 +9,7 @@ part 'generated/recommend_player_state.freezed.dart';
 enum TvPlayMode {
   sequence, // 顺序连播
   loopSingle, // 单集循环
+  pauseAtEnd, // 播完暂停
 }
 
 /// 推荐流全屏背景播放器及控制状态

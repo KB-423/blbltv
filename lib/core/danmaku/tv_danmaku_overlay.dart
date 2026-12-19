@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -55,6 +56,11 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
 
   late final Ticker _ticker;
   final ValueNotifier<int> _paintTick = ValueNotifier<int>(0);
+  late final _DanmakuCanvasPainter _painter = _DanmakuCanvasPainter(
+    active: _active,
+    repaint: _paintTick,
+  );
+  final Map<int, Timer> _segmentRetryTimers = <int, Timer>{};
 
   Duration _lastTickerElapsed = Duration.zero;
   double _clockMs = 0.0;
@@ -99,9 +105,9 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
     } else {
       final nextPosMs = widget.position.inMilliseconds;
       if (nextPosMs != _lastSyncedPositionMs) {
-        final delta = (nextPosMs - _clockMs).abs();
-        if (delta > 1600) {
-          // 发生 Seek 或剧集切换：清空当前屏幕弹幕并二分定位到新时间点
+        final delta = nextPosMs - _clockMs;
+        if (delta.abs() > 1600 || delta < -500) {
+          // 发生 Seek、回退重播或剧集切换：清空当前屏幕弹幕并二分定位到新时间点
           _clearActive();
           _clockMs = nextPosMs.toDouble();
           _cursor = _lowerBound(_timeline, nextPosMs);
@@ -119,6 +125,10 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
 
   @override
   void dispose() {
+    for (final timer in _segmentRetryTimers.values) {
+      timer.cancel();
+    }
+    _segmentRetryTimers.clear();
     _ticker.dispose();
     _clearActive();
     _paintTick.dispose();
@@ -128,6 +138,10 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
   void _resetForNewCid() {
     _loadEpoch++;
     _loadedCid = widget.cid;
+    for (final timer in _segmentRetryTimers.values) {
+      timer.cancel();
+    }
+    _segmentRetryTimers.clear();
     _requestedSegments.clear();
     _seenIds.clear();
     _timeline.clear();
@@ -164,8 +178,23 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
     final epoch = _loadEpoch;
 
     final repo = ref.read(danmakuRepositoryProvider);
-    final fetched = await repo.fetchSegment(cid: cid, segmentIndex: segmentIndex);
+    final result = await repo.fetchSegmentResult(
+      cid: cid,
+      segmentIndex: segmentIndex,
+    );
     if (!mounted || epoch != _loadEpoch || cid != widget.cid) return;
+    if (!result.succeeded) {
+      // 网络失败时延迟释放分片锁，允许后续播放进度再次触发拉取，避免后续弹幕永久断流
+      _segmentRetryTimers[segmentIndex]?.cancel();
+      _segmentRetryTimers[segmentIndex] = Timer(const Duration(seconds: 5), () {
+        _segmentRetryTimers.remove(segmentIndex);
+        if (mounted && epoch == _loadEpoch && cid == widget.cid) {
+          _requestedSegments.remove(segmentIndex);
+        }
+      });
+      return;
+    }
+    final fetched = result.items;
     if (fetched.isEmpty) return;
 
     var added = false;
@@ -220,19 +249,26 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
 
     // 1. 推进并回收已离开屏幕或超时的弹幕（防止极端情况下弹幕卡驻屏幕）
     final effectiveDt = dtSec * effectivePlaybackSpeed;
+    var removedThisFrame = 0;
     for (var i = _active.length - 1; i >= 0; i--) {
       final item = _active[i];
       item.elapsedSec += effectiveDt;
       if (item.mode == DanmakuMode.scroll) {
         item.x -= item.speedPxPerSec * effectiveDt;
-        if (item.x + item.width < -16.0 || item.elapsedSec >= 18.0) {
+        if (!item.x.isFinite ||
+            !item.speedPxPerSec.isFinite ||
+            item.speedPxPerSec <= 0 ||
+            item.x + item.width < -16.0 ||
+            item.elapsedSec >= 14.0) {
           item.dispose();
           _active.removeAt(i);
+          removedThisFrame++;
         }
       } else {
-        if (item.elapsedSec >= _fixedDurationSec) {
+        if (!item.elapsedSec.isFinite || item.elapsedSec >= _fixedDurationSec) {
           item.dispose();
           _active.removeAt(i);
+          removedThisFrame++;
         }
       }
     }
@@ -252,7 +288,7 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
       }
     }
 
-    if (_active.isNotEmpty || spawnedThisFrame > 0) {
+    if (_active.isNotEmpty || spawnedThisFrame > 0 || removedThisFrame > 0) {
       _paintTick.value++;
     }
   }
@@ -299,7 +335,8 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
     final itemWidth = fillPainter.width;
 
     if (dm.mode == DanmakuMode.scroll) {
-      final durationSec = _baseScrollDurationSec / _effectiveSpeedScale;
+      final safeSpeedScale = _effectiveSpeedScale.clamp(0.5, 2.5);
+      final durationSec = _baseScrollDurationSec / safeSpeedScale;
       final speedPxPerSec = math.max(40.0, (width + itemWidth) / durationSec);
       final track = _allocateScrollTrack(
         trackCount: trackCount,
@@ -451,7 +488,7 @@ class _TvDanmakuOverlayState extends ConsumerState<TvDanmakuOverlay>
             return RepaintBoundary(
               child: CustomPaint(
                 size: _viewportSize,
-                painter: _DanmakuCanvasPainter(active: _active, repaint: _paintTick),
+                painter: _painter,
               ),
             );
           },

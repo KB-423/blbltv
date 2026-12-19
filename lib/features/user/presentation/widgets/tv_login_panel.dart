@@ -92,7 +92,7 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                     width: qrBoxSize,
                     height: qrBoxSize,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8F9FC),
+                      color: tokens.focusFill,
                       borderRadius: tokens.cardRadius,
                       boxShadow: [
                         BoxShadow(
@@ -122,16 +122,16 @@ class _TvLoginPanelState extends ConsumerState<TvLoginPanel> {
                           if (authState.isQrExpired)
                             Container(
                               color: tokens.canvas.withValues(alpha: 0.82),
-                              child: const Center(
+                              child: Center(
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.refresh_rounded, size: 36, color: Color(0xFFF8F9FC)),
-                                    SizedBox(height: 6),
+                                    Icon(Icons.refresh_rounded, size: 36, color: tokens.textPrimary),
+                                    const SizedBox(height: 6),
                                     Text(
                                       '二维码已过期',
                                       style: TextStyle(
-                                        color: Colors.white,
+                                        color: tokens.textPrimary,
                                         fontWeight: FontWeight.bold,
                                         fontSize: 13,
                                       ),

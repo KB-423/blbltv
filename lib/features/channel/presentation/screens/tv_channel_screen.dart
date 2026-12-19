@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/utils/tv_center_locked_scroll.dart';
-import '../../../../router/route_paths.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../home/presentation/widgets/tv_video_card.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
@@ -138,6 +137,9 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
     for (final node in _gridFocusNodes.values) {
       node.dispose();
     }
+    _mainListState.dispose();
+    _subListState.dispose();
+    _gridListState.dispose();
     _mainScrollController.dispose();
     _subScrollController.dispose();
     _gridScrollController.dispose();
@@ -149,7 +151,9 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
         ref.read(navRailFocusServiceProvider).unregisterContentFocusCallback(registration);
       }
       ref.read(topBarDisplayModeProvider.notifier).showFull();
-    } catch (_) {}
+    } on StateError catch (e) {
+      debugPrint('[TvChannelScreen] dispose 时容器已销毁: $e');
+    }
 
     super.dispose();
   }
@@ -431,7 +435,6 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
         child: TvErrorView(error: error.toString(), onRetry: notifier.refresh),
       ),
       data: (videos) {
-        final tokens = TvDesignSystem.of(context);
         if (videos.isEmpty) {
           return Center(
             child: TvEmptyView(message: '该细分频道暂无视频', onRefresh: notifier.refresh),
@@ -443,93 +446,107 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
           children: [
             // 视频卡片网格 (4列)
             Expanded(
-              child: TvFocusGroup(
-                id: TvFocusId.regionChannelGrid,
-                enter: TvEnterBehavior.restore,
-                horizontalEdge: TvEdgeBehavior.stop,
-                verticalEdge: TvEdgeBehavior.leave,
-                child: TvLazyVerticalGrid(
-                  state: _gridListState,
-                  focusGroupKey: 'channel.video.grid',
-                  memoryKey: 'channel.video.grid',
-                  crossAxisCount: 4,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  // 为 16:9 封面 + 两行标题 + UP主信息留足垂直空间，避免标题文字被裁切
-                  childAspectRatio: 0.92,
-                  contentPadding: const EdgeInsets.fromLTRB(6, 6, 6, 24),
-                  itemCount: videos.length + (state.isLoadingMore ? 4 : 0),
-                  itemBuilder: (context, index) {
-                    if (index >= videos.length) {
-                      final loadingTokens = TvDesignSystem.of(context);
-                      return Container(
-                        decoration: BoxDecoration(
-                          color: loadingTokens.glass,
-                          borderRadius: loadingTokens.cardRadius,
-                        ),
-                        child: Center(
-                          child: SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(loadingTokens.textMuted),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const crossAxisCount = 4;
+                  const spacing = 16.0;
+                  const horizontalPad = 12.0;
+                  final availableWidth =
+                      (constraints.maxWidth - horizontalPad - spacing * (crossAxisCount - 1))
+                          .clamp(240.0, double.infinity);
+                  final cardWidth = availableWidth / crossAxisCount;
+                  final coverHeight = cardWidth * 9 / 16;
+                  const textHeight = 88.0;
+                  final childAspectRatio = cardWidth / (coverHeight + textHeight);
+
+                  return TvFocusGroup(
+                    id: TvFocusId.regionChannelGrid,
+                    enter: TvEnterBehavior.restore,
+                    horizontalEdge: TvEdgeBehavior.stop,
+                    verticalEdge: TvEdgeBehavior.leave,
+                    child: TvLazyVerticalGrid(
+                      state: _gridListState,
+                      focusGroupKey: 'channel.video.grid',
+                      memoryKey: 'channel.video.grid',
+                      crossAxisCount: crossAxisCount,
+                      crossAxisSpacing: spacing,
+                      mainAxisSpacing: spacing,
+                      childAspectRatio: childAspectRatio,
+                      contentPadding: const EdgeInsets.fromLTRB(6, 6, 6, 24),
+                      itemCount: videos.length + (state.isLoadingMore ? 4 : 0),
+                      itemBuilder: (context, index) {
+                        if (index >= videos.length) {
+                          final loadingTokens = TvDesignSystem.of(context);
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: loadingTokens.glass,
+                              borderRadius: loadingTokens.cardRadius,
                             ),
-                          ),
-                        ),
-                      );
-                    }
-
-                    final video = videos[index];
-                    final isCol0 = (index % 4) == 0;
-
-                    return TvVideoCard(
-                      video: video,
-                      focusNode: _getGridFocusNode(index),
-                      onFocusChange: (focused) {
-                        if (focused) {
-                          setState(() {
-                            _isGridFocused = true;
-                            _isSubFocused = false;
-                            _isMainFocused = false;
-                            _lastGridIndex = index;
-                          });
-
-                          // 到底触发加载更多 (真分页)
-                          if (index >= videos.length - 8) {
-                            notifier.loadMore();
-                          }
-
-                          // 当焦点在第 2 行及以后 (index >= 4) 时，顶栏收起为精简模式；在第 1 行时恢复全显
-                          if (index >= 4) {
-                            ref.read(topBarDisplayModeProvider.notifier).showCompact();
-                          } else {
-                            ref.read(topBarDisplayModeProvider.notifier).showFull();
-                          }
+                            child: Center(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(loadingTokens.textMuted),
+                                ),
+                              ),
+                            ),
+                          );
                         }
+
+                        final video = videos[index];
+                        final isCol0 = (index % 4) == 0;
+
+                        return TvVideoCard(
+                          video: video,
+                          focusNode: _getGridFocusNode(index),
+                          onFocusChange: (focused) {
+                            if (focused) {
+                              setState(() {
+                                _isGridFocused = true;
+                                _isSubFocused = false;
+                                _isMainFocused = false;
+                                _lastGridIndex = index;
+                              });
+
+                              // 到底触发加载更多 (真分页)
+                              if (index >= videos.length - 8) {
+                                notifier.loadMore();
+                              }
+
+                              // 当焦点在第 2 行及以后 (index >= 4) 时，顶栏收起为精简模式；在第 1 行时恢复全显
+                              if (index >= 4) {
+                                ref.read(topBarDisplayModeProvider.notifier).showCompact();
+                              } else {
+                                ref.read(topBarDisplayModeProvider.notifier).showFull();
+                              }
+                            }
+                          },
+                          onDirection: (direction) {
+                            if (direction == TraversalDirection.up && index < 4) {
+                              ref.read(topBarDisplayModeProvider.notifier).showFull();
+                              return TvFocusCoordinator.instance.focusTo(TvFocusId.navChannel);
+                            }
+                            // 在第 0 列按向左方向键时，关键修复！平滑交接回左侧细分频道列表当前项
+                            if (direction == TraversalDirection.left && isCol0) {
+                              final subNode = _getSubFocusNode(state.selectedSubIndex);
+                              if (subNode.canRequestFocus) {
+                                subNode.requestFocus();
+                                return true;
+                              }
+                            }
+                            return false;
+                          },
+                          onPlay: () {
+                            // 进入全屏播放器
+                            TvMediaDispatcher.openUgc(context, video.bvid);
+                          },
+                        );
                       },
-                      onDirection: (direction) {
-                        if (direction == TraversalDirection.up && index < 4) {
-                          ref.read(topBarDisplayModeProvider.notifier).showFull();
-                          return TvFocusCoordinator.instance.focusTo(TvFocusId.navChannel);
-                        }
-                        // 在第 0 列按向左方向键时，关键修复！平滑交接回左侧细分频道列表当前项
-                        if (direction == TraversalDirection.left && isCol0) {
-                          final subNode = _getSubFocusNode(state.selectedSubIndex);
-                          if (subNode.canRequestFocus) {
-                            subNode.requestFocus();
-                            return true;
-                          }
-                        }
-                        return false;
-                      },
-                      onPlay: () {
-                        // 进入全屏播放器
-                        context.push(RoutePaths.playerWithBvid(video.bvid));
-                      },
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
             ),
           ],

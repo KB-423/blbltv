@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../player/presentation/pgc/tv_pgc_player.dart';
+import '../../../player/presentation/ugc/tv_ugc_player_contract.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../../../player/presentation/widgets/tv_player_debug_overlay.dart';
 import '../providers/bangumi_player_provider.dart';
@@ -28,12 +28,18 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
 
   bool _isExiting = false;
   BangumiPlayerNotifier? _playerNotifier;
+  TvUgcPlayMode _playMode = TvUgcPlayMode.sequential;
+  int _currentCdnIndex = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    if (widget.epId != null) {
+      ref
+          .read(bangumiPlayerProvider(widget.seasonId).notifier)
+          .setInitialEpisodeId(widget.epId);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _videoFocusNode.requestFocus();
@@ -41,20 +47,8 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
     });
   }
 
-  bool _handleHardwareKey(KeyEvent event) {
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-    if (event is KeyDownEvent &&
-        (event.logicalKey == LogicalKeyboardKey.contextMenu ||
-            event.logicalKey == LogicalKeyboardKey.keyF)) {
-      ref.read(bangumiPlayerProvider(widget.seasonId).notifier).toggleControls();
-      return true;
-    }
-    return false;
-  }
-
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _videoFocusNode.dispose();
 
@@ -66,10 +60,10 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 后台暂停与前台自动续播由原生 TvMedia3PlayerManager 统一管理，此处仅落盘进度与心跳。
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
-      _playerNotifier?.pause();
+      _playerNotifier?.reportHistoryHeartbeat();
     } else if (state == AppLifecycleState.resumed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -132,6 +126,10 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                 currentQn: playerState.currentQn,
                 qualities: playerState.qualities,
                 currentPlayUrl: playerState.currentPlayUrl,
+                videoFallbackUrls: notifier.videoFallbackUrls,
+                currentCdnIndex: _currentCdnIndex,
+                playMode: _playMode,
+                description: episodeSubtitle,
                 error: playerState.error,
                 renderVideoViewport: hasKernelVideo || isHdrSurfaceActive,
                 canvasFocusNode: _videoFocusNode,
@@ -139,8 +137,6 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                 onOverlayVisibilityChanged: (visible) {
                   if (!visible && playerState.showControls) {
                     notifier.hideControls();
-                  } else if (visible && !playerState.showControls) {
-                    notifier.showControlsTemporarily();
                   }
                 },
                 onPlay: () {
@@ -163,6 +159,14 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                   ref
                       .read(globalPlayerManagerProvider.notifier)
                       .setRateFor('bangumi:${widget.seasonId}', s);
+                },
+                onSelectPlayMode: (mode) {
+                  setState(() => _playMode = mode);
+                  notifier.setPlayMode(mode);
+                },
+                onSelectCdnLine: (idx) {
+                  setState(() => _currentCdnIndex = idx);
+                  notifier.selectCdnLine(idx);
                 },
                 onRetry: notifier.retry,
               ),

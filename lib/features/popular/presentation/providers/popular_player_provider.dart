@@ -10,6 +10,9 @@ import '../../../../models/video/video_item_model.dart';
 import '../../../home/presentation/providers/recommend_player_state.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../../../player/data/repositories/player_repository.dart';
+import '../../../player/presentation/ugc/tv_playback_queue.dart';
+import '../../../player/presentation/ugc/tv_ugc_player_contract.dart';
+import '../../../player/presentation/ugc/ugc_video_companion_provider.dart';
 import 'popular_provider.dart';
 
 /// 热门流全屏背景播放器状态机 (与推荐流统一使用全局单例内核)
@@ -18,6 +21,9 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
 
   Timer? _idleTimer;
   Timer? _hoverPlayTimer;
+  TvPlaybackQueueMode _queueMode = TvPlaybackQueueMode.feedList;
+
+  TvPlaybackQueueMode get queueMode => _queueMode;
   Timer? _heartbeatTimer;
   bool _isDisposed = false;
   bool _hasStartedInitialVideo = false;
@@ -83,8 +89,26 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
     _errorSub?.cancel();
   }
 
+  void reportHistoryHeartbeat() {
+    if (_isDisposed) return;
+    try {
+      final video = state.currentVideo;
+      if (video != null && video.bvid.isNotEmpty && video.cid > 0) {
+        _playerRepository.reportHeartbeat(
+          bvid: video.bvid,
+          cid: video.cid,
+          playedTime: currentPosition.inSeconds,
+          duration: state.duration.inSeconds,
+        );
+      }
+    } catch (e) {
+      debugPrint('[PopularPlayer] 心跳上报异常: $e');
+    }
+  }
+
   void pauseAndStopAudio() {
     if (_isDisposed) return;
+    reportHistoryHeartbeat();
     if (ref.mounted) {
       state = state.copyWith(isPlaying: false, isLoading: false);
     }
@@ -94,7 +118,9 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
             .read(globalPlayerManagerProvider.notifier)
             .releasePlayer('popular');
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PopularPlayer] 释放播放器异常: $e');
+    }
   }
 
   /// [SPEC-003] 从其他 Tab 切回热门页时恢复播放（原点断点自愈续播）
@@ -157,6 +183,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
 
   void _stopAndDispose() {
     if (_isDisposed) return;
+    reportHistoryHeartbeat();
     _isDisposed = true;
 
     _idleTimer?.cancel();
@@ -170,7 +197,9 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
             .read(globalPlayerManagerProvider.notifier)
             .pauseAndCaptureCurrentSession();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PopularPlayer] 暂停捕获会话异常: $e');
+    }
   }
 
   /// 取消 5 秒无操作纯享倒计时（当焦点离开视频流导轨进入顶栏时调用，SPEC-001）
@@ -353,6 +382,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
   }) async {
     final videos = ref.read(popularFeedProvider).videos;
     if (index < 0 || index >= videos.length) return;
+    _queueMode = TvPlaybackQueueMode.feedList;
 
     // [SPEC-002 & SPEC-007 幂等保护] 如果请求播放的正是当前播放中或加载中的项，直接保持，绝不重新拉流
     if (state.currentVideo?.bvid == videos[index].bvid &&
@@ -393,6 +423,17 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
     );
     if (nextIdx != null) {
       await playAt(nextIdx);
+    } else {
+      await ref.read(popularFeedProvider.notifier).loadMore();
+      final updatedVideos = ref.read(popularFeedProvider).videos;
+      final loadedNextIdx = RailVideoBinding.nextIndex(
+        updatedVideos,
+        activeVideo: state.currentVideo,
+        currentIndex: _currentIndex,
+      );
+      if (loadedNextIdx != null) {
+        await playAt(loadedNextIdx);
+      }
     }
   }
 
@@ -478,12 +519,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
     _completedSub =
         globalManager.completedStreamFor(_ownerId).listen((completed) {
       if (!_isDisposed && ref.mounted && completed) {
-        if (state.playMode == TvPlayMode.loopSingle) {
-          seekTo(Duration.zero);
-          _kernel.playFor(_ownerId);
-        } else {
-          playNext();
-        }
+        _handlePlaybackCompleted();
       }
     });
 
@@ -502,6 +538,10 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
         currentQn: targetQn,
         error: null,
       );
+      reportHistoryHeartbeat();
+      _heartbeatTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+        reportHistoryHeartbeat();
+      });
     }
   }
 
@@ -511,6 +551,57 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
 
   void seekTo(Duration target) {
     _kernel.seekToFor(_ownerId, target);
+  }
+
+  /// 用户主动点击合集选集时切入「合集顺序状态」
+  Future<void> playCollectionEpisode(VideoItemModel episode) async {
+    _queueMode = TvPlaybackQueueMode.collection;
+    await playVideo(episode);
+    enterPurePlayback();
+  }
+
+  void _handlePlaybackCompleted() {
+    final currentBvid = state.currentVideo?.bvid ?? '';
+    final companion = currentBvid.isNotEmpty
+        ? ref.read(ugcVideoCompanionProvider(currentBvid))
+        : null;
+    final action = TvPlaybackQueueResolver.resolveNextOnCompleted(
+      playMode: switch (state.playMode) {
+        TvPlayMode.sequence => TvUgcPlayMode.sequential,
+        TvPlayMode.loopSingle => TvUgcPlayMode.singleLoop,
+        TvPlayMode.pauseAtEnd => TvUgcPlayMode.pauseAtEnd,
+      },
+      queueMode: _queueMode,
+      currentBvid: currentBvid,
+      currentFeedIndex: _currentIndex,
+      feedLength: ref.read(popularFeedProvider).videos.length,
+      hasMoreFeed: ref.read(popularFeedProvider).videos.isNotEmpty,
+      ugcSeason: state.ugcSeason ?? companion?.ugcSeason,
+      relatedVideos: state.relatedVideos.isNotEmpty
+          ? state.relatedVideos
+          : (companion?.relatedVideos ?? const []),
+      playedBvids: TvPlaybackSessionHistory.playedSet,
+    );
+    switch (action) {
+      case TvPlaybackNextLoopCurrent():
+        seekTo(Duration.zero);
+        _kernel.playFor(_ownerId);
+      case TvPlaybackNextFeedIndex(:final feedIndex):
+        playAt(feedIndex);
+      case TvPlaybackNextLoadMoreFeed():
+        playNext();
+      case TvPlaybackNextVideo(:final video, :final fromCollection):
+        if (!fromCollection) {
+          _queueMode = TvPlaybackQueueMode.singleRelated;
+        }
+        playVideo(video);
+      case TvPlaybackNextPart():
+        playNext();
+      case TvPlaybackNextNone():
+        if (state.playMode != TvPlayMode.pauseAtEnd) {
+          playNext();
+        }
+    }
   }
 
   void seekForward({int seconds = 10}) {

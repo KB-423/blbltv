@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
+
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_status_view.dart';
@@ -162,11 +164,9 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
       playMode: switch (playerState.playMode) {
         TvPlayMode.sequence => TvUgcPlayMode.sequential,
         TvPlayMode.loopSingle => TvUgcPlayMode.singleLoop,
+        TvPlayMode.pauseAtEnd => TvUgcPlayMode.pauseAtEnd,
       },
-      cardGroups: [
-        if (feedState.videos.isNotEmpty)
-          TvUgcCardGroup(id: 'popular_rank', title: '全站热门榜单', items: feedState.videos),
-      ],
+      // 底部卡片组由 TvUgcPlayer 按 bvid 自驱动拉取（相关推荐 + UP主更多作品），全站稿件 100% 一致
       error: playerState.error,
     );
 
@@ -189,14 +189,24 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
       onSelectSpeed: notifier.changeSpeed,
       onSelectPlayMode: (mode) {
         notifier.setPlayMode(
-          mode == TvUgcPlayMode.singleLoop ? TvPlayMode.loopSingle : TvPlayMode.sequence,
+          switch (mode) {
+            TvUgcPlayMode.sequential => TvPlayMode.sequence,
+            TvUgcPlayMode.singleLoop => TvPlayMode.loopSingle,
+            TvUgcPlayMode.pauseAtEnd => TvPlayMode.pauseAtEnd,
+          },
         );
       },
-      onSelectVideo: (video) {
-        final idx = feedState.videos.indexWhere((v) => v.bvid == video.bvid);
-        if (idx >= 0) {
-          notifier.playAt(idx);
-          notifier.enterPurePlayback();
+      onSelectCollectionVideo: (video) {
+        notifier.playCollectionEpisode(video);
+      },
+      onSelectVideo: (video) async {
+        if (video.bvid.isEmpty) return;
+        // 离开热门视频流，暂存原热门流进度与 index，进入独立稿件页（单稿件/合集模式）
+        notifier.pauseAndStopAudio();
+        await TvMediaDispatcher.openUgc(context, video.bvid);
+        // 返回时恢复原热门视频流的精确 index 与播放进度
+        if (mounted) {
+          notifier.resumePlayback();
         }
       },
     );

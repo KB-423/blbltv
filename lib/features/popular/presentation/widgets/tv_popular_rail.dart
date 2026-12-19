@@ -212,7 +212,9 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
   void deactivate() {
     try {
       ref.read(popularPlayerProvider.notifier).cancelAllTimers();
-    } catch (_) {}
+    } on StateError catch (e) {
+      debugPrint('[TvPopularRail] 生命周期清理时容器已销毁: $e');
+    }
     super.deactivate();
   }
 
@@ -223,7 +225,9 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
       if (registration != null) {
         ref.read(navRailFocusServiceProvider).unregisterContentFocusCallback(registration);
       }
-    } catch (_) {}
+    } on StateError catch (e) {
+      debugPrint('[TvPopularRail] 生命周期清理时容器已销毁: $e');
+    }
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     for (final node in _cardFocusNodes.values) {

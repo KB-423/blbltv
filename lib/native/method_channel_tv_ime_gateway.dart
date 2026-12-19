@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../core/services/tv_ime_service.dart';
@@ -65,7 +66,9 @@ final class MethodChannelTvImeGateway implements TvImeGateway {
   Future<void> stopInline() async {
     try {
       await _channel.invokeMethod<bool>('stopInlineIme');
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[TvImeGateway] stopInlineIme 调用异常: $e');
+    }
   }
 
   @override

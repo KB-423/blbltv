@@ -122,6 +122,9 @@ class TvUgcPlayerActions {
   final ValueChanged<TvUgcPlayMode> onSelectPlayMode;
   final ValueChanged<int>? onSelectCdnLine;
   final ValueChanged<int>? onSelectPart;
+  /// 用户主动在「合集」选集栈中点选某一集时触发（用于切入合集顺序播放状态）；
+  /// 未提供时回退至 [onSelectVideo]。
+  final ValueChanged<VideoItemModel>? onSelectCollectionVideo;
   final ValueChanged<VideoItemModel> onSelectVideo;
   final VoidCallback? onRetry;
   final VoidCallback? onUnhandledBack;
@@ -142,6 +145,7 @@ class TvUgcPlayerActions {
     required this.onSelectPlayMode,
     this.onSelectCdnLine,
     this.onSelectPart,
+    this.onSelectCollectionVideo,
     required this.onSelectVideo,
     this.onRetry,
     this.onUnhandledBack,

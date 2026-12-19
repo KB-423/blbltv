@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,6 +59,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
 
   /// 0 = 主控区 (Block 0)；1..N = 第 (index - 1) 个推荐卡片组
   int _activeSectionIndex = 0;
+  Duration? _scrubPreviewPosition;
 
   @override
   void initState() {
@@ -177,6 +179,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
   @override
   Widget build(BuildContext context) {
     final danmakuEnabled = ref.watch(danmakuSettingsProvider.select((s) => s.enabled));
+    final tokens = TvDesignSystem.of(context);
     final groups = widget.data.cardGroups;
     final totalSections = 1 + groups.length;
 
@@ -205,12 +208,16 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                         widget.data.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                           shadows: [
-                            Shadow(color: Color(0xB3000000), blurRadius: 8, offset: Offset(0, 1)),
+                            Shadow(
+                              color: tokens.shadow.withValues(alpha: 0.7),
+                              blurRadius: 8,
+                              offset: const Offset(0, 1),
+                            ),
                           ],
                         ),
                       ),
@@ -220,12 +227,16 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                         widget.data.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xEBFFFFFF),
+                        style: TextStyle(
+                          color: tokens.textPrimary.withValues(alpha: 0.92),
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
                           shadows: [
-                            Shadow(color: Color(0xB3000000), blurRadius: 6, offset: Offset(0, 1)),
+                            Shadow(
+                              color: tokens.shadow.withValues(alpha: 0.7),
+                              blurRadius: 6,
+                              offset: const Offset(0, 1),
+                            ),
                           ],
                         ),
                       ),
@@ -238,12 +249,16 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                             : '${widget.data.onlineCount} 人正在看',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xD9FFFFFF),
+                        style: TextStyle(
+                          color: tokens.textPrimary.withValues(alpha: 0.85),
                           fontSize: 13.5,
                           fontWeight: FontWeight.w500,
                           shadows: [
-                            Shadow(color: Color(0xB3000000), blurRadius: 6, offset: Offset(0, 1)),
+                            Shadow(
+                              color: tokens.shadow.withValues(alpha: 0.7),
+                              blurRadius: 6,
+                              offset: const Offset(0, 1),
+                            ),
                           ],
                         ),
                       ),
@@ -262,7 +277,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
               child: ListView.builder(
                 controller: _sectionScrollController,
                 physics: const NeverScrollableScrollPhysics(),
-                cacheExtent: 800,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(800),
                 padding: EdgeInsets.zero,
                 itemCount: totalSections,
                 itemBuilder: (context, sectionIndex) {
@@ -295,6 +310,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
 
   /// Block 0：无背景容器的主控区（互动圆形→胶囊行 + 播放态/进度条 + 功能行/进度时长）
   Widget _buildControlBlock({required bool danmakuEnabled, required bool hasGroupsBelow}) {
+    final tokens = TvDesignSystem.of(context);
     final data = widget.data;
     final actions = widget.actions;
 
@@ -318,7 +334,8 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
               clipBehavior: Clip.none,
               child: Row(
                 children: [
-                  if (data.hasCollection) ...[
+                  if (data.hasCollection &&
+                      actions.onToggleSubscribeCollection != null) ...[
                     _CircleToPillActionButton(
                       stableKey: 'ugc.act.subscribe',
                       icon: data.hasSubscribeCollection
@@ -333,54 +350,70 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                     ),
                     const SizedBox(width: 12),
                   ],
-                  _CircleToPillActionButton(
-                    stableKey: 'ugc.act.like',
-                    icon: data.hasLike ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
-                    label: data.hasLike ? '已点赞' : '点赞',
-                    active: data.hasLike,
-                    onSelect: () {
-                      widget.onUserInteraction();
-                      actions.onToggleLike?.call();
-                    },
-                    onLongSelect: () {
-                      widget.onUserInteraction();
-                      actions.onTriple?.call();
-                    },
-                  ),
-                  const SizedBox(width: 12),
-                  _CircleToPillActionButton(
-                    stableKey: 'ugc.act.dislike',
-                    icon: data.hasDislike ? Icons.thumb_down_rounded : Icons.thumb_down_outlined,
-                    label: data.hasDislike ? '已点踩' : '点踩',
-                    active: data.hasDislike,
-                    onSelect: () {
-                      widget.onUserInteraction();
-                      actions.onToggleDislike?.call();
-                    },
-                  ),
-                  const SizedBox(width: 12),
-                  _CircleToPillActionButton(
-                    stableKey: 'ugc.act.coin',
-                    icon: Icons.monetization_on_outlined,
-                    label: data.hasCoin ? '已投币' : '投币',
-                    active: data.hasCoin,
-                    onSelect: () {
-                      widget.onUserInteraction();
-                      actions.onCoin?.call();
-                    },
-                  ),
-                  const SizedBox(width: 12),
-                  _CircleToPillActionButton(
-                    stableKey: 'ugc.act.fav',
-                    icon: data.hasFav ? Icons.star_rounded : Icons.star_outline_rounded,
-                    label: data.hasFav ? '已收藏' : '收藏',
-                    active: data.hasFav,
-                    onSelect: () {
-                      widget.onUserInteraction();
-                      actions.onToggleFav?.call();
-                    },
-                  ),
-                  const SizedBox(width: 12),
+                  if (actions.onToggleLike != null) ...[
+                    _CircleToPillActionButton(
+                      stableKey: 'ugc.act.like',
+                      icon: data.hasLike
+                          ? Icons.thumb_up_rounded
+                          : Icons.thumb_up_outlined,
+                      label: data.hasLike ? '已点赞' : '点赞',
+                      active: data.hasLike,
+                      onSelect: () {
+                        widget.onUserInteraction();
+                        actions.onToggleLike?.call();
+                      },
+                      onLongSelect: actions.onTriple != null
+                          ? () {
+                              widget.onUserInteraction();
+                              actions.onTriple?.call();
+                            }
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  if (actions.onToggleDislike != null) ...[
+                    _CircleToPillActionButton(
+                      stableKey: 'ugc.act.dislike',
+                      icon: data.hasDislike
+                          ? Icons.thumb_down_rounded
+                          : Icons.thumb_down_outlined,
+                      label: data.hasDislike ? '已点踩' : '点踩',
+                      active: data.hasDislike,
+                      onSelect: () {
+                        widget.onUserInteraction();
+                        actions.onToggleDislike?.call();
+                      },
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  if (actions.onCoin != null) ...[
+                    _CircleToPillActionButton(
+                      stableKey: 'ugc.act.coin',
+                      icon: Icons.monetization_on_outlined,
+                      label: data.hasCoin ? '已投币' : '投币',
+                      active: data.hasCoin,
+                      onSelect: () {
+                        widget.onUserInteraction();
+                        actions.onCoin?.call();
+                      },
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  if (actions.onToggleFav != null) ...[
+                    _CircleToPillActionButton(
+                      stableKey: 'ugc.act.fav',
+                      icon: data.hasFav
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      label: data.hasFav ? '已收藏' : '收藏',
+                      active: data.hasFav,
+                      onSelect: () {
+                        widget.onUserInteraction();
+                        actions.onToggleFav?.call();
+                      },
+                    ),
+                    const SizedBox(width: 12),
+                  ],
                   _CircleToPillActionButton(
                     stableKey: 'ugc.act.share',
                     icon: Icons.share_rounded,
@@ -423,6 +456,12 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                   focusNode: _progressFocusNode,
                   position: data.position,
                   duration: data.duration,
+                  onUserInteraction: widget.onUserInteraction,
+                  onScrubPreviewChanged: (preview) {
+                    if (_scrubPreviewPosition != preview) {
+                      setState(() => _scrubPreviewPosition = preview);
+                    }
+                  },
                   onSeekTo: (target) {
                     widget.onUserInteraction();
                     actions.onSeekTo(target);
@@ -508,14 +547,18 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                 const Spacer(),
                 ExcludeFocus(
                   child: Text(
-                    '${_formatDuration(data.position)} / ${_formatDuration(data.duration)}',
-                    style: const TextStyle(
-                      color: Color(0xE6FFFFFF),
+                    '${_formatDuration(_scrubPreviewPosition ?? data.position)} / ${_formatDuration(data.duration)}',
+                    style: TextStyle(
+                      color: tokens.textPrimary.withValues(alpha: 0.9),
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       shadows: [
-                        Shadow(color: Color(0xB3000000), blurRadius: 6, offset: Offset(0, 1)),
+                        Shadow(
+                          color: tokens.shadow.withValues(alpha: 0.7),
+                          blurRadius: 6,
+                          offset: const Offset(0, 1),
+                        ),
                       ],
                     ),
                   ),
@@ -534,6 +577,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
     required TvUgcCardGroup group,
     required bool hasNextGroup,
   }) {
+    final tokens = TvDesignSystem.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(48, 10, 48, 14),
       child: Column(
@@ -543,11 +587,17 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
             padding: const EdgeInsets.only(left: 4, bottom: 10),
             child: Text(
               group.title,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: tokens.textPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                shadows: [Shadow(color: Color(0xB3000000), blurRadius: 6, offset: Offset(0, 1))],
+                shadows: [
+                  Shadow(
+                    color: tokens.shadow.withValues(alpha: 0.7),
+                    blurRadius: 6,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
               ),
             ),
           ),
@@ -628,11 +678,11 @@ class _CircleToPillActionButton extends StatelessWidget {
       onLongSelect: onLongSelect,
       builder: (context, focused, _) {
         final bgColor = focused
-            ? Colors.white
+            ? tokens.focusFill
             : active
             ? tokens.accent.withValues(alpha: 0.85)
-            : const Color(0x991E2129);
-        final fgColor = focused ? const Color(0xFF14161C) : Colors.white;
+            : tokens.surfaceRaised.withValues(alpha: 0.75);
+        final fgColor = focused ? tokens.canvas : tokens.textPrimary;
 
         return AnimatedContainer(
           duration: resolveTvMotion(context, tokens.motionFast),
@@ -670,6 +720,8 @@ class _UgcProgressBar extends StatefulWidget {
   final FocusNode focusNode;
   final Duration position;
   final Duration duration;
+  final VoidCallback onUserInteraction;
+  final ValueChanged<Duration?> onScrubPreviewChanged;
   final ValueChanged<Duration> onSeekTo;
   final ValueChanged<int> onSeekBySeconds;
   final VoidCallback onSelect;
@@ -678,6 +730,8 @@ class _UgcProgressBar extends StatefulWidget {
     required this.focusNode,
     required this.position,
     required this.duration,
+    required this.onUserInteraction,
+    required this.onScrubPreviewChanged,
     required this.onSeekTo,
     required this.onSeekBySeconds,
     required this.onSelect,
@@ -692,25 +746,123 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
   DateTime? _lastStepAt;
   int _consecutiveSteps = 0;
   Timer? _commitTimer;
+  Timer? _holdDelayTimer;
+  Timer? _holdRepeatTimer;
+  LogicalKeyboardKey? _heldDirectionKey;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+  }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+    _cancelHoldTimers();
     _commitTimer?.cancel();
     super.dispose();
   }
 
-  void _stepSeek(bool forward) {
+  void _cancelHoldTimers() {
+    _holdDelayTimer?.cancel();
+    _holdDelayTimer = null;
+    _holdRepeatTimer?.cancel();
+    _holdRepeatTimer = null;
+    _heldDirectionKey = null;
+  }
+
+  bool _handleHardwareKey(KeyEvent event) {
+    if (!mounted || !widget.focusNode.hasPrimaryFocus) {
+      if (_heldDirectionKey != null) {
+        _cancelHoldTimers();
+      }
+      return false;
+    }
+
+    final key = event.logicalKey;
+    final isLeft = key == LogicalKeyboardKey.arrowLeft;
+    final isRight = key == LogicalKeyboardKey.arrowRight;
+    if (!isLeft && !isRight) return false;
+
+    if (event is KeyDownEvent) {
+      _cancelHoldTimers();
+      _heldDirectionKey = key;
+      _stepSeek(isRight, deferCommit: false);
+      // 兼容不发送系统 KeyRepeatEvent 的遥控器：按住 300ms 后自动以 120ms 间隔持续加速步进
+      _holdDelayTimer = Timer(const Duration(milliseconds: 300), () {
+        if (!mounted || !widget.focusNode.hasPrimaryFocus || _heldDirectionKey != key) {
+          return;
+        }
+        _holdRepeatTimer = Timer.periodic(const Duration(milliseconds: 120), (_) {
+          if (!mounted || !widget.focusNode.hasPrimaryFocus || _heldDirectionKey != key) {
+            _cancelHoldTimers();
+            return;
+          }
+          _stepSeek(isRight, deferCommit: true);
+        });
+      });
+      return true;
+    }
+
+    if (event is KeyRepeatEvent) {
+      // 若系统原生持续发送 KeyRepeatEvent，取消手动定时器防双倍步进，并节流平滑更新预览
+      _holdDelayTimer?.cancel();
+      _holdDelayTimer = null;
+      _holdRepeatTimer?.cancel();
+      _holdRepeatTimer = null;
+      _heldDirectionKey = key;
+      final now = DateTime.now();
+      if (_lastStepAt == null || now.difference(_lastStepAt!).inMilliseconds >= 85) {
+        _stepSeek(isRight, deferCommit: true);
+      }
+      return true;
+    }
+
+    if (event is KeyUpEvent && _heldDirectionKey == key) {
+      _cancelHoldTimers();
+      _commitPendingScrub();
+      return true;
+    }
+
+    return false;
+  }
+
+  void _commitPendingScrub() {
+    _commitTimer?.cancel();
+    _commitTimer = null;
+    final target = _scrubTarget;
+    if (target != null) {
+      widget.onSeekTo(target);
+      _commitTimer = Timer(const Duration(milliseconds: 280), () {
+        if (mounted) {
+          setState(() {
+            _scrubTarget = null;
+            _consecutiveSteps = 0;
+          });
+          widget.onScrubPreviewChanged(null);
+        }
+      });
+    } else {
+      _consecutiveSteps = 0;
+    }
+  }
+
+  void _stepSeek(bool forward, {required bool deferCommit}) {
+    widget.onUserInteraction();
     final now = DateTime.now();
-    final isContinuous = _lastStepAt != null && now.difference(_lastStepAt!).inMilliseconds < 420;
+    final isContinuous = _lastStepAt != null && now.difference(_lastStepAt!).inMilliseconds < 450;
     _lastStepAt = now;
     _consecutiveSteps = isContinuous ? (_consecutiveSteps + 1) : 1;
 
-    // 阶梯加速：单按 ±10s，持续长按平滑加速至 ±15s / ±25s
+    // 阶梯加速：单按 ±10s，长按平滑加速至 ±15s / ±25s / ±40s
     final stepSec = _consecutiveSteps <= 2
         ? 10
         : _consecutiveSteps <= 6
         ? 15
-        : 25;
+        : _consecutiveSteps <= 12
+        ? 25
+        : 40;
     final delta = forward ? stepSec : -stepSec;
 
     final totalMs = widget.duration.inMilliseconds;
@@ -724,17 +876,28 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
     final nextTarget = Duration(milliseconds: nextMs);
 
     setState(() => _scrubTarget = nextTarget);
-    widget.onSeekTo(nextTarget);
+    widget.onScrubPreviewChanged(nextTarget);
 
     _commitTimer?.cancel();
-    _commitTimer = Timer(const Duration(milliseconds: 520), () {
-      if (mounted) {
-        setState(() {
-          _scrubTarget = null;
-          _consecutiveSteps = 0;
-        });
-      }
-    });
+    if (!deferCommit) {
+      widget.onSeekTo(nextTarget);
+      _commitTimer = Timer(const Duration(milliseconds: 450), () {
+        if (mounted && _heldDirectionKey == null) {
+          setState(() {
+            _scrubTarget = null;
+            _consecutiveSteps = 0;
+          });
+          widget.onScrubPreviewChanged(null);
+        }
+      });
+    } else {
+      // 长按防抖提交：松手立即提交，若未收到 KeyUp 则 220ms 后自动落盘
+      _commitTimer = Timer(const Duration(milliseconds: 220), () {
+        if (mounted) {
+          _commitPendingScrub();
+        }
+      });
+    }
   }
 
   @override
@@ -755,12 +918,13 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
       },
       onSelect: widget.onSelect,
       onDirection: (direction) {
+        // 兜底：若方向事件来自非 HardwareKeyboard 路径（如语义/合成事件），同样交由 _stepSeek 处理
         if (direction == TraversalDirection.left) {
-          _stepSeek(false);
+          _stepSeek(false, deferCommit: false);
           return true;
         }
         if (direction == TraversalDirection.right) {
-          _stepSeek(true);
+          _stepSeek(true, deferCommit: false);
           return true;
         }
         return false;
@@ -806,10 +970,15 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
                         width: focused ? 16 : 10,
                         height: focused ? 16 : 10,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: tokens.focusFill,
                           shape: BoxShape.circle,
                           boxShadow: focused
-                              ? const [BoxShadow(color: Color(0x88FFFFFF), blurRadius: 8)]
+                              ? [
+                                  BoxShadow(
+                                    color: tokens.focusRing.withValues(alpha: 0.55),
+                                    blurRadius: 8,
+                                  ),
+                                ]
                               : null,
                         ),
                       ),
@@ -859,12 +1028,14 @@ class _FunctionChipButton extends StatelessWidget {
         return false;
       },
       builder: (context, focused, _) {
-        final bgColor = focused ? Colors.white : const Color(0x991E2129);
+        final bgColor = focused
+            ? tokens.focusFill
+            : tokens.surfaceRaised.withValues(alpha: 0.75);
         final fgColor = focused
-            ? const Color(0xFF14161C)
+            ? tokens.canvas
             : active
-            ? Colors.white
-            : const Color(0xFFD8DEE9);
+            ? tokens.textPrimary
+            : tokens.textPrimary.withValues(alpha: 0.86);
 
         return AnimatedContainer(
           duration: resolveTvMotion(context, tokens.motionFast),
@@ -927,7 +1098,9 @@ class _UgcRecommendCard extends StatelessWidget {
           child: Container(
             width: 240,
             decoration: BoxDecoration(
-              color: focused ? Colors.white : const Color(0xCC1A1D24),
+              color: focused
+                  ? tokens.focusFill
+                  : tokens.surfaceRaised.withValues(alpha: 0.85),
               borderRadius: BorderRadius.circular(6),
             ),
             clipBehavior: Clip.antiAlias,
@@ -944,12 +1117,13 @@ class _UgcRecommendCard extends StatelessWidget {
                     children: [
                       Text(
                         video.title,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: focused ? const Color(0xFF14161C) : Colors.white,
+                          color: focused ? tokens.canvas : tokens.textPrimary,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
+                          height: 1.25,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -958,7 +1132,7 @@ class _UgcRecommendCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: focused ? const Color(0xFF4B5563) : const Color(0xFF9CA3AF),
+                          color: focused ? tokens.textMuted : tokens.textSecondary,
                           fontSize: 11.5,
                         ),
                       ),

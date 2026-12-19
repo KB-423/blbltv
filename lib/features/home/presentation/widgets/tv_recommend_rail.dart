@@ -277,7 +277,9 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
   void deactivate() {
     try {
       ref.read(recommendPlayerProvider.notifier).cancelAllTimers();
-    } catch (_) {}
+    } on StateError catch (e) {
+      debugPrint('[TvRecommendRail] 生命周期清理时容器已销毁: $e');
+    }
     super.deactivate();
   }
 
@@ -288,7 +290,9 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       if (registration != null) {
         ref.read(navRailFocusServiceProvider).unregisterContentFocusCallback(registration);
       }
-    } catch (_) {}
+    } on StateError catch (e) {
+      debugPrint('[TvRecommendRail] 生命周期清理时容器已销毁: $e');
+    }
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     for (final node in _cardFocusNodes.values) {
@@ -612,6 +616,7 @@ class _RecommendRailCardContent extends StatelessWidget {
               Text(
                 video.title,
                 maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: titleColor,
                   fontSize: 13,
@@ -623,6 +628,7 @@ class _RecommendRailCardContent extends StatelessWidget {
               Text(
                 video.owner?.name ?? '',
                 maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: ownerColor, fontSize: 10.5),
               ),
             ],

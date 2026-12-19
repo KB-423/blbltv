@@ -22,6 +22,8 @@ class CdnFailoverDataSource private constructor(
 
     companion object {
         private const val TAG = "TvMedia3Player"
+        private const val MIN_PROGRESS_BYTES_FOR_WRAP_RETRY = 512L * 1024L
+        private const val MAX_WRAP_RETRIES = 2
     }
 
     private val transferListeners = mutableListOf<TransferListener>()
@@ -31,6 +33,8 @@ class CdnFailoverDataSource private constructor(
     private var currentUri: Uri? = null
     private var currentCandidateIndex: Int = -1
     private var bytesReadSinceOpen: Long = 0L
+    private var bytesReadSinceLastFailover: Long = 0L
+    private var wrapRetries: Int = 0
 
     override fun addTransferListener(transferListener: TransferListener) {
         if (!transferListeners.contains(transferListener)) {
@@ -42,6 +46,8 @@ class CdnFailoverDataSource private constructor(
         closeCurrent()
         originalDataSpec = dataSpec
         bytesReadSinceOpen = 0L
+        bytesReadSinceLastFailover = 0L
+        wrapRetries = 0
 
         // For multi-URI sources (such as HLS playlists loading .m4s/.ts segments),
         // pass sub-requests through with their exact requested URI untouched.
@@ -85,6 +91,7 @@ class CdnFailoverDataSource private constructor(
                 val readCount = source.read(buffer, offset, length)
                 if (readCount > 0) {
                     bytesReadSinceOpen += readCount
+                    bytesReadSinceLastFailover += readCount
                 }
                 return readCount
             } catch (error: IOException) {
@@ -102,6 +109,8 @@ class CdnFailoverDataSource private constructor(
         closeCurrent()
         originalDataSpec = null
         bytesReadSinceOpen = 0L
+        bytesReadSinceLastFailover = 0L
+        wrapRetries = 0
         currentCandidateIndex = -1
     }
 
@@ -110,6 +119,8 @@ class CdnFailoverDataSource private constructor(
         closeCurrent()
         val basePosition = originalDataSpec?.position ?: 0L
         val resumePosition = basePosition + bytesReadSinceOpen
+        val hadSubstantialProgress = bytesReadSinceLastFailover >= MIN_PROGRESS_BYTES_FOR_WRAP_RETRY
+        bytesReadSinceLastFailover = 0L
 
         while (++currentCandidateIndex < candidateUris.size) {
             try {
@@ -117,6 +128,21 @@ class CdnFailoverDataSource private constructor(
                 return true
             } catch (error: IOException) {
                 logFailure("open", error)
+            }
+        }
+
+        // 若此前已持续流畅读取超过 512KB 后遭遇长连接尾部断流，允许绕回候选池通过 HTTP Range 续传
+        if (hadSubstantialProgress && wrapRetries < MAX_WRAP_RETRIES && candidateUris.isNotEmpty()) {
+            wrapRetries++
+            currentCandidateIndex = 0
+            while (currentCandidateIndex < candidateUris.size) {
+                try {
+                    openCurrentCandidate(resumePosition)
+                    return true
+                } catch (error: IOException) {
+                    logFailure("open-wrap", error)
+                    currentCandidateIndex++
+                }
             }
         }
         return false

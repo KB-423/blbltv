@@ -176,6 +176,8 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
       onUnhandledBack: _handleShellUnhandledBack,
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        // TV 全屏壳禁止软键盘弹出时压缩 body（否则底部透明区域会露出底层 Activity Window，造成闪白）
+        resizeToAvoidBottomInset: false,
         body: Stack(
           fit: StackFit.expand,
           children: [

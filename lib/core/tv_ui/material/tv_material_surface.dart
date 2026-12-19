@@ -451,6 +451,7 @@ class TvSelectableSurface extends StatelessWidget {
   final bool enabled;
   final bool autofocus;
   final VoidCallback? onSelect;
+  final TvDirectionCallback? onDirection;
   final String? semanticLabel;
   final Widget child;
 
@@ -461,6 +462,7 @@ class TvSelectableSurface extends StatelessWidget {
     this.enabled = true,
     this.autofocus = false,
     this.onSelect,
+    this.onDirection,
     this.semanticLabel,
     required this.child,
   });
@@ -473,6 +475,7 @@ class TvSelectableSurface extends StatelessWidget {
       autofocus: autofocus,
       selected: selected,
       onClick: onSelect,
+      onDirection: onDirection,
       semanticLabel: semanticLabel,
       style: TvSurfaceDefaults.colors(TvMaterialTheme.of(context)),
       child: child,

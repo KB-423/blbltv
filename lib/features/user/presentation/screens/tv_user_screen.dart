@@ -7,6 +7,7 @@ import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/auth_state.dart';
 import '../widgets/tv_bangumi_tab.dart';
 import '../widgets/tv_favorites_tab.dart';
 import '../widgets/tv_history_tab.dart';
@@ -60,9 +61,13 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
 
   bool _restoreContentFocus() {
     if (_contentFocusMemory.restore()) return true;
-    if (!ref.read(authProvider).isLoggedIn && _loginRefreshFocusNode.canRequestFocus) {
+    final authState = ref.read(authProvider);
+    if (!authState.isLoggedIn && _loginRefreshFocusNode.canRequestFocus) {
       _loginRefreshFocusNode.requestFocus();
       return true;
+    }
+    if (authState.isLoggedIn) {
+      return TvFocusRuntime.current?.focusGroupByKey('user.assets.tabs') ?? false;
     }
     return false;
   }
@@ -77,7 +82,7 @@ class _TvUserScreenState extends ConsumerState<TvUserScreen> {
     );
   }
 
-  Widget _buildBody(dynamic authState) {
+  Widget _buildBody(AuthState authState) {
     if (authState.isCheckingLogin) {
       return const TvLoadingView(message: '正在核验登录状态...');
     }

@@ -11,9 +11,11 @@ import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/services/tv_ime_service.dart';
 import '../../../../core/storage/storage_service.dart';
 import '../../../../core/theme/tv_design_system.dart';
+import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../router/route_paths.dart';
 import '../../../../widgets/tv_scaffold.dart';
+import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../../../user/presentation/providers/auth_provider.dart';
 
 /// TV 系统与播放设置屏幕
@@ -26,6 +28,27 @@ class TvSettingsScreen extends ConsumerStatefulWidget {
 
 class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
   final TvLazyListState _settingsListState = TvLazyListState();
+  final TvFocusMemoryController _contentFocusMemory = TvFocusMemoryController(
+    debugLabel: 'SettingsContentFocusMemory',
+  );
+  NavRailFocusService? _navFocusService;
+  Object? _contentFocusRegistration;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final service = ref.read(navRailFocusServiceProvider);
+      _navFocusService = service;
+      _contentFocusRegistration = service.registerContentFocusCallback(_restoreContentFocus);
+    });
+  }
+
+  bool _restoreContentFocus() {
+    if (_contentFocusMemory.restore()) return true;
+    return TvFocusRuntime.current?.focusGroupByKey('settings.list') ?? false;
+  }
 
   List<int> _availableQualityOptions(
     DisplayHdrCapability displayCap,
@@ -51,6 +74,11 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
 
   @override
   void dispose() {
+    final registration = _contentFocusRegistration;
+    if (registration != null) {
+      _navFocusService?.unregisterContentFocusCallback(registration);
+    }
+    _contentFocusMemory.dispose();
     _settingsListState.dispose();
     super.dispose();
   }
@@ -186,14 +214,15 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
           _showNotice('当前已强制锁定系统硬件加速，遇到不支持规格时自动软解兜底');
         },
       ),
-      _buildInteractiveCard(
-        title: '输入法诊断（原生页面）',
-        subtitle: '绕过 Flutter 输入框与焦点系统，直接测试电视系统输入法能否正常唤起',
-        icon: Icons.keyboard_alt_outlined,
-        badge: '原生测试',
-        badgeColor: tokens.accentCool,
-        onSelect: () => unawaited(_openImeDiagnostics()),
-      ),
+      if (kDebugMode)
+        _buildInteractiveCard(
+          title: '系统输入法诊断',
+          subtitle: '测试电视系统输入法在独立页面中能否正常唤起与提交文本',
+          icon: Icons.keyboard_alt_outlined,
+          badge: '调试工具',
+          badgeColor: tokens.accentCool,
+          onSelect: () => unawaited(_openImeDiagnostics()),
+        ),
       if (authState.isLoggedIn && authState.user != null)
         _buildInteractiveCard(
           title: '登录账号：${authState.user!.uname}',
@@ -218,26 +247,29 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
           onSelect: () => context.push(RoutePaths.login),
         ),
       _buildInteractiveCard(
-        title: '关于 bilibilibili TV',
-        subtitle: '版本 v1.0.0 (仅供个人技术研究与大屏跨端架构学习交流，非商业运营)',
+        title: '关于 bilibili TV',
+        subtitle: '版本 v1.0.0 (仅供个人技术学习与大屏架构交流，非商业运营)',
         icon: Icons.info_outline_rounded,
         badge: 'v1.0.0',
         badgeColor: tokens.textMuted,
         onSelect: () {
-          _showNotice('bilibili TV 大屏客户端 - 纯技术学习交流开源研究项目');
+          _showNotice('bilibili TV 大屏客户端 - 个人技术学习交流项目');
         },
       ),
     ];
 
-    return TvScaffold(
-      body: TvLazyColumn(
-        state: _settingsListState,
-        itemCount: settingsItems.length,
-        spacing: 14,
-        contentPadding: const EdgeInsets.all(6),
-        focusGroupKey: 'settings.list',
-        memoryKey: 'settings.list',
-        itemBuilder: (context, index) => settingsItems[index],
+    return TvFocusMemoryBoundary(
+      controller: _contentFocusMemory,
+      child: TvScaffold(
+        body: TvLazyColumn(
+          state: _settingsListState,
+          itemCount: settingsItems.length,
+          spacing: 14,
+          contentPadding: const EdgeInsets.all(6),
+          focusGroupKey: 'settings.list',
+          memoryKey: 'settings.list',
+          itemBuilder: (context, index) => settingsItems[index],
+        ),
       ),
     );
   }

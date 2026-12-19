@@ -104,7 +104,7 @@ void main() {
                   verticalEdge: TvEdgeBehavior.stop,
                   child: GridView.builder(
                     controller: scrollController,
-                    cacheExtent: 720,
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(720),
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 3,
                       childAspectRatio: 1.2,

@@ -64,6 +64,15 @@ class _FakeDanmakuRepository implements DanmakuRepository {
     fetchCount++;
     return items;
   }
+
+  @override
+  Future<({List<DanmakuItem> items, bool succeeded})> fetchSegmentResult({
+    required int cid,
+    required int segmentIndex,
+  }) async {
+    fetchCount++;
+    return (items: items, succeeded: true);
+  }
 }
 
 void main() {

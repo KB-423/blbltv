@@ -1,6 +1,6 @@
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

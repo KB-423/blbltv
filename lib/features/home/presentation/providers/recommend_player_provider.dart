@@ -10,6 +10,9 @@ import '../../../../core/storage/storage_service.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
 import '../../../player/data/repositories/player_repository.dart';
+import '../../../player/presentation/ugc/tv_playback_queue.dart';
+import '../../../player/presentation/ugc/tv_ugc_player_contract.dart';
+import '../../../player/presentation/ugc/ugc_video_companion_provider.dart';
 import 'home_provider.dart';
 import 'recommend_player_state.dart';
 
@@ -23,6 +26,9 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
   bool _isDisposed = false;
   bool _hasStartedInitialVideo = false;
   int _currentPlayToken = 0;
+  TvPlaybackQueueMode _queueMode = TvPlaybackQueueMode.feedList;
+
+  TvPlaybackQueueMode get queueMode => _queueMode;
 
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<Duration>? _durSub;
@@ -102,7 +108,9 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
             .read(globalPlayerManagerProvider.notifier)
             .releasePlayer('recommend');
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[RecommendPlayer] 释放播放器异常: $e');
+    }
   }
 
   /// [SPEC-003 & SPEC-008] 从其他 Tab 切回推荐页时恢复播放（原点断点自愈续播）
@@ -178,7 +186,9 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
             .read(globalPlayerManagerProvider.notifier)
             .pauseAndCaptureCurrentSession();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[RecommendPlayer] 暂停捕获会话异常: $e');
+    }
   }
 
   /// 向 B 站官方上报播放心跳进度，确保观看记录进入云端历史
@@ -196,7 +206,9 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
           duration: state.duration.inSeconds,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[RecommendPlayer] 心跳上报异常: $e');
+    }
   }
 
   /// 取消 5 秒无操作纯享倒计时（当焦点离开视频流导轨进入顶栏时调用，SPEC-001）
@@ -306,6 +318,7 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
     bool resetIdle = true,
   }) async {
     final token = ++_currentPlayToken;
+    TvPlaybackSessionHistory.recordPlayed(targetVideo.bvid);
 
     // [SPEC-002 & SPEC-007 幂等保护] 如果该视频已经正在播放或加载中，直接保持返回
     if (state.currentVideo?.bvid == targetVideo.bvid &&
@@ -415,6 +428,7 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
   }) async {
     final videos = ref.read(homeFeedProvider).videos;
     if (index < 0 || index >= videos.length) return;
+    _queueMode = TvPlaybackQueueMode.feedList;
 
     // [SPEC-002 & SPEC-007 幂等保护] 如果请求播放的正是当前播放中或加载中的项，直接保持，绝不重新拉流
     if (state.currentVideo?.bvid == videos[index].bvid &&
@@ -622,18 +636,61 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
         error: null,
       );
 
+      reportHistoryHeartbeat();
       _heartbeatTimer = Timer.periodic(const Duration(seconds: 15), (_) {
         reportHistoryHeartbeat();
       });
     }
   }
 
+  /// 用户主动点击合集选集时切入「合集顺序状态」，后续播完按合集顺序自动衔接
+  Future<void> playCollectionEpisode(VideoItemModel episode) async {
+    _queueMode = TvPlaybackQueueMode.collection;
+    await playVideo(episode);
+    enterPurePlayback();
+  }
+
   void _onPlaybackCompleted() {
-    if (state.playMode == TvPlayMode.loopSingle) {
-      _kernel.seekToFor(_ownerId, Duration.zero);
-      _kernel.playFor(_ownerId);
-    } else {
-      playNext();
+    final currentBvid = state.currentVideo?.bvid ?? '';
+    final companion = currentBvid.isNotEmpty
+        ? ref.read(ugcVideoCompanionProvider(currentBvid))
+        : null;
+    final action = TvPlaybackQueueResolver.resolveNextOnCompleted(
+      playMode: switch (state.playMode) {
+        TvPlayMode.sequence => TvUgcPlayMode.sequential,
+        TvPlayMode.loopSingle => TvUgcPlayMode.singleLoop,
+        TvPlayMode.pauseAtEnd => TvUgcPlayMode.pauseAtEnd,
+      },
+      queueMode: _queueMode,
+      currentBvid: currentBvid,
+      currentFeedIndex: _currentIndex,
+      feedLength: ref.read(homeFeedProvider).videos.length,
+      hasMoreFeed: ref.read(homeFeedProvider).hasMore,
+      ugcSeason: state.ugcSeason ?? companion?.ugcSeason,
+      relatedVideos: state.relatedVideos.isNotEmpty
+          ? state.relatedVideos
+          : (companion?.relatedVideos ?? const []),
+      playedBvids: TvPlaybackSessionHistory.playedSet,
+    );
+    switch (action) {
+      case TvPlaybackNextLoopCurrent():
+        _kernel.seekToFor(_ownerId, Duration.zero);
+        _kernel.playFor(_ownerId);
+      case TvPlaybackNextFeedIndex(:final feedIndex):
+        playAt(feedIndex);
+      case TvPlaybackNextLoadMoreFeed():
+        playNext();
+      case TvPlaybackNextVideo(:final video, :final fromCollection):
+        if (!fromCollection) {
+          _queueMode = TvPlaybackQueueMode.singleRelated;
+        }
+        playVideo(video);
+      case TvPlaybackNextPart():
+        playNext();
+      case TvPlaybackNextNone():
+        if (state.playMode != TvPlayMode.pauseAtEnd) {
+          playNext();
+        }
     }
   }
 
@@ -673,6 +730,8 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
       );
       if (_isDisposed) return;
 
+      await _storageService.setPreferredQuality(playInfo.currentQn);
+
       state = state.copyWith(
         currentPlayUrl: playInfo.playUrl,
         currentAudioUrl: playInfo.audioUrl,
@@ -683,6 +742,8 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
       await _setupController(
         playInfo.playUrl,
         audioUrl: playInfo.audioUrl,
+        videoFallbackUrls: playInfo.videoFallbackUrls,
+        audioFallbackUrls: playInfo.audioFallbackUrls,
         targetQn: playInfo.currentQn,
         startPosition: currentPos,
         videoWidth: playInfo.width,
@@ -702,7 +763,9 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
     state = state.copyWith(speed: speed);
     try {
       await _kernel.setRateFor(_ownerId, speed);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[RecommendPlayer] 设置播放倍速异常: $e');
+    }
   }
 
   /// 切换播放模式 (顺序连播 vs 单集循环)

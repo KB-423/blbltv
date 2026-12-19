@@ -11,7 +11,6 @@ import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
 import 'package:bili_tv/features/main/presentation/screens/tv_main_shell.dart';
 import 'package:bili_tv/features/main/presentation/providers/nav_rail_focus_provider.dart';
-import 'package:bili_tv/features/main/presentation/widgets/tv_top_bar.dart';
 import 'package:bili_tv/features/search/presentation/providers/search_provider.dart';
 import 'package:bili_tv/features/search/presentation/providers/search_state.dart';
 import 'package:bili_tv/features/search/presentation/screens/tv_search_screen.dart';
@@ -118,16 +117,4 @@ void main() {
     await tester.pump();
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchInput');
   });
-}
-
-String _focusAncestors(FocusNode node) {
-  final labels = <String>[];
-  FocusNode? cursor = node;
-  while (cursor != null) {
-    labels.add(
-      '${cursor.debugLabel}:can=${cursor.canRequestFocus}:desc=${cursor.descendantsAreFocusable}',
-    );
-    cursor = cursor.parent;
-  }
-  return labels.join(' > ');
 }

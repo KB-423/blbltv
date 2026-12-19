@@ -471,9 +471,9 @@ class _AccountAction extends ConsumerWidget {
         child: ClipOval(
           child: user != null && user.face.isNotEmpty
               ? TvImage(imageUrl: user.face, width: 28, height: 28, fit: BoxFit.cover)
-              : const DecoratedBox(
-                  decoration: BoxDecoration(color: Color(0x24242D3A)),
-                  child: Icon(Icons.person_rounded, size: 16),
+              : DecoratedBox(
+                  decoration: BoxDecoration(color: tokens.glassStrong),
+                  child: const Icon(Icons.person_rounded, size: 16),
                 ),
         ),
       ),

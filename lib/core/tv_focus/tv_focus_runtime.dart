@@ -191,6 +191,7 @@ class TvFocusRuntime
     _targetsByToken.clear();
     _targetsByNode.clear();
     _memoryByGroup.clear();
+    _memoryIndexByGroup.clear();
     _rectByGroup.clear();
     _originByModalToken.clear();
     _eligibilityInterceptors.clear();
@@ -237,6 +238,9 @@ class TvFocusRuntime
       final origin = _originByModalToken.remove(token);
       _scopesByNode.remove(scope.handle.focusScopeNode);
       _memoryByGroup.removeWhere(
+        (key, _) => key.startsWith('${scope.handle.focusStableKey}/'),
+      );
+      _memoryIndexByGroup.removeWhere(
         (key, _) => key.startsWith('${scope.handle.focusStableKey}/'),
       );
       _rectByGroup.removeWhere(
@@ -1029,9 +1033,11 @@ class TvFocusRuntime
   }
 
   void clearGroupMemory(String memoryKey) {
-    _memoryByGroup.remove(memoryKey);
-    _memoryIndexByGroup.remove(memoryKey);
-    _rectByGroup.remove(memoryKey);
+    bool matches(String key) =>
+        key == memoryKey || key.endsWith('/$memoryKey');
+    _memoryByGroup.removeWhere((key, _) => matches(key));
+    _memoryIndexByGroup.removeWhere((key, _) => matches(key));
+    _rectByGroup.removeWhere((key, _) => matches(key));
   }
 
   bool _focusGroupEntry(

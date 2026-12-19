@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/theme/tv_design_system.dart';
-import '../../../../router/route_paths.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
@@ -74,12 +73,15 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
       _navFocusService?.unregisterContentFocusCallback(registration);
     }
     _contentFocusMemory.dispose();
+    _gridListState.dispose();
     _scrollController.dispose();
     _firstCardFocusNode.dispose();
     try {
       ref.read(topBarDisplayModeProvider.notifier).showFull();
       ref.read(shellBackgroundProvider.notifier).showDefaultDark();
-    } catch (_) {}
+    } on StateError catch (e) {
+      debugPrint('[TvBangumiScreen] dispose 时容器已销毁: $e');
+    }
     super.dispose();
   }
 
@@ -142,8 +144,7 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
                   variant: TvButtonVariant.text,
                   onClick: _scrollToTop,
                   onDirection: (direction) {
-                    if (direction == TraversalDirection.left ||
-                        direction == TraversalDirection.up) {
+                    if (direction == TraversalDirection.up) {
                       return TvFocusCoordinator.instance.focusTo(TvFocusId.navBangumi);
                     }
                     return false;
@@ -190,7 +191,7 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
         final double totalHorizontalPadding = spacing * (crossAxisCount - 1);
         final double cardWidth = (width - totalHorizontalPadding) / crossAxisCount;
         final double coverHeight = cardWidth * 4 / 3;
-        final double textHeight = 64.0;
+        final double textHeight = 82.0;
         final double cardHeight = coverHeight + textHeight;
         final double childAspectRatio = cardWidth / cardHeight;
 
@@ -295,7 +296,7 @@ class _TvBangumiCard extends ConsumerWidget {
   });
 
   void _handlePlayBangumi(BuildContext context, WidgetRef ref) {
-    context.push(RoutePaths.bangumiPlayerWithSeasonId(season.seasonId));
+    TvMediaDispatcher.openPgc(context, season.seasonId);
   }
 
   @override
@@ -393,6 +394,7 @@ class _TvBangumiCard extends ConsumerWidget {
                   return Text(
                     season.title,
                     maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: titleColor,
                       fontSize: 13.5,

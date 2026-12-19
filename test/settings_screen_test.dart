@@ -94,11 +94,11 @@ void main() {
     expect(find.text('模拟开启'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('输入法诊断（原生页面）'),
+      find.text('系统输入法诊断'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('输入法诊断（原生页面）'));
+    await tester.tap(find.text('系统输入法诊断'));
     await tester.pumpAndSettle();
     expect(imeGateway.openDiagnosticsCount, 1);
   });
@@ -172,11 +172,11 @@ void main() {
 
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('输入法诊断（原生页面）'),
+      find.text('系统输入法诊断'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('输入法诊断（原生页面）'));
+    await tester.tap(find.text('系统输入法诊断'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 

@@ -59,11 +59,8 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden) {
-      _playerNotifier?.pause();
-    } else if (state == AppLifecycleState.resumed) {
+    // 后台暂停与前台自动续播由原生 TvMedia3PlayerManager 统一管理，避免提前 pause() 破坏自动恢复。
+    if (state == AppLifecycleState.resumed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _videoFocusNode.requestFocus();
@@ -116,6 +113,8 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
                     : (widget.room?.uname ?? ''),
                 onlineCount: playerState.onlineCount,
                 streamUrl: playerState.streamUrl,
+                currentQn: notifier.currentQn,
+                qualities: notifier.qualities,
                 isPlaying: playerState.isPlaying,
                 isLoading: playerState.isLoading,
                 isBuffering: playerState.isBuffering,
@@ -125,6 +124,7 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
                 showDebugOverlay: showDebugOverlay,
                 onTogglePlay: notifier.togglePlay,
                 onRefreshStream: notifier.retry,
+                onSelectQuality: notifier.changeQuality,
                 onToggleDebugOverlay: () => ref.read(playerDebugOverlayProvider.notifier).toggle(),
                 onRetry: notifier.retry,
               ),

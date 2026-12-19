@@ -57,7 +57,7 @@ flutter build apk --debug
 flutter build apk --release
 ```
 
-说明：Release 正式签名配置（`android/key.properties` 与 `keystore/`）需在本地自行配置。
+说明：Debug 与 Release 均使用固定签名配置（`android/keystore/bili_tv-release.jks` 与 `android/keystore/.password`），构建 APK 前需在本地自行准备。
 
 ## 免责声明
 

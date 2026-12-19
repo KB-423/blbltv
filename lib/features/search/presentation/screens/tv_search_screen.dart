@@ -8,10 +8,8 @@ import '../../../../core/services/tv_ime_service.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 
-import 'package:go_router/go_router.dart';
-
 import '../../../../core/theme/tv_design_system.dart';
-import '../../../../router/route_paths.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
@@ -560,7 +558,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
             horizontalEdge: TvEdgeBehavior.stop,
             verticalEdge: TvEdgeBehavior.leave,
             child: SizedBox(
-              height: 236,
+              height: 264,
               child: TvLazyRow(
                 state: _pgcListState,
                 focusGroupKey: 'search.pgc',
@@ -575,7 +573,7 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                   return _SearchPgcPosterCard(
                     season: season,
                     onSelect: () {
-                      context.push(RoutePaths.bangumiPlayerWithSeasonId(season.seasonId));
+                      TvMediaDispatcher.openPgc(context, season.seasonId);
                     },
                   );
                 },
@@ -624,48 +622,67 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
     );
 
     return ClipRect(
-      child: TvFocusGroup(
-        id: TvFocusId.regionSearchGrid,
-        memoryKey: 'region.search.grid',
-        enter: TvEnterBehavior.restore,
-        horizontalEdge: TvEdgeBehavior.stop,
-        verticalEdge: TvEdgeBehavior.leave,
-        child: TvLazyVerticalGrid(
-          state: _gridListState,
-          focusGroupKey: 'search.results',
-          memoryKey: 'search.results',
-          crossAxisCount: 3,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: 1.24,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-          cacheExtent: 720,
-          header: combinedHeader,
-          footer: videos.isEmpty ? null : footerWidget,
-          itemCount: videos.length,
-          itemBuilder: (context, index) {
-            final video = videos[index];
-            return TvVideoCard(
-              video: video,
-              autofocus: pgcItems.isEmpty && index == 0,
-              onDirection: (direction) {
-                if (direction == TraversalDirection.up && index < 3 && pgcItems.isEmpty) {
-                  return TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
-                }
-                return false;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const crossAxisCount = 3;
+          const spacing = 16.0;
+          const horizontalPad = 12.0;
+          final availableWidth =
+              (constraints.maxWidth - horizontalPad - spacing * (crossAxisCount - 1))
+                  .clamp(240.0, double.infinity);
+          final cardWidth = availableWidth / crossAxisCount;
+          final coverHeight = cardWidth * 9 / 16;
+          const textHeight = 88.0;
+          final childAspectRatio = cardWidth / (coverHeight + textHeight);
+
+          return TvFocusGroup(
+            id: TvFocusId.regionSearchGrid,
+            memoryKey: 'region.search.grid',
+            enter: TvEnterBehavior.restore,
+            horizontalEdge: TvEdgeBehavior.stop,
+            verticalEdge: TvEdgeBehavior.leave,
+            child: TvLazyVerticalGrid(
+              state: _gridListState,
+              focusGroupKey: 'search.results',
+              memoryKey: 'search.results',
+              crossAxisCount: crossAxisCount,
+              mainAxisSpacing: spacing,
+              crossAxisSpacing: spacing,
+              childAspectRatio: childAspectRatio,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+              cacheExtent: 720,
+              header: combinedHeader,
+              footer: videos.isEmpty ? null : footerWidget,
+              itemCount: videos.length,
+              itemBuilder: (context, index) {
+                final video = videos[index];
+                return TvVideoCard(
+                  video: video,
+                  autofocus: pgcItems.isEmpty && index == 0,
+                  onDirection: (direction) {
+                    if (direction == TraversalDirection.up && index < 3 && pgcItems.isEmpty) {
+                      if (_searchInputFocusNode.canRequestFocus) {
+                        _searchInputFocusNode.requestFocus();
+                        return true;
+                      }
+                      return TvFocusCoordinator.instance.focusTo(TvFocusId.topSearch);
+                    }
+                    return false;
+                  },
+                  onFocusChange: (focused) {
+                    // 遥控器触底加载更多
+                    if (focused && index >= videos.length - 4) {
+                      notifier.loadMore();
+                    }
+                  },
+                  onPlay: () {
+                    TvMediaDispatcher.openUgc(context, video.bvid);
+                  },
+                );
               },
-              onFocusChange: (focused) {
-                // 遥控器触底加载更多
-                if (focused && index >= videos.length - 4) {
-                  notifier.loadMore();
-                }
-              },
-              onPlay: () {
-                context.push(RoutePaths.playerWithBvid(video.bvid));
-              },
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -745,9 +762,13 @@ class _SearchPgcPosterCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
               child: Text(
                 season.title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.26,
+                ),
               ),
             ),
           ],

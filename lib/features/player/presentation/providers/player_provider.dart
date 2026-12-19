@@ -9,6 +9,10 @@ import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/storage/storage_service.dart';
 import '../../../../models/video/video_part_model.dart';
 import '../../data/repositories/player_repository.dart';
+import '../../../../models/video/video_item_model.dart';
+import '../ugc/tv_playback_queue.dart';
+import '../ugc/tv_ugc_player_contract.dart';
+import '../ugc/ugc_video_companion_provider.dart';
 import 'player_state.dart';
 
 /// TV 播放器控制器与状态管理 (绑定全局唯一播放器内核，自身记录独立播放状态)
@@ -25,6 +29,45 @@ class PlayerNotifier extends Notifier<PlayerState> {
   StreamSubscription<bool>? _playingSub;
   StreamSubscription<bool>? _bufferingSub;
   StreamSubscription<String>? _errorSub;
+  StreamSubscription<bool>? _completedSub;
+
+  TvUgcPlayMode _playMode = TvUgcPlayMode.sequential;
+  int _currentCdnIndex = 0;
+
+  /// 当合集播到下一集或单稿件自动续播相关推荐时，通知宿主原地切流
+  ValueChanged<VideoItemModel>? onAutoPlayNextVideo;
+
+  TvUgcPlayMode get playMode => _playMode;
+  int get currentCdnIndex => _currentCdnIndex;
+
+  void setPlayMode(TvUgcPlayMode mode) {
+    _playMode = mode;
+  }
+
+  /// 切换当前视频 CDN 线路并保留当前播放进度
+  Future<void> selectCdnLine(int index) async {
+    if (_isDisposed) return;
+    final candidates = <String>[
+      if (state.currentUrl.isNotEmpty) state.currentUrl,
+      ...state.videoFallbackUrls,
+    ];
+    if (index < 0 || index >= candidates.length) return;
+    _currentCdnIndex = index;
+    final primaryUrl = candidates[index];
+    final fallbacks = <String>[
+      for (var i = 0; i < candidates.length; i++)
+        if (i != index) candidates[i],
+    ];
+    final resumePos = currentPosition;
+    await _setupController(
+      primaryUrl,
+      audioUrl: state.currentAudioUrl,
+      videoFallbackUrls: fallbacks,
+      audioFallbackUrls: state.audioFallbackUrls,
+      startPosition: resumePos,
+      targetQn: state.currentQn,
+    );
+  }
 
   late final PlayerRepository _repository;
   late final StorageService _storageService;
@@ -53,6 +96,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     });
 
     // 启动异步加载视频
+    TvPlaybackSessionHistory.recordPlayed(bvid);
     Future.microtask(() => _initVideo(bvid));
     return PlayerState(bvid: bvid);
   }
@@ -63,6 +107,46 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _playingSub?.cancel();
     _bufferingSub?.cancel();
     _errorSub?.cancel();
+    _completedSub?.cancel();
+  }
+
+  /// 播放完毕后按统一队列状态机自动衔接（单集循环 → 合集/分P 下一集 → 相关推荐首条未播视频）
+  void _handlePlaybackCompleted() {
+    if (_isDisposed || !ref.mounted) return;
+    final companion = ref.read(ugcVideoCompanionProvider(bvid));
+    final effectiveParts = state.parts.isNotEmpty
+        ? state.parts
+        : companion.parts;
+    final hasCollection =
+        (companion.ugcSeason != null && companion.ugcSeason!.items.isNotEmpty) ||
+        effectiveParts.length > 1;
+    final queueMode = TvPlaybackQueueResolver.resolveInitialMode(
+      hasFeedList: false,
+      hasCollection: hasCollection,
+    );
+    final action = TvPlaybackQueueResolver.resolveNextOnCompleted(
+      playMode: _playMode,
+      queueMode: queueMode,
+      currentBvid: bvid,
+      parts: effectiveParts,
+      currentPartIndex: state.currentPartIndex,
+      ugcSeason: companion.ugcSeason,
+      relatedVideos: companion.relatedVideos,
+      playedBvids: TvPlaybackSessionHistory.playedSet,
+    );
+    switch (action) {
+      case TvPlaybackNextLoopCurrent():
+        _kernel.seekToFor(_ownerId, Duration.zero);
+        _kernel.playFor(_ownerId);
+      case TvPlaybackNextPart(:final partIndex):
+        changePart(partIndex);
+      case TvPlaybackNextVideo(:final video):
+        onAutoPlayNextVideo?.call(video);
+      case TvPlaybackNextFeedIndex():
+      case TvPlaybackNextLoadMoreFeed():
+      case TvPlaybackNextNone():
+        break;
+    }
   }
 
   /// 外部主动显式调用停止并销毁播放器
@@ -94,7 +178,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
         if (ref.mounted) {
           _kernel.unbindOwner(_ownerId);
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[PlayerNotifier] 销毁解绑内核异常: $e');
+      }
     });
   }
 
@@ -115,7 +201,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
           _storageService.saveVideoProgress(bvid, pos.inSeconds);
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PlayerNotifier] 保存播放进度异常: $e');
+    }
   }
 
   /// 向 B 站官方上报播放心跳进度，确保视频进入云端观看历史
@@ -131,7 +219,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
           duration: state.duration.inSeconds,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PlayerNotifier] 心跳上报异常: $e');
+    }
   }
 
   /// 初始化视频流
@@ -262,6 +352,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
       _errorSub = _kernel.errorStreamFor(_ownerId).listen((err) {
         debugPrint('[PlayerNotifier] MediaKit error: $err');
+      });
+
+      _completedSub = _kernel.completedStreamFor(_ownerId).listen((completed) {
+        if (_isDisposed || !completed) return;
+        _handlePlaybackCompleted();
       });
 
       await _kernel.setVolumeFor(_ownerId, 100.0);

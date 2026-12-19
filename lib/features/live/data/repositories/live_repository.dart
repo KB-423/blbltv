@@ -4,6 +4,27 @@ import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../models/live_room_item_model.dart';
 
+/// 直播可选清晰度项
+class LiveQualityOption {
+  final int qn;
+  final String label;
+
+  const LiveQualityOption({required this.qn, required this.label});
+}
+
+/// 直播播放流与清晰度集合
+class LivePlayInfo {
+  final List<String> urls;
+  final int currentQn;
+  final List<LiveQualityOption> qualities;
+
+  const LivePlayInfo({
+    required this.urls,
+    required this.currentQn,
+    required this.qualities,
+  });
+}
+
 /// 直播大厅数据仓库 (真实 B 站官方接口，零 Mock)
 class LiveRepository {
   final ApiClient _apiClient;
@@ -87,7 +108,8 @@ class LiveRepository {
   }
 
   /// 获取直播间全部候选播放流（按兼容与稳定优先级排序：HLS-TS-AVC > HLS-fMP4-AVC > FLV-AVC > 其它 HLS > 其它 FLV，涵盖全部备用 CDN host）
-  Future<List<String>> fetchLivePlayUrls(int roomId, {int? qn}) async {
+  /// 获取直播间播放流列表（包含清晰度列表与当前生效 qn）
+  Future<LivePlayInfo> fetchLivePlayInfo(int roomId, {int? qn}) async {
     try {
       final res = await _apiClient.get<Map<String, dynamic>>(
         ApiConstants.livePlayInfo,
@@ -108,9 +130,22 @@ class LiveRepository {
       if (data != null && data['code'] == 0 && data['data'] != null) {
         final playurlInfo = data['data']['playurl_info'];
         if (playurlInfo != null && playurlInfo['playurl'] != null) {
-          final streamList =
-              playurlInfo['playurl']['stream'] as List<dynamic>? ?? [];
+          final playurl = playurlInfo['playurl'] as Map<String, dynamic>;
+          final streamList = playurl['stream'] as List<dynamic>? ?? [];
+          final qnDescRaw = playurl['g_qn_desc'] as List<dynamic>? ?? [];
+          final descByQn = <int, String>{};
+          for (final item in qnDescRaw) {
+            if (item is Map) {
+              final q = (item['qn'] as num?)?.toInt();
+              final desc = item['desc']?.toString() ?? '';
+              if (q != null && desc.isNotEmpty) {
+                descByQn[q] = desc;
+              }
+            }
+          }
 
+          int resolvedQn = qn ?? 10000;
+          final acceptQnSet = <int>{};
           final hlsTsAvc = <String>[];
           final hlsFmp4Avc = <String>[];
           final flvAvc = <String>[];
@@ -129,6 +164,15 @@ class LiveRepository {
 
               for (final codec in codecList) {
                 if (codec is! Map) continue;
+                final curQn = (codec['current_qn'] as num?)?.toInt();
+                if (curQn != null && curQn > 0) {
+                  resolvedQn = curQn;
+                }
+                final acceptQn = codec['accept_qn'] as List<dynamic>? ?? [];
+                for (final aq in acceptQn) {
+                  final v = (aq as num?)?.toInt();
+                  if (v != null && v > 0) acceptQnSet.add(v);
+                }
                 final codecName =
                     codec['codec_name']?.toString().toLowerCase() ?? '';
                 final baseUrl = codec['base_url']?.toString() ?? '';
@@ -179,8 +223,25 @@ class LiveRepository {
               if (seen.add(url)) ordered.add(url);
             }
           }
+
+          final sortedQns = (acceptQnSet.isNotEmpty
+                  ? acceptQnSet.toList()
+                  : descByQn.keys.toList())
+            ..sort((a, b) => b.compareTo(a));
+          final qualities = [
+            for (final q in sortedQns)
+              LiveQualityOption(
+                qn: q,
+                label: descByQn[q] ?? _fallbackLiveQnLabel(q),
+              ),
+          ];
+
           if (ordered.isNotEmpty) {
-            return ordered;
+            return LivePlayInfo(
+              urls: ordered,
+              currentQn: resolvedQn,
+              qualities: qualities,
+            );
           }
         }
       }
@@ -192,6 +253,25 @@ class LiveRepository {
       debugPrint('[LiveRepository] 获取直播流异常: $e');
       rethrow;
     }
+  }
+
+  static String _fallbackLiveQnLabel(int qn) {
+    return switch (qn) {
+      30000 => '杜比',
+      25000 => '真彩 HDR',
+      20000 => '4K',
+      10000 => '原画',
+      400 => '蓝光',
+      250 => '超清',
+      150 => '高清',
+      80 => '流畅',
+      _ => '画质 $qn',
+    };
+  }
+
+  Future<List<String>> fetchLivePlayUrls(int roomId, {int? qn}) async {
+    final info = await fetchLivePlayInfo(roomId, qn: qn);
+    return info.urls;
   }
 
   /// 获取直播间首选播放流直链

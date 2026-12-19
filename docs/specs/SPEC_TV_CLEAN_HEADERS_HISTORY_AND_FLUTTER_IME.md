@@ -1,5 +1,8 @@
 # SPEC_TV_CLEAN_HEADERS_HISTORY_AND_FLUTTER_IME
 
+> [!NOTE]
+> **状态：第 2/3 节（清理页面大标题与历史/设置分离）持续生效；第 1 节（纯 Flutter `TextField` IME 唤起）已由 `TvInlineNativeImeProxy.kt` 透明内联代理方案取代**（见 `docs/plans/PLAN_20261220_SEARCH_IME_WHITE_SCREEN_FIX.md`）。
+
 ## 1. 业务目标与触发按键
 
 1. **移除搜索页原生弹出输入窗口，回归纯 Flutter `TextField` 原位输入并修复 `FlutterView` IME 唤起链路**：

@@ -8,6 +8,7 @@ import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/services/display_capability_service.dart';
 import '../../../../core/storage/storage_service.dart';
 import '../../../player/data/repositories/player_repository.dart';
+import '../../../player/presentation/ugc/tv_ugc_player_contract.dart';
 import '../../data/models/bangumi_episode_model.dart';
 import '../../data/repositories/bangumi_repository.dart';
 import 'bangumi_player_state.dart';
@@ -26,6 +27,55 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
   StreamSubscription<bool>? _bufferingSub;
   StreamSubscription<bool>? _completedSub;
   StreamSubscription<String>? _errorSub;
+
+  TvUgcPlayMode _playMode = TvUgcPlayMode.sequential;
+  List<String> _videoFallbackUrls = const <String>[];
+  List<String> _audioFallbackUrls = const <String>[];
+  int _currentCdnIndex = 0;
+  int? _preferredInitialEpId;
+
+  TvUgcPlayMode get playMode => _playMode;
+  List<String> get videoFallbackUrls => _videoFallbackUrls;
+  int get currentCdnIndex => _currentCdnIndex;
+
+  void setInitialEpisodeId(int? epId) {
+    if (epId == null || epId <= 0) return;
+    _preferredInitialEpId = epId;
+    if (!_isDisposed && state.episodes.isNotEmpty) {
+      final matchedIdx = state.episodes.indexWhere((e) => e.id == epId);
+      if (matchedIdx >= 0 && matchedIdx != state.currentEpIndex) {
+        changeEpisode(matchedIdx);
+      }
+    }
+  }
+
+  void setPlayMode(TvUgcPlayMode mode) {
+    _playMode = mode;
+  }
+
+  /// 切换当前剧集 CDN 线路并保留当前播放进度
+  Future<void> selectCdnLine(int index) async {
+    if (_isDisposed) return;
+    final candidates = <String>[
+      if (state.currentPlayUrl.isNotEmpty) state.currentPlayUrl,
+      ..._videoFallbackUrls,
+    ];
+    if (index < 0 || index >= candidates.length) return;
+    _currentCdnIndex = index;
+    final primaryUrl = candidates[index];
+    final fallbacks = <String>[
+      for (var i = 0; i < candidates.length; i++)
+        if (i != index) candidates[i],
+    ];
+    await _setupController(
+      primaryUrl,
+      audioUrl: state.currentAudioUrl,
+      videoFallbackUrls: fallbacks,
+      audioFallbackUrls: _audioFallbackUrls,
+      targetQn: state.currentQn,
+      startPosition: currentPosition,
+    );
+  }
 
   late final BangumiRepository _bangumiRepository;
   late final PlayerRepository _playerRepository;
@@ -95,7 +145,9 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         if (ref.mounted) {
           _kernel.unbindOwner(_ownerId);
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[BangumiPlayer] 销毁解绑内核异常: $e');
+      }
     });
   }
 
@@ -118,10 +170,16 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
             cid: curEp.cid,
             playedTime: playedSec,
             duration: state.duration.inSeconds,
+            type: 4,
+            subType: 0,
+            epid: curEp.id,
+            sid: seasonId,
           );
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BangumiPlayer] 心跳上报异常: $e');
+    }
   }
 
   /// 初始化番剧并起播
@@ -137,19 +195,26 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         throw Exception('该番剧暂无可播放剧集');
       }
 
-      // 自动恢复上次观看的集数与播放进度
+      // 优先定位外部指定的 epId，否则自动恢复上次观看的集数与播放进度
       var validIndex = targetEpIndex.clamp(0, episodes.length - 1).toInt();
       var resumePosition = Duration.zero;
-      if (targetEpIndex == 0) {
-        final saved = _storageService.getBangumiProgress(seasonId);
-        if (saved != null) {
-          final (savedEpId, savedSec) = saved;
-          final matchedIdx = episodes.indexWhere((e) => e.id == savedEpId);
-          if (matchedIdx >= 0) {
-            validIndex = matchedIdx;
-            if (savedSec > 5) {
-              resumePosition = Duration(seconds: savedSec);
-            }
+      final saved = _storageService.getBangumiProgress(seasonId);
+      final preferredEpId = _preferredInitialEpId;
+      if (preferredEpId != null) {
+        final matchedIdx = episodes.indexWhere((e) => e.id == preferredEpId);
+        if (matchedIdx >= 0) {
+          validIndex = matchedIdx;
+          if (saved != null && saved.$1 == preferredEpId && saved.$2 > 5) {
+            resumePosition = Duration(seconds: saved.$2);
+          }
+        }
+      } else if (targetEpIndex == 0 && saved != null) {
+        final (savedEpId, savedSec) = saved;
+        final matchedIdx = episodes.indexWhere((e) => e.id == savedEpId);
+        if (matchedIdx >= 0) {
+          validIndex = matchedIdx;
+          if (savedSec > 5) {
+            resumePosition = Duration(seconds: savedSec);
           }
         }
       }
@@ -188,6 +253,11 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         qn: preferredQn,
       );
       if (_isDisposed) return;
+
+      _videoFallbackUrls = playInfo.videoFallbackUrls;
+      _audioFallbackUrls = playInfo.audioFallbackUrls;
+      _currentCdnIndex = 0;
+      await _storageService.setPreferredQuality(playInfo.currentQn);
 
       state = state.copyWith(
         currentPlayUrl: playInfo.playUrl,
@@ -311,6 +381,7 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         );
         _resetHideControlsTimer();
 
+        reportHistoryHeartbeat();
         _heartbeatTimer = Timer.periodic(const Duration(seconds: 15), (_) {
           reportHistoryHeartbeat();
         });
@@ -327,6 +398,14 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
 
   /// 剧集播放完成自动连播下一集
   void _onPlaybackCompleted() {
+    if (_playMode == TvUgcPlayMode.singleLoop) {
+      _kernel.seekToFor(_ownerId, Duration.zero);
+      _kernel.playFor(_ownerId);
+      return;
+    }
+    if (_playMode == TvUgcPlayMode.pauseAtEnd) {
+      return;
+    }
     final nextIndex = state.currentEpIndex + 1;
     if (nextIndex < state.episodes.length) {
       debugPrint('[BangumiPlayer] 当前集播放完毕，自动连播下一集: index=$nextIndex');
@@ -369,6 +448,11 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         qn: targetQn,
       );
       if (_isDisposed) return;
+
+      _videoFallbackUrls = playInfo.videoFallbackUrls;
+      _audioFallbackUrls = playInfo.audioFallbackUrls;
+      _currentCdnIndex = 0;
+      await _storageService.setPreferredQuality(playInfo.currentQn);
 
       state = state.copyWith(
         currentPlayUrl: playInfo.playUrl,

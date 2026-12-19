@@ -2,6 +2,7 @@ package cloud.kitasaitamablues.bili_tv
 
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.graphics.drawable.ColorDrawable
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.os.Build
@@ -60,6 +61,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 统一深色窗口底色，避免透明 FlutterSurfaceView 在输入法弹出/窗口过渡帧露出白色底板
+        window.setBackgroundDrawable(ColorDrawable(0xFF090907.toInt()))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             window.colorMode = ActivityInfo.COLOR_MODE_HDR
         }
@@ -196,6 +199,7 @@ class MainActivity : FlutterActivity() {
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
         media3PlayerManager?.attachToActivity()
+        inlineImeProxy?.preAttach()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

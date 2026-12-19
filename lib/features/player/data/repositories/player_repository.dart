@@ -343,6 +343,96 @@ class PlayerRepository {
     }
   }
 
+  /// 查询用户是否已对该视频投币
+  Future<bool> fetchHasCoin(String bvid) async {
+    try {
+      final res = await _apiClient.get<Map<String, dynamic>>(
+        ApiConstants.hasCoinVideo,
+        queryParameters: {'bvid': bvid},
+      );
+      final data = res.data;
+      if (data != null && data['code'] == 0 && data['data'] is Map) {
+        final multiply = (data['data'] as Map)['multiply'] as int? ?? 0;
+        return multiply > 0;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('[PlayerRepository] 获取投币状态失败: $e');
+      return false;
+    }
+  }
+
+  /// 查询用户是否已收藏该视频
+  Future<bool> fetchHasFav(int aid) async {
+    if (aid <= 0) return false;
+    try {
+      final res = await _apiClient.get<Map<String, dynamic>>(
+        ApiConstants.hasFavVideo,
+        queryParameters: {'aid': aid},
+      );
+      final data = res.data;
+      if (data != null && data['code'] == 0 && data['data'] is Map) {
+        return (data['data'] as Map)['favoured'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('[PlayerRepository] 获取收藏状态失败: $e');
+      return false;
+    }
+  }
+
+  /// 收藏 / 取消收藏（操作当前登录账号默认收藏夹）
+  Future<bool> toggleFavorite({
+    required int aid,
+    required bool currentFav,
+  }) async {
+    if (aid <= 0) return false;
+    try {
+      final csrf = await _apiClient.getCsrfToken();
+      if (csrf.isEmpty) return false;
+
+      final cookies = await _apiClient.getCookies(
+        Uri.parse(ApiConstants.webBaseUrl),
+      );
+      var upMid = '';
+      for (final c in cookies) {
+        if (c.name == 'DedeUserID') {
+          upMid = c.value;
+          break;
+        }
+      }
+      if (upMid.isEmpty) return false;
+
+      final folderRes = await _apiClient.get<Map<String, dynamic>>(
+        ApiConstants.userFavFolders,
+        queryParameters: {'up_mid': upMid},
+      );
+      final folderData = folderRes.data;
+      final list = folderData?['data']?['list'];
+      if (folderData?['code'] != 0 || list is! List || list.isEmpty) {
+        return false;
+      }
+      final firstFolder = list.first;
+      final mediaId = firstFolder is Map ? (firstFolder['id'] as int? ?? 0) : 0;
+      if (mediaId <= 0) return false;
+
+      final res = await _apiClient.post<Map<String, dynamic>>(
+        ApiConstants.addFavVideo,
+        queryParameters: {
+          'rid': aid,
+          'type': 2,
+          if (currentFav) 'del_media_ids': mediaId else 'add_media_ids': mediaId,
+          'csrf': csrf,
+        },
+      );
+      final data = res.data;
+      return data != null && data['code'] == 0;
+    } catch (e) {
+      debugPrint('[PlayerRepository] 收藏操作失败: $e');
+      return false;
+    }
+  }
+
   /// 获取指定清晰度的视频流播放链接与支持的清晰度列表
   /// 动态适配不同设备物理芯片的硬解能力 (8K / 4K / 1080P)
   Future<VideoPlayInfo> fetchPlayUrl({
@@ -627,45 +717,54 @@ class PlayerRepository {
       final trackQn = track['id'] as int? ?? targetQn;
       final w = track['width'] as int? ?? 0;
       final h = track['height'] as int? ?? 0;
-      final isNonAligned = (w > 0 && w % 4 != 0) || (h > 0 && h % 4 != 0);
+      final isAvc = codecid == 7 || codecid == 1 || codecs.startsWith('avc');
+      final isAv1 =
+          codecid == 13 ||
+          codecs.startsWith('av01') ||
+          codecs.startsWith('av1');
+      final isDolbyVision = codecs.startsWith('dvh');
+      final isHevc =
+          codecid == 12 ||
+          codecs.startsWith('hev') ||
+          codecs.startsWith('hvc') ||
+          isDolbyVision;
 
-      // 非 4 像素对齐分辨率（如 BV1jns16XEM1 的 1922x1080）：
-      // 部分 Android TV HEVC 硬解器存在行步长对齐 Bug 易引发花屏/卡顿，优先切换 AVC
-      if (isNonAligned) {
-        if (codecid == 7 || codecid == 1 || codecs.startsWith('avc')) {
-          return 400;
+      // 联发科 MT9655 等电视 SoC 的 HEVC 硬解器（c2.mtk.hevc.decoder / MSTAR_VDEC MFDEC）
+      // 内部以 128 像素作为水平步长对齐基准：
+      // - 标准横屏分辨率（3840 / 2560 / 1920 / 1280 / 640）均满足 width % 128 == 0，crop_right == 0，直通正常；
+      // - 非 128 像素水平对齐（如 BV16GCkzjE1T 的 1440x1080 -> 补齐至 1536x1152 crop_right=96、
+      //   BV1jns16XEM1 的 1922x1080、竖屏 1080x1920 / 720x1280）或非 4 像素垂直对齐分辨率，
+      //   在 HEVC Device(MM) 硬件直通层易触发步长/裁剪错配导致绿屏或花屏。
+      // 此时主动避开 HEVC（杜比视界除外），常规清晰度优先 AVC，4K/高帧率优先 AV1。
+      final hasHevcStrideRisk =
+          (w > 0 && w % 128 != 0) || (h > 0 && h % 4 != 0);
+
+      if (hasHevcStrideRisk && !isDolbyVision) {
+        if (trackQn >= 116) {
+          if (isAv1) return 400;
+          if (isAvc) return 350;
+          if (isHevc) return 150;
+        } else {
+          if (isAvc) return 400;
+          if (isAv1) return 350;
+          if (isHevc) return 150;
         }
       }
 
-      // 1. HEVC (H.265 / 杜比视界) -> 标准分辨率下优先 (300分)
-      if (codecid == 12 ||
-          codecs.startsWith('hev') ||
-          codecs.startsWith('hvc') ||
-          codecs.startsWith('dvh')) {
+      // 1. HEVC (H.265 / 杜比视界) -> 标准 128 对齐分辨率下优先 (300分)
+      if (isHevc) {
         return 300;
       }
 
       // 2. 超高清 / 高帧率 (4K, 8K, HDR, 1080P60: qn >= 116)
       // 必须优先使用 AV1 硬件解码 (250分)，严禁使用 4K AVC (100分)
       if (trackQn >= 116) {
-        if (codecid == 13 ||
-            codecs.startsWith('av01') ||
-            codecs.startsWith('av1')) {
-          return 250;
-        }
-        if (codecid == 7 || codecid == 1 || codecs.startsWith('avc')) {
-          return 100;
-        }
+        if (isAv1) return 250;
+        if (isAvc) return 100;
       } else {
         // 3. 常规清晰度 (1080P 及以下)：AVC 硬解成熟轻量 (250分)，AV1 为 100分
-        if (codecid == 7 || codecid == 1 || codecs.startsWith('avc')) {
-          return 250;
-        }
-        if (codecid == 13 ||
-            codecs.startsWith('av01') ||
-            codecs.startsWith('av1')) {
-          return 100;
-        }
+        if (isAvc) return 250;
+        if (isAv1) return 100;
       }
       return 0;
     }
@@ -701,6 +800,10 @@ class PlayerRepository {
     required int cid,
     required int playedTime,
     int duration = 0,
+    int type = 3,
+    int subType = 0,
+    int? epid,
+    int? sid,
   }) async {
     try {
       final csrf = await _apiClient.getCsrfToken();
@@ -713,8 +816,10 @@ class PlayerRepository {
           'played_time': playedTime,
           'realtime': playedTime,
           'start_ts': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-          'type': 3,
-          'sub_type': 0,
+          'type': type,
+          'sub_type': subType,
+          if (epid != null && epid > 0) 'epid': epid,
+          if (sid != null && sid > 0) 'sid': sid,
           if (csrf.isNotEmpty) 'csrf': csrf,
         },
         options: Options(

@@ -197,7 +197,7 @@ class TvLazyColumn extends StatelessWidget {
                       _wrapLazyItem(itemBuilder(context, index), index),
                   separatorBuilder: (_, _) =>
                       separator ?? SizedBox(height: spacing),
-                  findChildIndexCallback:
+                  findItemIndexCallback:
                       _wrapFindItemIndexCallback(findItemIndexCallback),
                 ),
               ),

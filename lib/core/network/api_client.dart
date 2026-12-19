@@ -120,7 +120,9 @@ class ApiClient {
                 (str.startsWith('[') && str.endsWith(']'))) {
               try {
                 response.data = jsonDecode(str);
-              } catch (_) {}
+              } on FormatException catch (e) {
+                debugPrint('[ApiClient] 文本响应非合法 JSON，保持原始字符串: $e');
+              }
             }
           }
 
@@ -140,11 +142,39 @@ class ApiClient {
           return handler.next(response);
         },
         onError: (DioException err, handler) {
-          debugPrint('[ApiClient Error] ${err.requestOptions.uri} -> ${err.message}');
+          debugPrint(
+            '[ApiClient Error] ${sanitizeUriForLog(err.requestOptions.uri)} -> ${err.message}',
+          );
           return handler.next(err);
         },
       ),
     );
+  }
+
+  static const Set<String> _sensitiveQueryKeys = <String>{
+    'csrf',
+    'bili_jct',
+    'sessdata',
+    'access_key',
+    'token',
+    'cookie',
+  };
+
+  /// 对日志中打印的 URI 进行凭据脱敏，防止 csrf/SESSDATA 等敏感参数写入 logcat
+  static String sanitizeUriForLog(Uri uri) {
+    if (uri.queryParametersAll.isEmpty) return uri.toString();
+    var mutated = false;
+    final sanitized = <String, List<String>>{};
+    uri.queryParametersAll.forEach((key, values) {
+      if (_sensitiveQueryKeys.contains(key.toLowerCase())) {
+        mutated = true;
+        sanitized[key] = const ['REDACTED'];
+      } else {
+        sanitized[key] = values;
+      }
+    });
+    if (!mutated) return uri.toString();
+    return uri.replace(queryParameters: sanitized).toString();
   }
 
   /// 检查并获取 Buvid (buvid3 / buvid4) 以防接口被风控拦截

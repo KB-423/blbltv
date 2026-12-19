@@ -3,6 +3,7 @@ package cloud.kitasaitamablues.bili_tv
 import android.app.Activity
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -198,13 +199,23 @@ class TvMedia3PlayerManager(
         }
 
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 50_000, 1_500, 3_000)
-            .setPrioritizeTimeOverSizeThresholds(true)
+            // 平衡大屏电视内存与抗抖动：32MB 上限 + 禁用时间覆盖字节阈值 + 0s 后置缓冲，
+            // 防止高码率/长视频播放到后半段时堆内存膨胀引发 GC 停顿与解码队列卡顿。
+            .setBufferDurationsMs(20_000, 35_000, 1_500, 2_500)
+            .setTargetBufferBytes(32 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .setBackBuffer(0, false)
             .build()
 
         val renderersFactory = DefaultRenderersFactory(activity)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
             .setEnableDecoderFallback(true)
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    // Android 12+ 启用 MediaCodec 异步队列，避免解复用/GC 抖动阻塞视频送帧线程
+                    forceEnableMediaCodecAsynchronousQueueing()
+                }
+            }
 
         val audioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -689,8 +700,8 @@ class TvMedia3PlayerManager(
 
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(15_000)
+            .setConnectTimeoutMs(8_000)
+            .setReadTimeoutMs(8_000)
             .setUserAgent(userAgent)
             .setDefaultRequestProperties(mutableHeaders)
 
@@ -723,7 +734,9 @@ class TvMedia3PlayerManager(
             val audioSourceFactory = DefaultMediaSourceFactory(audioDataFactory)
             val audioSource =
                 audioSourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(audioUrl)))
-            MergingMediaSource(videoSource, audioSource)
+            // B 站 DASH 音视频轨道在尾部常存在时长微小差异，启用 adjustPeriodTimeOffsets + clipDurations
+            // 避免音频轨提前 EOF 导致视频后段时钟切换与卡顿。
+            MergingMediaSource(true, true, videoSource, audioSource)
         } else {
             videoSource
         }

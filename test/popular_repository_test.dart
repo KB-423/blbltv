@@ -201,5 +201,42 @@ void main() {
       expect(selected?['width'], 1920);
       expect(selected?['frameRate'], '60.000');
     });
+
+    test('selectBestCodecTrack avoids HEVC for non-128-aligned widths like 1440x1080 (BV16GCkzjE1T)', () async {
+      final tracks = [
+        {'id': 112, 'codecid': 12, 'codecs': 'hvc1.1.6.L120.90', 'width': 1440, 'height': 1080, 'bandwidth': 2800000},
+        {'id': 112, 'codecid': 13, 'codecs': 'av01.0.08M.08', 'width': 1440, 'height': 1080, 'bandwidth': 2500000},
+        {'id': 112, 'codecid': 7, 'codecs': 'avc1.640033', 'width': 1440, 'height': 1080, 'bandwidth': 3200000},
+      ];
+      final selected = await playerRepository.selectBestCodecTrack(tracks, 112);
+      expect(selected?['codecid'], 7);
+      expect(selected?['codecs'], 'avc1.640033');
+    });
+
+    test('selectBestCodecTrack falls back to AV1 over HEVC for non-128-aligned widths when AVC is unavailable', () async {
+      final tracks = [
+        {'id': 112, 'codecid': 12, 'codecs': 'hvc1.1.6.L120.90', 'width': 1440, 'height': 1080, 'bandwidth': 2800000},
+        {'id': 112, 'codecid': 13, 'codecs': 'av01.0.08M.08', 'width': 1440, 'height': 1080, 'bandwidth': 2500000},
+      ];
+      final selected = await playerRepository.selectBestCodecTrack(tracks, 112);
+      expect(selected?['codecid'], 13);
+      expect(selected?['codecs'], 'av01.0.08M.08');
+    });
+
+    test('selectBestCodecTrack keeps HEVC for standard 128-aligned widths (1920x1080 / 3840x2160)', () async {
+      final tracks1080 = [
+        {'id': 80, 'codecid': 7, 'codecs': 'avc1.640033', 'width': 1920, 'height': 1080, 'bandwidth': 3500000},
+        {'id': 80, 'codecid': 12, 'codecs': 'hvc1.1.6.L120.90', 'width': 1920, 'height': 1080, 'bandwidth': 2500000},
+      ];
+      final selected1080 = await playerRepository.selectBestCodecTrack(tracks1080, 80);
+      expect(selected1080?['codecid'], 12);
+
+      final tracks4k = [
+        {'id': 120, 'codecid': 13, 'codecs': 'av01.0.08M.08', 'width': 3840, 'height': 2160, 'bandwidth': 6000000},
+        {'id': 120, 'codecid': 12, 'codecs': 'hvc1.1.6.L150.90', 'width': 3840, 'height': 2160, 'bandwidth': 8000000},
+      ];
+      final selected4k = await playerRepository.selectBestCodecTrack(tracks4k, 120);
+      expect(selected4k?['codecid'], 12);
+    });
   });
 }

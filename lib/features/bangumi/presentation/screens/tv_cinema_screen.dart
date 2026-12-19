@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
-import '../../../../router/route_paths.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
@@ -128,7 +127,7 @@ class _TvCinemaScreenState extends ConsumerState<TvCinemaScreen> {
             }
           },
           onSelectSeason: (season) {
-            context.push(RoutePaths.bangumiPlayerWithSeasonId(season.seasonId));
+            TvMediaDispatcher.openPgc(context, season.seasonId);
           },
         );
       },
@@ -171,7 +170,7 @@ class _CinemaShelfRow extends StatelessWidget {
           horizontalEdge: TvEdgeBehavior.stop,
           verticalEdge: TvEdgeBehavior.leave,
           child: SizedBox(
-            height: 284,
+            height: 304,
             child: TvLazyRow(
               state: rowState,
               focusGroupKey: 'cinema.row.${shelf.id}',
@@ -282,9 +281,13 @@ class _CinemaPosterCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Text(
                 season.title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.26,
+                ),
               ),
             ),
             if (season.indexShow.isNotEmpty) ...[

@@ -173,7 +173,7 @@ class _TvUserMediaCardContent extends StatelessWidget {
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -184,14 +184,19 @@ class _TvUserMediaCardContent extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: titleColor,
-                      fontSize: 14,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      height: 1.3,
+                      height: 1.32,
                     ),
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(subtitle, maxLines: 1, style: TextStyle(color: supportingColor, fontSize: 12)),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: supportingColor, fontSize: 12),
+                ),
               ],
             ),
           ),

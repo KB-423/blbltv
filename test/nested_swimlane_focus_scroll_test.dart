@@ -1,4 +1,3 @@
-import 'package:bili_tv/core/theme/tv_design_system.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
 import 'package:material_ui/material_ui.dart';

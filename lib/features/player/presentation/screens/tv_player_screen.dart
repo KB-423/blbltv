@@ -1,10 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
-import '../../../../router/route_paths.dart';
+import '../tv_media_dispatcher.dart';
 import '../providers/player_provider.dart';
 import '../ugc/tv_ugc_player.dart';
 import '../ugc/tv_ugc_player_contract.dart';
@@ -25,6 +24,8 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
   final FocusNode _videoFocusNode = FocusNode(debugLabel: 'TvVideoPlayer');
   bool _isExiting = false;
   PlayerNotifier? _playerNotifier;
+  TvUgcPlayMode _playMode = TvUgcPlayMode.sequential;
+  int _currentCdnIndex = 0;
 
   @override
   void initState() {
@@ -51,10 +52,10 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final notifier = _playerNotifier;
     if (notifier == null) return;
+    // 后台暂停与前台自动续播交由原生 MainActivity.onStop/onStart -> TvMedia3PlayerManager 处理，
+    // 避免 Dart 侧在 inactive 阶段提前 pause() 覆盖 wasPlayingBeforeBackground 状态。
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
-      notifier.pause();
       notifier.saveCurrentProgress();
       notifier.reportHistoryHeartbeat();
     } else if (state == AppLifecycleState.resumed) {
@@ -71,6 +72,10 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
     final playerState = ref.watch(playerProvider(widget.bvid));
     final notifier = ref.read(playerProvider(widget.bvid).notifier);
     _playerNotifier = notifier;
+    notifier.onAutoPlayNextVideo = (nextVideo) {
+      if (!mounted || _isExiting) return;
+      TvMediaDispatcher.openUgc(context, nextVideo.bvid, replace: true);
+    };
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
     final isKernelBound = ref.watch(
       globalPlayerManagerProvider.select(
@@ -144,6 +149,8 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                         url: playerState.videoFallbackUrls[i],
                       ),
                   ],
+                  currentCdnIndex: _currentCdnIndex,
+                  playMode: _playMode,
                   error: playerState.error,
                 ),
                 actions: TvUgcPlayerActions(
@@ -179,14 +186,28 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                         .read(globalPlayerManagerProvider.notifier)
                         .setRateFor('player:${widget.bvid}', s);
                   },
-                  onSelectPlayMode: (_) {},
+                  onSelectPlayMode: (mode) {
+                    setState(() => _playMode = mode);
+                    notifier.setPlayMode(mode);
+                  },
+                  onSelectCdnLine: (idx) {
+                    setState(() => _currentCdnIndex = idx);
+                    notifier.selectCdnLine(idx);
+                  },
                   onSelectPart: notifier.changePart,
+                  onSelectCollectionVideo: (video) {
+                    TvMediaDispatcher.openUgc(
+                      context,
+                      video.bvid,
+                      replace: true,
+                    );
+                  },
                   onSelectVideo: (video) {
-                    if (video.bvid.isNotEmpty) {
-                      context.pushReplacement(
-                        RoutePaths.playerWithBvid(video.bvid),
-                      );
-                    }
+                    TvMediaDispatcher.openUgc(
+                      context,
+                      video.bvid,
+                      replace: true,
+                    );
                   },
                   onRetry: notifier.retry,
                 ),

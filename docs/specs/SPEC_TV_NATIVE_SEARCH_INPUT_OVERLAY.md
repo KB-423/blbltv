@@ -1,5 +1,8 @@
 # SPEC_TV_NATIVE_SEARCH_INPUT_OVERLAY
 
+> [!NOTE]
+> **状态：已由内联原生代理方案取代**。本 Spec 中的弹窗式 `TvNativeSearchInputDialog` 已被 `TvInlineNativeImeProxy.kt`（1×1 透明原生内联代理，见 `docs/plans/PLAN_20261206_INLINE_IME_HDR_TOPBAR_AND_RAIL_OK.md` 与 `docs/plans/PLAN_20261220_SEARCH_IME_WHITE_SCREEN_FIX.md`）取代。
+
 ## 1. 业务目标与触发按键
 
 解决 Flutter TV 搜索页在小米电视搜狗 TV 输入法（`com.sohu.inputmethod.sogou.tv/.SogouIME`）等定制 IME 环境下无法通过 `FlutterView` 稳定唤起系统输入法的问题：

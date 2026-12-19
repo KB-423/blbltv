@@ -13,9 +13,17 @@ import 'package:bili_tv/features/home/presentation/providers/recommend_player_pr
 import 'package:bili_tv/features/home/presentation/providers/recommend_player_state.dart';
 import 'package:bili_tv/features/home/presentation/screens/tv_home_screen.dart';
 import 'package:bili_tv/features/home/presentation/widgets/tv_recommend_rail.dart';
+import 'package:bili_tv/features/player/presentation/ugc/ugc_video_companion_provider.dart';
 import 'package:bili_tv/models/video/video_item_model.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
+
+class _EmptyCompanionNotifier extends UgcVideoCompanionNotifier {
+  _EmptyCompanionNotifier(super.bvid);
+
+  @override
+  UgcVideoCompanionState build() => UgcVideoCompanionState(bvid: bvid);
+}
 
 class _FakeRecommendPlayerNotifier extends RecommendPlayerNotifier {
   int playedIndex = -1;
@@ -298,6 +306,9 @@ void main() {
           storageServiceProvider.overrideWithValue(storageService),
           homeFeedProvider.overrideWith(() => notifier),
           recommendPlayerProvider.overrideWith(_FakeRecommendPlayerNotifier.new),
+          ugcVideoCompanionProvider('BVtest0').overrideWith(
+            () => _EmptyCompanionNotifier('BVtest0'),
+          ),
         ],
         child: MaterialApp(builder: TvFocusRoot.wrap(), home: const TvHomeScreen()),
       ),

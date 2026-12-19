@@ -18,6 +18,11 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
   bool _isDisposed = false;
   List<String> _candidateUrls = const [];
   int _candidateIndex = 0;
+  int _currentQn = 10000;
+  List<LiveQualityOption> _qualities = const [];
+
+  int get currentQn => _currentQn;
+  List<LiveQualityOption> get qualities => _qualities;
 
   StreamSubscription<bool>? _playingSub;
   StreamSubscription<bool>? _bufferingSub;
@@ -77,7 +82,9 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
         if (ref.mounted) {
           _kernel.unbindOwner(_ownerId);
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[LivePlayer] 销毁解绑内核异常: $e');
+      }
     });
   }
 
@@ -94,16 +101,20 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
   }
 
   /// 初始化直播流并起播（支持多 CDN / 多协议自动故障转移）
-  Future<void> _initLive(int roomId) async {
+  Future<void> _initLive(int roomId, {int? qn}) async {
     _failoverTimer?.cancel();
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final urls = await _repository.fetchLivePlayUrls(roomId);
+      final info = await _repository.fetchLivePlayInfo(roomId, qn: qn);
       if (_isDisposed) return;
 
-      _candidateUrls = urls;
+      _candidateUrls = info.urls;
       _candidateIndex = 0;
+      _currentQn = info.currentQn;
+      if (info.qualities.isNotEmpty) {
+        _qualities = info.qualities;
+      }
       await _mountCurrentCandidate();
     } catch (e) {
       if (_isDisposed) return;
@@ -113,6 +124,12 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
         error: '直播流加载失败: $e',
       );
     }
+  }
+
+  /// 切换直播清晰度
+  Future<void> changeQuality(int targetQn) async {
+    if (_isDisposed || targetQn == _currentQn) return;
+    await _initLive(roomId, qn: targetQn);
   }
 
   Future<void> _mountCurrentCandidate() async {

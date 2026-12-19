@@ -29,6 +29,10 @@ class TvPgcPlayer extends StatelessWidget {
   final int currentQn;
   final List<VideoQualityItem> qualities;
   final String currentPlayUrl;
+  final List<String> videoFallbackUrls;
+  final int currentCdnIndex;
+  final TvUgcPlayMode playMode;
+  final String description;
   final String? error;
   final bool renderVideoViewport;
   final FocusNode? canvasFocusNode;
@@ -42,6 +46,8 @@ class TvPgcPlayer extends StatelessWidget {
   final ValueChanged<int> onSelectEpisode;
   final ValueChanged<int> onSelectQuality;
   final ValueChanged<double> onSelectSpeed;
+  final ValueChanged<TvUgcPlayMode>? onSelectPlayMode;
+  final ValueChanged<int>? onSelectCdnLine;
   final VoidCallback onRetry;
 
   const TvPgcPlayer({
@@ -59,6 +65,10 @@ class TvPgcPlayer extends StatelessWidget {
     required this.currentQn,
     required this.qualities,
     this.currentPlayUrl = '',
+    this.videoFallbackUrls = const [],
+    this.currentCdnIndex = 0,
+    this.playMode = TvUgcPlayMode.sequential,
+    this.description = '',
     this.error,
     this.renderVideoViewport = true,
     this.canvasFocusNode,
@@ -71,6 +81,8 @@ class TvPgcPlayer extends StatelessWidget {
     required this.onSelectEpisode,
     required this.onSelectQuality,
     required this.onSelectSpeed,
+    this.onSelectPlayMode,
+    this.onSelectCdnLine,
     required this.onRetry,
   });
 
@@ -115,7 +127,7 @@ class TvPgcPlayer extends StatelessWidget {
       title: seasonTitle.isNotEmpty ? seasonTitle : '正在加载剧集...',
       subtitle: epSubtitle,
       author: epSubtitle,
-      description: epSubtitle,
+      description: description.isNotEmpty ? description : epSubtitle,
       onlineCount: '',
       isPlaying: isPlaying,
       isLoading: isLoading,
@@ -133,7 +145,14 @@ class TvPgcPlayer extends StatelessWidget {
             label: '主线路 (${Uri.tryParse(currentPlayUrl)?.host ?? "PGC CDN"})',
             url: currentPlayUrl,
           ),
+        for (var i = 0; i < videoFallbackUrls.length; i++)
+          TvUgcCdnLine(
+            label: '备用线路 ${i + 1} (${Uri.tryParse(videoFallbackUrls[i])?.host ?? "PGC CDN"})',
+            url: videoFallbackUrls[i],
+          ),
       ],
+      currentCdnIndex: currentCdnIndex,
+      playMode: playMode,
       cardGroups: [
         if (episodeCards.length > 1)
           TvUgcCardGroup(id: 'pgc_episodes', title: '选集 (${episodes.length})', items: episodeCards),
@@ -148,7 +167,8 @@ class TvPgcPlayer extends StatelessWidget {
       onSeekBySeconds: onSeekBySeconds,
       onSelectQuality: onSelectQuality,
       onSelectSpeed: onSelectSpeed,
-      onSelectPlayMode: (_) {},
+      onSelectPlayMode: onSelectPlayMode ?? (_) {},
+      onSelectCdnLine: onSelectCdnLine,
       onSelectPart: onSelectEpisode,
       onSelectVideo: (video) {
         final idx = episodes.indexWhere(
@@ -170,6 +190,7 @@ class TvPgcPlayer extends StatelessWidget {
       canvasFocusNode: canvasFocusNode,
       initialShowControls: initialShowControls,
       onOverlayVisibilityChanged: onOverlayVisibilityChanged,
+      autoLoadCompanion: false,
     );
   }
 }

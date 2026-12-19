@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../models/user/user_history_model.dart';
-import '../../../../router/route_paths.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../providers/user_content_provider.dart';
@@ -60,12 +59,12 @@ class _TvHistoryTabState extends ConsumerState<TvHistoryTab> {
           state: _listState,
           nodeForItem: _focusNodeFor,
           onSelect: (item) {
-            if (item.business == 'pgc' && item.seasonId > 0) {
-              context.push(RoutePaths.bangumiPlayerWithSeasonId(item.seasonId));
-              return;
-            }
-            if (item.bvid.isEmpty) return;
-            context.push(RoutePaths.playerWithBvid(item.bvid));
+            TvMediaDispatcher.open<void>(
+              context,
+              bvid: item.bvid,
+              seasonId: item.business == 'pgc' ? item.seasonId : 0,
+              isPgc: item.business == 'pgc',
+            );
           },
         );
       },
@@ -286,11 +285,12 @@ class _HistoryCopy extends StatelessWidget {
         Text(
           title,
           maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: titleColor,
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            height: 1.28,
+            height: 1.32,
           ),
         ),
         const SizedBox(height: 6),
@@ -300,6 +300,7 @@ class _HistoryCopy extends StatelessWidget {
               child: Text(
                 author,
                 maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: supportingColor,
                   fontSize: 12.5,

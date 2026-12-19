@@ -101,7 +101,9 @@ class DanmakuSettingsNotifier extends Notifier<DanmakuSettings> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await writer(prefs);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[DanmakuSettings] 持久化弹幕设置失败: $e');
+    }
   }
 }
 

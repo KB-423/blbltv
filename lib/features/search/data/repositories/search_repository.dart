@@ -29,7 +29,9 @@ class SearchRepository {
         } else if (decoded is Map) {
           return decoded.cast<String, dynamic>();
         }
-      } catch (_) {}
+      } on FormatException catch (e) {
+        debugPrint('[SearchRepository] 非 JSON 响应体: $e');
+      }
     }
     return null;
   }

@@ -86,7 +86,9 @@ class DisplayCapabilityService {
           maxLuminance: (res['maxLuminance'] as num?)?.toDouble() ?? 0.0,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[DisplayCapability] 查询 HDR 能力异常: $e');
+    }
     return const DisplayHdrCapability();
   }
 }
@@ -112,7 +114,9 @@ final displayCapabilityProvider = Provider<DisplayHdrCapability>((ref) {
           maxLuminance: 1000.0,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[DisplayCapability] 查询 HDR 能力异常: $e');
+    }
   }
   return detected;
 });

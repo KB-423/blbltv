@@ -13,6 +13,7 @@ import '../../../../widgets/tv_video_viewport.dart';
 import 'tv_ugc_control_overlay.dart';
 import 'tv_ugc_player_contract.dart';
 import 'tv_ugc_right_option_stack.dart';
+import 'ugc_video_companion_provider.dart';
 
 /// 普通投稿视频（UGC）独立整页播放器组件
 ///
@@ -47,6 +48,10 @@ class TvUgcPlayer extends ConsumerStatefulWidget {
   /// 是否初始显示控制浮层
   final bool initialShowControls;
 
+  /// 是否按 `bvid` 自动加载 UGC 伴随业务数据（相关推荐、UP主更多作品、合集、真实详情与互动）。
+  /// 普通稿件播放器默认开启，确保任意入口体验 100% 一致；PGC 复用壳传入 `false`。
+  final bool autoLoadCompanion;
+
   const TvUgcPlayer({
     super.key,
     required this.data,
@@ -57,6 +62,7 @@ class TvUgcPlayer extends ConsumerStatefulWidget {
     this.onCanvasDirection,
     this.onOverlayVisibilityChanged,
     this.initialShowControls = false,
+    this.autoLoadCompanion = true,
   });
 
   @override
@@ -213,8 +219,8 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     widget.onOverlayVisibilityChanged?.call(_hasAnyOverlay);
   }
 
-  void _openControlsOverlay() {
-    _overlayReturnFocusKey = null;
+  void _openControlsOverlay({String? initialFocusKey}) {
+    _overlayReturnFocusKey = initialFocusKey;
     setState(() {
       _showControls = true;
       _activeRightSheet = null;
@@ -267,11 +273,120 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     }
   }
 
+  TvUgcPlayerData _latestResolvedData = const TvUgcPlayerData();
+  TvUgcPlayerActions? _latestResolvedActions;
+
+  void _syncDataNotifier(TvUgcPlayerData resolved) {
+    _latestResolvedData = resolved;
+    if (!identical(_dataNotifier.value, resolved)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !identical(_dataNotifier.value, resolved)) {
+          _dataNotifier.value = resolved;
+        }
+      });
+    }
+  }
+
+  TvUgcPlayerData _mergeCompanionData(
+    TvUgcPlayerData base,
+    UgcVideoCompanionState? companion,
+  ) {
+    if (companion == null) return base;
+    final mergedCardGroups = base.cardGroups.isNotEmpty
+        ? base.cardGroups
+        : <TvUgcCardGroup>[
+            if (companion.relatedVideos.isNotEmpty)
+              TvUgcCardGroup(
+                id: 'related',
+                title: '相关推荐',
+                items: companion.relatedVideos,
+              ),
+            if (companion.upWorks.isNotEmpty)
+              TvUgcCardGroup(
+                id: 'up_works',
+                title: 'UP主更多作品',
+                items: companion.upWorks,
+              ),
+          ];
+
+    return TvUgcPlayerData(
+      bvid: base.bvid,
+      cid: base.cid,
+      title: base.title.isNotEmpty && base.title != '加载中...'
+          ? base.title
+          : (companion.title.isNotEmpty ? companion.title : base.title),
+      subtitle: base.subtitle,
+      author: base.author.isNotEmpty ? base.author : companion.author,
+      description: companion.description.isNotEmpty
+          ? companion.description
+          : base.description,
+      onlineCount: base.onlineCount,
+      isPlaying: base.isPlaying,
+      isLoading: base.isLoading,
+      isBuffering: base.isBuffering,
+      position: base.position,
+      duration: base.duration,
+      speed: base.speed,
+      currentQn: base.currentQn,
+      qualities: base.qualities,
+      hasLike: companion.hasInteractionOverride
+          ? companion.hasLike
+          : (base.hasLike || companion.hasLike),
+      hasDislike: companion.hasInteractionOverride
+          ? companion.hasDislike
+          : (base.hasDislike || companion.hasDislike),
+      hasCoin: companion.hasInteractionOverride
+          ? companion.hasCoin
+          : (base.hasCoin || companion.hasCoin),
+      hasFav: companion.hasInteractionOverride
+          ? companion.hasFav
+          : (base.hasFav || companion.hasFav),
+      hasSubscribeCollection: base.hasSubscribeCollection,
+      ugcSeason: base.ugcSeason ?? companion.ugcSeason,
+      parts: base.parts.isNotEmpty ? base.parts : companion.parts,
+      currentPartIndex: base.currentPartIndex,
+      cdnLines: base.cdnLines,
+      currentCdnIndex: base.currentCdnIndex,
+      playMode: base.playMode,
+      cardGroups: mergedCardGroups,
+      error: base.error,
+    );
+  }
+
+  TvUgcPlayerActions _mergeCompanionActions(
+    TvUgcPlayerActions base,
+    UgcVideoCompanionNotifier? companionNotifier,
+  ) {
+    if (companionNotifier == null) return base;
+    return TvUgcPlayerActions(
+      onPlay: base.onPlay,
+      onPause: base.onPause,
+      onSeekTo: base.onSeekTo,
+      onSeekBySeconds: base.onSeekBySeconds,
+      onToggleSubscribeCollection: base.onToggleSubscribeCollection,
+      onToggleLike: base.onToggleLike ?? companionNotifier.toggleLike,
+      onTriple: base.onTriple ?? companionNotifier.doTriple,
+      onToggleDislike: base.onToggleDislike ?? companionNotifier.toggleDislike,
+      onCoin: base.onCoin ?? companionNotifier.addCoin,
+      onToggleFav: base.onToggleFav ?? companionNotifier.toggleFavorite,
+      onSelectQuality: base.onSelectQuality,
+      onSelectSpeed: base.onSelectSpeed,
+      onSelectPlayMode: base.onSelectPlayMode,
+      onSelectCdnLine: base.onSelectCdnLine,
+      onSelectPart: base.onSelectPart,
+      onSelectCollectionVideo: base.onSelectCollectionVideo,
+      onSelectVideo: base.onSelectVideo,
+      onRetry: base.onRetry,
+      onUnhandledBack: base.onUnhandledBack,
+    );
+  }
+
   void _openRightSheet(TvUgcRightSheetKind kind) {
     if (!mounted || _activeModalRoute != null) return;
     _autoHideTimer?.cancel();
     _suppressRestoreControlsOnRoutePop = false;
     _overlayReturnFocusKey = TvFocusRuntime.current?.currentTargetKey;
+    _dataNotifier.value = _latestResolvedData;
     setState(() {
       // 右侧透明选项栈打开时自动隐藏底部控制栏
       _showControls = false;
@@ -284,7 +399,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     route = TvUgcRightOptionStack.buildRoute(
       kind: kind,
       dataListenable: _dataNotifier,
-      actions: widget.actions,
+      actions: _latestResolvedActions ?? widget.actions,
       onClose: () {
         if (route.isActive) {
           route.navigator?.pop();
@@ -380,7 +495,18 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   @override
   Widget build(BuildContext context) {
     final tokens = TvDesignSystem.of(context);
-    final data = widget.data;
+    final useCompanion =
+        widget.active && widget.autoLoadCompanion && widget.data.bvid.isNotEmpty;
+    final companionState = useCompanion
+        ? ref.watch(ugcVideoCompanionProvider(widget.data.bvid))
+        : null;
+    final companionNotifier = useCompanion
+        ? ref.read(ugcVideoCompanionProvider(widget.data.bvid).notifier)
+        : null;
+    final data = _mergeCompanionData(widget.data, companionState);
+    final actions = _mergeCompanionActions(widget.actions, companionNotifier);
+    _latestResolvedActions = actions;
+    _syncDataNotifier(data);
 
     return Stack(
       fit: StackFit.expand,
@@ -399,16 +525,12 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
                 if (widget.onCanvasDirection?.call(direction) == true) {
                   return true;
                 }
-                if (direction == TraversalDirection.down) {
-                  _openControlsOverlay();
-                  return true;
-                }
-                if (direction == TraversalDirection.left) {
-                  widget.actions.onSeekBySeconds(-10);
-                  return true;
-                }
-                if (direction == TraversalDirection.right) {
-                  widget.actions.onSeekBySeconds(10);
+                if (direction == TraversalDirection.down ||
+                    direction == TraversalDirection.left ||
+                    direction == TraversalDirection.right) {
+                  // 不在画布层私自接管左右快进/快退，统一拉起控制浮层并将焦点落到进度条，
+                  // 交由浮层进度条统一处理短按与长按加速调节。
+                  _openControlsOverlay(initialFocusKey: 'ugc.progress.bar');
                   return true;
                 }
               }
@@ -464,7 +586,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
             slideOffset: const Offset(0, 0.03),
             child: TvUgcControlOverlay(
               data: data,
-              actions: widget.actions,
+              actions: actions,
               initialFocusKey: _overlayReturnFocusKey,
               onProgressBarOk: _handleProgressBarOk,
               onOpenShareQr: _openShareQr,
@@ -477,7 +599,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
         // 6. 纯享态长按 OK 2 倍速提示（中间靠下简洁 2x>> Text）
         // 注：右侧透明选项栈与扫码分享弹窗已迁入独立 TvModalOverlayRoute，不再内联于 Stack 中。
         if (widget.active && _isSpeedBoostActive)
-          const Positioned(
+          Positioned(
             left: 0,
             right: 0,
             bottom: 92,
@@ -486,12 +608,16 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
                 child: Text(
                   '2x>>',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: tokens.textPrimary,
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.2,
                     shadows: [
-                      Shadow(color: Color(0xCC000000), blurRadius: 8, offset: Offset(0, 1)),
+                      Shadow(
+                        color: tokens.shadow.withValues(alpha: 0.8),
+                        blurRadius: 8,
+                        offset: const Offset(0, 1),
+                      ),
                     ],
                   ),
                 ),

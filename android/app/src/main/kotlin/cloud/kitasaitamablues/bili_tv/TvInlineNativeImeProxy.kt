@@ -39,6 +39,15 @@ class TvInlineNativeImeProxy(
     private var isActive = false
     private var isSyncingFromFlutter = false
 
+    /**
+     * 预挂载 1x1 透明代理 EditText，避免首次点击搜索框时向 contentRoot 动态 addView
+     * 触发整个 FlutterView 宿主重排。
+     */
+    fun preAttach() {
+        if (activity.isFinishing || activity.isDestroyed) return
+        ensureEditText()
+    }
+
     fun start(initialText: String): Boolean {
         if (activity.isFinishing || activity.isDestroyed || imm == null) {
             return false
@@ -71,7 +80,7 @@ class TvInlineNativeImeProxy(
             input.clearFocus()
             input.isFocusable = false
             input.isFocusableInTouchMode = false
-            input.visibility = View.GONE
+            input.visibility = View.INVISIBLE
         }
         if (wasActive) {
             restoreFlutterFocus()
@@ -102,7 +111,7 @@ class TvInlineNativeImeProxy(
             imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             isFocusable = false
             isFocusableInTouchMode = false
-            visibility = View.GONE
+            visibility = View.INVISIBLE
 
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit

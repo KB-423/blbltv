@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -113,7 +113,7 @@ class _TvUgcRightOptionStackState extends ConsumerState<TvUgcRightOptionStack> {
       settings: RouteSettings(name: name),
       transitionDuration: const Duration(milliseconds: 140),
       reverseTransitionDuration: const Duration(milliseconds: 110),
-      pageBuilder: (context, _, __) => builder(context),
+      pageBuilder: (context, _, _) => builder(context),
       transitionsBuilder: (context, animation, _, child) {
         final curved = CurvedAnimation(
           parent: animation,
@@ -263,7 +263,7 @@ class _RightSheetSubRoutePageState
     if (parentListenable != null) {
       return ValueListenableBuilder<bool>(
         valueListenable: parentListenable,
-        builder: (_, parentActive, __) => buildScoped(parentActive),
+        builder: (_, parentActive, _) => buildScoped(parentActive),
       );
     }
     return buildScoped(TvFocusScope.maybeOf(context)?.focusActive ?? true);
@@ -355,7 +355,8 @@ class _RightSheetSubRoutePageState
                 season.items[i].bvid == data.bvid ||
                 (i == 0 && !season.items.any((v) => v.bvid == data.bvid)),
             onSelect: () {
-              widget.actions.onSelectVideo(season.items[i]);
+              (widget.actions.onSelectCollectionVideo ??
+                  widget.actions.onSelectVideo)(season.items[i]);
               widget.onCloseSheet();
             },
           ),
@@ -527,6 +528,7 @@ class _RightSheetSubRoutePageState
     final desc = data.description.trim().isNotEmpty
         ? data.description.trim()
         : '暂无视频简介';
+    final tokens = TvDesignSystem.of(context);
     return TvFocusGroup(
       stableKey: 'ugc.detail.group',
       horizontalEdge: TvEdgeBehavior.stop,
@@ -539,7 +541,7 @@ class _RightSheetSubRoutePageState
             width: 300,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xCC1C1F26),
+              color: tokens.surfaceRaised.withValues(alpha: 0.88),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Column(
@@ -550,8 +552,8 @@ class _RightSheetSubRoutePageState
                   data.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -560,8 +562,8 @@ class _RightSheetSubRoutePageState
                   const SizedBox(height: 6),
                   Text(
                     'UP主：${data.author}',
-                    style: const TextStyle(
-                      color: Color(0xFFB8C0CC),
+                    style: TextStyle(
+                      color: tokens.textSecondary,
                       fontSize: 12.5,
                     ),
                   ),
@@ -570,8 +572,8 @@ class _RightSheetSubRoutePageState
                   const SizedBox(height: 4),
                   Text(
                     'BV号：${data.bvid}',
-                    style: const TextStyle(
-                      color: Color(0xFF949CA8),
+                    style: TextStyle(
+                      color: tokens.textMuted,
                       fontSize: 12,
                     ),
                   ),
@@ -581,8 +583,8 @@ class _RightSheetSubRoutePageState
                   desc,
                   maxLines: 8,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFFD8DEE9),
+                  style: TextStyle(
+                    color: tokens.textPrimary.withValues(alpha: 0.86),
                     fontSize: 12.5,
                     height: 1.45,
                   ),
@@ -666,12 +668,14 @@ class _RightOptionTile extends StatelessWidget {
       onSelect: item.onSelect,
       builder: (context, focused, _) {
         // 仅当前获焦项为纯白色；已生效但未获焦项保持灰黑底色，仅以柔和勾选态区分
-        final bgColor = focused ? Colors.white : const Color(0xCC242730);
+        final bgColor = focused
+            ? tokens.focusFill
+            : tokens.surfaceRaised.withValues(alpha: 0.88);
         final fgColor = focused
-            ? const Color(0xFF14161C)
+            ? tokens.canvas
             : item.selected
-            ? Colors.white
-            : const Color(0xFFE6EAF0);
+            ? tokens.textPrimary
+            : tokens.textPrimary.withValues(alpha: 0.9);
 
         return AnimatedContainer(
           duration: resolveTvMotion(context, tokens.motionFast),
@@ -706,7 +710,7 @@ class _RightOptionTile extends StatelessWidget {
                 Icon(
                   Icons.check_rounded,
                   size: 16,
-                  color: focused ? const Color(0xFF14161C) : tokens.accent,
+                  color: focused ? tokens.canvas : tokens.accent,
                 ),
               ],
             ],
@@ -774,6 +778,7 @@ class _TvUgcShareQrDialogState extends State<TvUgcShareQrDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
     final url = widget.bvid.isNotEmpty
         ? 'https://www.bilibili.com/video/${widget.bvid}'
         : 'https://www.bilibili.com';
@@ -786,16 +791,16 @@ class _TvUgcShareQrDialogState extends State<TvUgcShareQrDialog> {
           width: 320,
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: const Color(0xF01C1F26),
+            color: tokens.surfaceRaised.withValues(alpha: 0.94),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 '手机扫码分享 / 观看',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: tokens.textPrimary,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
@@ -804,7 +809,7 @@ class _TvUgcShareQrDialogState extends State<TvUgcShareQrDialog> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: tokens.focusFill,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: QrImageView(
@@ -818,8 +823,8 @@ class _TvUgcShareQrDialogState extends State<TvUgcShareQrDialog> {
                 widget.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFFB8C0CC),
+                style: TextStyle(
+                  color: tokens.textSecondary,
                   fontSize: 12.5,
                 ),
               ),

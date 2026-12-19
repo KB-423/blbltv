@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../router/route_paths.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_scaffold.dart';
 import '../../../../widgets/tv_status_view.dart';
@@ -69,7 +68,9 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
     _firstCardFocusNode.dispose();
     try {
       ref.read(topBarDisplayModeProvider.notifier).showFull();
-    } catch (_) {}
+    } on StateError catch (e) {
+      debugPrint('[TvLiveScreen] dispose 时容器已销毁: $e');
+    }
     super.dispose();
   }
 
@@ -172,7 +173,7 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
         final double totalHorizontalPadding = spacing * (crossAxisCount - 1);
         final double cardWidth = (width - totalHorizontalPadding) / crossAxisCount;
         final double coverHeight = cardWidth * 9 / 16;
-        final double textHeight = 74.0;
+        final double textHeight = 86.0;
         final double cardHeight = coverHeight + textHeight;
         final double childAspectRatio = cardWidth / cardHeight;
 
@@ -230,7 +231,7 @@ class _TvLiveScreenState extends ConsumerState<TvLiveScreen> {
                   isEntry: isFirstCard,
                   focusNode: isFirstCard ? _firstCardFocusNode : null,
                   onOpenRoom: () async {
-                    await context.push(RoutePaths.livePlayerWithRoomId(room.roomId), extra: room);
+                    await TvMediaDispatcher.openLive(context, room.roomId, room: room);
                     if (!mounted) return;
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted) {
@@ -392,11 +393,12 @@ class _TvLiveCard extends StatelessWidget {
                         return Text(
                           room.title,
                           maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: titleColor,
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            height: 1.35,
+                            height: 1.32,
                           ),
                         );
                       },

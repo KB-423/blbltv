@@ -430,6 +430,12 @@ void main() {
       expect(find.byType(TvTopHeader), findsNothing);
       expect(find.byKey(const Key('home_child_content')), findsOneWidget);
 
+      // 根 Scaffold 禁止软键盘压缩 body，防止透明窗口在 IME 唤起区域露出底色闪白
+      final shellScaffold = tester.widget<Scaffold>(
+        find.descendant(of: find.byType(TvMainShell), matching: find.byType(Scaffold)),
+      );
+      expect(shellScaffold.resizeToAvoidBottomInset, isFalse);
+
       container.dispose();
     });
   });

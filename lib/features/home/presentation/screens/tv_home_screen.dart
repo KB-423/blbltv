@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
-import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../providers/home_provider.dart';
@@ -14,6 +13,7 @@ import '../providers/home_state.dart';
 import '../providers/recommend_player_provider.dart';
 import '../providers/recommend_player_state.dart';
 import '../widgets/tv_recommend_rail.dart';
+import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../player/presentation/ugc/tv_ugc_player.dart';
 import '../../../player/presentation/ugc/tv_ugc_player_contract.dart';
 
@@ -140,6 +140,7 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
       playMode: switch (playerState.playMode) {
         TvPlayMode.sequence => TvUgcPlayMode.sequential,
         TvPlayMode.loopSingle => TvUgcPlayMode.singleLoop,
+        TvPlayMode.pauseAtEnd => TvUgcPlayMode.pauseAtEnd,
       },
       cardGroups: ugcCardGroups,
       error: playerState.error,
@@ -169,12 +170,25 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
       onSelectSpeed: notifier.changeSpeed,
       onSelectPlayMode: (mode) {
         notifier.setPlayMode(
-          mode == TvUgcPlayMode.singleLoop ? TvPlayMode.loopSingle : TvPlayMode.sequence,
+          switch (mode) {
+            TvUgcPlayMode.sequential => TvPlayMode.sequence,
+            TvUgcPlayMode.singleLoop => TvPlayMode.loopSingle,
+            TvUgcPlayMode.pauseAtEnd => TvPlayMode.pauseAtEnd,
+          },
         );
       },
-      onSelectVideo: (video) {
-        notifier.playVideo(video);
-        notifier.enterPurePlayback();
+      onSelectCollectionVideo: (video) {
+        notifier.playCollectionEpisode(video);
+      },
+      onSelectVideo: (video) async {
+        if (video.bvid.isEmpty) return;
+        // 离开推荐视频流，暂存原推荐流进度与 index，进入独立稿件页（单稿件/合集模式）
+        notifier.pauseAndStopAudio();
+        await TvMediaDispatcher.openUgc(context, video.bvid);
+        // 返回时恢复原推荐视频流的精确 index 与播放进度
+        if (mounted) {
+          notifier.resumePlayback();
+        }
       },
     );
 
