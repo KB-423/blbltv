@@ -57,11 +57,6 @@ class StorageService {
   Future<bool> removeVideoProgress(String bvid) =>
       _prefs.remove('history_pos_$bvid');
 
-  // 闪屏预加载元数据缓存
-  String? get splashCacheJson => _prefs.getString('key_splash_brand_cache');
-  Future<bool> saveSplashCacheJson(String json) =>
-      _prefs.setString('key_splash_brand_cache', json);
-
   // 番剧/影视剧集播放进度 (按 seasonId 保存上次观看的 epId 与播放秒数)
   (int epId, int seconds)? getBangumiProgress(int seasonId) {
     final epId = _prefs.getInt('bangumi_ep_$seasonId');
