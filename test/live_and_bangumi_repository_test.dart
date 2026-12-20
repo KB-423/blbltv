@@ -204,5 +204,64 @@ void main() {
       expect(episodes.length, 2);
       expect(episodes.first['bvid'], 'BV1TestEpisode1');
     });
+
+    test('fetchSeasonPlayableContent falls back to playable section trailers when main episodes are empty (season 44864)', () async {
+      apiClient.dio.httpClientAdapter = _MockHttpAdapter((options) async {
+        final mockData = {
+          'code': 0,
+          'result': {
+            'season_id': 44864,
+            'title': '辉夜大小姐想让我告白 剧场版',
+            'publish': {'pub_time_show': '敬请期待'},
+            'episodes': <dynamic>[],
+            'section': [
+              {
+                'title': 'PV',
+                'type': 1,
+                'episodes': [
+                  {
+                    'id': 741894,
+                    'bvid': 'BV1xL411D7mV',
+                    'cid': 1082713383,
+                    'title': 'PV',
+                    'long_title': '',
+                    'badge': '',
+                    'status': 2,
+                  },
+                ],
+              },
+              {
+                'title': '活动推荐',
+                'type': 5,
+                'episodes': [
+                  {
+                    'id': 158497,
+                    'bvid': null,
+                    'cid': 0,
+                    'title': '非视频推广卡',
+                  },
+                ],
+              },
+            ],
+          },
+        };
+        return ResponseBody.fromBytes(
+          utf8.encode(jsonEncode(mockData)),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      });
+
+      final content = await bangumiRepository.fetchSeasonPlayableContent(44864);
+      expect(content.seasonTitle, '辉夜大小姐想让我告白 剧场版');
+      expect(content.isTrailerOnly, isTrue);
+      expect(content.pubTimeShow, '敬请期待');
+      expect(content.episodes.length, 1);
+      expect(content.episodes.first.bvid, 'BV1xL411D7mV');
+      expect(content.episodes.first.cid, 1082713383);
+      expect(content.episodes.first.badge, 'PV');
+    });
   });
 }

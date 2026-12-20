@@ -17,6 +17,9 @@ enum TvLazyFocusAlignment {
 
   /// Compose for TV 风格 Pivot 滚动：每次切换焦点平滑对齐到固定视觉锚点。
   pivot,
+
+  /// 整行/整层顶对齐滚离：获焦行对齐视窗顶部安全区，上一行完整滚出视窗，不残留半截卡片或标题。
+  start,
 }
 
 ScrollCacheExtent? _scrollCacheExtent(double? pixels) {
@@ -139,6 +142,10 @@ class TvLazyColumn extends StatelessWidget {
   final Widget? separator;
   final TvLazyFocusAlignment focusAlignment;
   final double pivotFraction;
+  /// `TvLazyFocusAlignment.start` 模式下顶部安全预留偏移（默认等于 `contentPadding.top`）。
+  final double? startLeadingInset;
+  /// 顶部边缘羽化渐变高度（> 0 时启用顶部平滑渐隐，避免滚动卡片在全屏底图上产生突兀硬切边）
+  final double topFadeExtent;
 
   const TvLazyColumn({
     super.key,
@@ -160,6 +167,8 @@ class TvLazyColumn extends StatelessWidget {
     this.separator,
     this.focusAlignment = TvLazyFocusAlignment.none,
     this.pivotFraction = 0.28,
+    this.startLeadingInset,
+    this.topFadeExtent = 0,
   });
 
   @override
@@ -236,14 +245,35 @@ class TvLazyColumn extends StatelessWidget {
         child: list,
       );
     }
+    if (topFadeExtent > 0) {
+      list = _TvTopFadeEdge(fadeExtent: topFadeExtent, child: list);
+    } else if (focusAlignment == TvLazyFocusAlignment.start) {
+      // 横向预留 48px、底部预留 24px；顶部按 (spacing - contentPadding.top) 自动外扩，
+      // 既让首行辉光自由向上溢出，又确保滚走的上一行被完全裁切不露头。
+      final topOverscan = (spacing - contentPadding.top).clamp(0.0, 24.0);
+      list = ClipRect(
+        clipper: _TvVerticalOnlyClipper(
+          horizontalOverscan: 48.0,
+          topOverscan: topOverscan,
+          bottomOverscan: 24.0,
+        ),
+        child: list,
+      );
+    }
+    final double? resolvedPivot = switch (focusAlignment) {
+      TvLazyFocusAlignment.pivot => pivotFraction,
+      TvLazyFocusAlignment.start => 0.0,
+      _ => null,
+    };
     return TvFocusGroup(
       stableKey: focusGroupKey,
       memoryKey: memoryKey,
       horizontalEdge: horizontalEdge,
       verticalEdge: verticalEdge,
-      pivotAlignment: focusAlignment == TvLazyFocusAlignment.pivot
-          ? pivotFraction
-          : null,
+      pivotAlignment: resolvedPivot,
+      pivotLeadingPadding: focusAlignment == TvLazyFocusAlignment.start
+          ? (startLeadingInset ?? contentPadding.top)
+          : 0.0,
       onMaterializeItem: (index) => state.scrollToItem(index, animate: false),
       child: list,
     );
@@ -389,6 +419,12 @@ class TvLazyVerticalGrid extends StatelessWidget {
   final TvEdgeBehavior verticalEdge;
   final Widget? header;
   final Widget? footer;
+  final TvLazyFocusAlignment focusAlignment;
+  final double pivotFraction;
+  /// `TvLazyFocusAlignment.start` 模式下顶部安全预留偏移（默认等于 `contentPadding.top`）。
+  final double? startLeadingInset;
+  /// 顶部边缘羽化渐变高度（> 0 时启用顶部平滑渐隐，避免滚动网格产生突兀硬切边）
+  final double topFadeExtent;
 
   const TvLazyVerticalGrid({
     super.key,
@@ -409,6 +445,10 @@ class TvLazyVerticalGrid extends StatelessWidget {
     this.verticalEdge = TvEdgeBehavior.leave,
     this.header,
     this.footer,
+    this.focusAlignment = TvLazyFocusAlignment.none,
+    this.pivotFraction = 0.28,
+    this.startLeadingInset,
+    this.topFadeExtent = 0,
   });
 
   @override
@@ -421,52 +461,130 @@ class TvLazyVerticalGrid extends StatelessWidget {
       childAspectRatio: childAspectRatio,
     );
     final hasHeaderOrFooter = header != null || footer != null;
+    Widget grid = hasHeaderOrFooter
+        ? CustomScrollView(
+            controller: state.controller,
+            reverse: reverse,
+            physics: physics,
+            clipBehavior: Clip.none,
+            scrollCacheExtent: _scrollCacheExtent(cacheExtent),
+            slivers: [
+              if (header != null)
+                SliverToBoxAdapter(
+                  child: Padding(padding: contentPadding, child: header),
+                ),
+              SliverPadding(
+                padding: contentPadding,
+                sliver: SliverGrid.builder(
+                  gridDelegate: gridDelegate,
+                  itemCount: itemCount,
+                  itemBuilder: (context, index) =>
+                      _wrapLazyItem(itemBuilder(context, index), index),
+                ),
+              ),
+              if (footer != null)
+                SliverToBoxAdapter(
+                  child: Padding(padding: contentPadding, child: footer),
+                ),
+            ],
+          )
+        : GridView.builder(
+            controller: state.controller,
+            reverse: reverse,
+            physics: physics,
+            clipBehavior: Clip.none,
+            scrollCacheExtent: _scrollCacheExtent(cacheExtent),
+            padding: contentPadding,
+            gridDelegate: gridDelegate,
+            itemCount: itemCount,
+            itemBuilder: (context, index) =>
+                _wrapLazyItem(itemBuilder(context, index), index),
+          );
+    if (topFadeExtent > 0) {
+      grid = _TvTopFadeEdge(fadeExtent: topFadeExtent, child: grid);
+    } else if (focusAlignment == TvLazyFocusAlignment.start) {
+      final topOverscan = (mainAxisSpacing - contentPadding.top).clamp(0.0, 24.0);
+      grid = ClipRect(
+        clipper: _TvVerticalOnlyClipper(
+          horizontalOverscan: 48.0,
+          topOverscan: topOverscan,
+          bottomOverscan: 24.0,
+        ),
+        child: grid,
+      );
+    }
+    final double? resolvedPivot = switch (focusAlignment) {
+      TvLazyFocusAlignment.pivot => pivotFraction,
+      TvLazyFocusAlignment.start => 0.0,
+      _ => null,
+    };
     return TvFocusGroup(
       stableKey: focusGroupKey,
       memoryKey: memoryKey,
       horizontalEdge: horizontalEdge,
       verticalEdge: verticalEdge,
+      pivotAlignment: resolvedPivot,
+      pivotLeadingPadding: focusAlignment == TvLazyFocusAlignment.start
+          ? (startLeadingInset ?? contentPadding.top)
+          : 0.0,
       onMaterializeItem: (index) =>
           state.scrollToItem(index ~/ crossAxisCount, animate: false),
-      child: hasHeaderOrFooter
-          ? CustomScrollView(
-              controller: state.controller,
-              reverse: reverse,
-              physics: physics,
-              clipBehavior: Clip.none,
-              scrollCacheExtent: _scrollCacheExtent(cacheExtent),
-              slivers: [
-                if (header != null)
-                  SliverToBoxAdapter(
-                    child: Padding(padding: contentPadding, child: header),
-                  ),
-                SliverPadding(
-                  padding: contentPadding,
-                  sliver: SliverGrid.builder(
-                    gridDelegate: gridDelegate,
-                    itemCount: itemCount,
-                    itemBuilder: (context, index) =>
-                        _wrapLazyItem(itemBuilder(context, index), index),
-                  ),
-                ),
-                if (footer != null)
-                  SliverToBoxAdapter(
-                    child: Padding(padding: contentPadding, child: footer),
-                  ),
-              ],
-            )
-          : GridView.builder(
-              controller: state.controller,
-              reverse: reverse,
-              physics: physics,
-              clipBehavior: Clip.none,
-              scrollCacheExtent: _scrollCacheExtent(cacheExtent),
-              padding: contentPadding,
-              gridDelegate: gridDelegate,
-              itemCount: itemCount,
-              itemBuilder: (context, index) =>
-                  _wrapLazyItem(itemBuilder(context, index), index),
-            ),
+      child: grid,
+    );
+  }
+}
+
+class _TvVerticalOnlyClipper extends CustomClipper<Rect> {
+  final double horizontalOverscan;
+  final double topOverscan;
+  final double bottomOverscan;
+
+  const _TvVerticalOnlyClipper({
+    this.horizontalOverscan = 48.0,
+    this.topOverscan = 0.0,
+    this.bottomOverscan = 24.0,
+  });
+
+  @override
+  Rect getClip(Size size) {
+    return Rect.fromLTRB(
+      -horizontalOverscan,
+      -topOverscan,
+      size.width + horizontalOverscan,
+      size.height + bottomOverscan,
+    );
+  }
+
+  @override
+  bool shouldReclip(_TvVerticalOnlyClipper oldClipper) {
+    return oldClipper.horizontalOverscan != horizontalOverscan ||
+        oldClipper.topOverscan != topOverscan ||
+        oldClipper.bottomOverscan != bottomOverscan;
+  }
+}
+
+class _TvTopFadeEdge extends StatelessWidget {
+  final double fadeExtent;
+  final Widget child;
+
+  const _TvTopFadeEdge({required this.fadeExtent, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) {
+        final stop = rect.height > 0
+            ? (fadeExtent / rect.height).clamp(0.0, 0.25)
+            : 0.0;
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
+          stops: [0.0, stop],
+        ).createShader(rect);
+      },
+      child: child,
     );
   }
 }

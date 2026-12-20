@@ -32,7 +32,7 @@ class TvRecommendRail extends ConsumerStatefulWidget {
 
 class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
   static const double _railOverscan = 8;
-  static const double _railVerticalOverscan = 4;
+  static const double _railVerticalOverscan = 12;
   static const double _railItemPitch = 98.0;
 
   final ScrollController _scrollController = ScrollController();
@@ -199,28 +199,20 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
       return true;
     }
 
-    _lockCardSlot(targetIndex);
+    // 目标卡片暂未挂载时，仅通过单一列表状态滚动使其物化，不再与 TvLazyColumn 居中滚动双重 jumpTo 抢控
+    _railListState.scrollToItem(targetIndex, animate: false);
     final generation = ++_navigationGeneration;
-    void attemptFocus(int attempt) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || generation != _navigationGeneration) return;
-        final latestVideos = ref.read(homeFeedProvider).videos;
-        final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
-        if (latestIndex < 0) return;
-        final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
-        if (latestNode.context?.mounted != true || !latestNode.canRequestFocus) {
-          if (attempt < 6) {
-            attemptFocus(attempt + 1);
-          }
-          return;
-        }
-        _lockCardSlot(latestIndex);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _navigationGeneration) return;
+      final latestVideos = ref.read(homeFeedProvider).videos;
+      final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
+      if (latestIndex < 0) return;
+      final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
+      if (latestNode.context?.mounted == true && latestNode.canRequestFocus) {
         _focusedBvid = targetVideo.bvid;
         latestNode.requestFocus();
-      });
-    }
-
-    attemptFocus(0);
+      }
+    });
     return true;
   }
 
@@ -405,6 +397,7 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
                 focusAlignment: TvLazyFocusAlignment.center,
                 focusGroupKey: 'home.recommend.list',
                 memoryKey: 'home.recommend.list',
+                cacheExtent: 640,
                 itemCount: videos.length + (feedState.isLoadingMore ? 1 : 0),
                 spacing: 10,
                 contentPadding: const EdgeInsets.symmetric(
@@ -454,11 +447,11 @@ class _TvRecommendRailState extends ConsumerState<TvRecommendRail> {
                         }
                         if (!hasCompletedColdBoot) {
                           notifier.markColdBootFocusCompleted();
-                        } else {
-                          ref.read(topBarDisplayModeProvider.notifier).showCompact();
                         }
                         if (index > 0) {
-                          ref.read(topBarDisplayModeProvider.notifier).showCompact();
+                          ref.read(topBarDisplayModeProvider.notifier).hide();
+                        } else {
+                          ref.read(topBarDisplayModeProvider.notifier).showFull();
                         }
                         notifier.resetIdleTimer();
                         // 规划 3 秒停留自动切换视频

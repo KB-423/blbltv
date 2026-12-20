@@ -20,7 +20,7 @@ abstract class BangumiPlayerState with _$BangumiPlayerState {
     @Default(Duration.zero) Duration duration,
     @Default(80) int currentQn,
     @Default([]) List<VideoQualityItem> qualities,
-    @Default(true) bool showControls,
+    @Default(false) bool showControls,
     @Default(false) bool showEpisodeDrawer,
     @Default(false) bool showQualityPanel,
     @Default('') String currentPlayUrl,

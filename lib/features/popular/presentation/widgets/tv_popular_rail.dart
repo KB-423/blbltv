@@ -26,7 +26,7 @@ class TvPopularRail extends ConsumerStatefulWidget {
 class _TvPopularRailState extends ConsumerState<TvPopularRail> {
   static const double _popularItemPitch = 86.0; // 卡片高 76 + 分隔间距 10
   static const double _railOverscan = 8;
-  static const double _railVerticalOverscan = 4;
+  static const double _railVerticalOverscan = 12;
 
   final ScrollController _scrollController = ScrollController();
   late final TvLazyListState _railListState = TvLazyListState(
@@ -173,28 +173,19 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
       return true;
     }
 
-    _lockCardSlot(targetIndex);
+    _railListState.scrollToItem(targetIndex, animate: false);
     final generation = ++_navigationGeneration;
-    void attemptFocus(int attempt) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || generation != _navigationGeneration) return;
-        final latestVideos = ref.read(popularFeedProvider).videos;
-        final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
-        if (latestIndex < 0) return;
-        final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
-        if (latestNode.context?.mounted != true || !latestNode.canRequestFocus) {
-          if (attempt < 6) {
-            attemptFocus(attempt + 1);
-          }
-          return;
-        }
-        _lockCardSlot(latestIndex);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _navigationGeneration) return;
+      final latestVideos = ref.read(popularFeedProvider).videos;
+      final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
+      if (latestIndex < 0) return;
+      final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
+      if (latestNode.context?.mounted == true && latestNode.canRequestFocus) {
         _focusedBvid = targetVideo.bvid;
         latestNode.requestFocus();
-      });
-    }
-
-    attemptFocus(0);
+      }
+    });
     return true;
   }
 
@@ -308,6 +299,7 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                 focusAlignment: TvLazyFocusAlignment.center,
                 focusGroupKey: 'popular.list',
                 memoryKey: 'popular.list',
+                cacheExtent: 640,
                 itemCount: videos.length,
                 spacing: 10,
                 contentPadding: const EdgeInsets.symmetric(
@@ -342,7 +334,11 @@ class _TvPopularRailState extends ConsumerState<TvPopularRail> {
                           return;
                         }
                         notifier.resetIdleTimer();
-                        ref.read(topBarDisplayModeProvider.notifier).showCompact();
+                        if (index > 0) {
+                          ref.read(topBarDisplayModeProvider.notifier).hide();
+                        } else {
+                          ref.read(topBarDisplayModeProvider.notifier).showFull();
+                        }
                         notifier.scheduleHoverPlay(index);
                       } else {
                         // [SPEC-001] 移开该卡片时立即取消悬停切播

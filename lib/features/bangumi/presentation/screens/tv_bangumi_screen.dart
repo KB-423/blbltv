@@ -85,16 +85,6 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
     super.dispose();
   }
 
-  void _scrollToTop() {
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen(bangumiFeedProvider, (previous, next) {
@@ -110,52 +100,7 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
     return TvFocusMemoryBoundary(
       controller: _contentFocusMemory,
       child: TvScaffold(
-        header: Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: TvFocusGroup(
-            horizontalEdge: TvEdgeBehavior.stop,
-            verticalEdge: TvEdgeBehavior.leave,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TvButton(
-                  stableKey: 'bangumi.refresh',
-                  variant: TvButtonVariant.text,
-                  onDirection: (direction) {
-                    if (direction == TraversalDirection.left ||
-                        direction == TraversalDirection.up) {
-                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navBangumi);
-                    }
-                    return false;
-                  },
-                  onClick: () => ref.read(bangumiFeedProvider.notifier).refresh(),
-                  leading: feedState.isRefreshing
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh_rounded, size: 17),
-                  child: Text(feedState.isRefreshing ? '正在刷新...' : '刷新'),
-                ),
-                const SizedBox(width: 8),
-                TvButton(
-                  stableKey: 'bangumi.scrollTop',
-                  variant: TvButtonVariant.text,
-                  onClick: _scrollToTop,
-                  onDirection: (direction) {
-                    if (direction == TraversalDirection.up) {
-                      return TvFocusCoordinator.instance.focusTo(TvFocusId.navBangumi);
-                    }
-                    return false;
-                  },
-                  leading: const Icon(Icons.vertical_align_top_rounded, size: 17),
-                  child: const Text('顶部'),
-                ),
-              ],
-            ),
-          ),
-        ),
+        padding: const EdgeInsetsDirectional.fromSTEB(44, 0, 44, 18),
         body: _buildBody(feedState),
       ),
     );
@@ -188,10 +133,10 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
           crossAxisCount = isShortViewport ? 5 : 4;
         }
 
-        final double totalHorizontalPadding = spacing * (crossAxisCount - 1);
+        final double totalHorizontalPadding = spacing * (crossAxisCount - 1) + 24.0;
         final double cardWidth = (width - totalHorizontalPadding) / crossAxisCount;
         final double coverHeight = cardWidth * 4 / 3;
-        final double textHeight = 82.0;
+        final double textHeight = 48.0;
         final double cardHeight = coverHeight + textHeight;
         final double childAspectRatio = cardWidth / cardHeight;
 
@@ -214,10 +159,11 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
               memoryKey: 'region.bangumi.grid',
               crossAxisCount: crossAxisCount,
               crossAxisSpacing: spacing,
-              mainAxisSpacing: spacing,
+              mainAxisSpacing: 22.0,
               childAspectRatio: childAspectRatio,
               cacheExtent: 720,
-              contentPadding: const EdgeInsets.fromLTRB(6, 6, 6, 40),
+              focusAlignment: TvLazyFocusAlignment.start,
+              contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 48),
               itemCount: seasons.length + (feedState.isLoadingMore ? crossAxisCount : 0),
               itemBuilder: (context, index) {
                 if (index >= seasons.length) {
@@ -260,11 +206,6 @@ class _TvBangumiScreenState extends ConsumerState<TvBangumiScreen> {
                   onFocusChange: (focused) {
                     if (focused) {
                       ref.read(shellBackgroundProvider.notifier).showImage(season.cover);
-                      if (index >= crossAxisCount) {
-                        ref.read(topBarDisplayModeProvider.notifier).showCompact();
-                      } else {
-                        ref.read(topBarDisplayModeProvider.notifier).showFull();
-                      }
                       if (isLastRow) {
                         ref.read(bangumiFeedProvider.notifier).loadMore();
                       }

@@ -55,15 +55,14 @@ class _TvBangumiTabState extends ConsumerState<TvBangumiTab> {
               state: _gridState,
               focusGroupKey: 'user.bangumi.grid',
               memoryKey: 'user.bangumi.grid',
+              focusAlignment: TvLazyFocusAlignment.start,
+              cacheExtent: 640,
               itemCount: items.length,
               crossAxisCount: crossAxisCount,
               childAspectRatio: childAspectRatio,
               crossAxisSpacing: spacing,
-              mainAxisSpacing: spacing,
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: 14,
-                horizontal: 6,
-              ),
+              mainAxisSpacing: 20.0,
+              contentPadding: const EdgeInsets.fromLTRB(6, 12, 6, 28),
               itemBuilder: (context, index) {
                 final item = items[index];
                 final subtitle = item.progress.isNotEmpty

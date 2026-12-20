@@ -8,6 +8,7 @@ import '../../../../models/user/user_history_model.dart';
 import '../../../player/presentation/tv_media_dispatcher.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_status_view.dart';
+import '../../data/repositories/user_repository.dart';
 import '../providers/user_content_provider.dart';
 
 /// A ten-foot viewing-history list.
@@ -24,12 +25,62 @@ class TvHistoryTab extends ConsumerStatefulWidget {
 class _TvHistoryTabState extends ConsumerState<TvHistoryTab> {
   final TvLazyListState _listState = TvLazyListState(estimatedItemExtent: 130);
   final Map<String, FocusNode> _focusNodes = {};
+  final List<UserHistoryItem> _extraItems = [];
+  bool _isLoadingMore = false;
+  bool _hasMore = true;
+  int _nextMax = 0;
+  int _nextViewAt = 0;
+
+  static String _identityFor(UserHistoryItem item, int index) {
+    final base = item.bvid.isNotEmpty
+        ? item.bvid
+        : (item.seasonId > 0 ? 'pgc_${item.seasonId}_${item.epId}' : 'row_$index');
+    return '${base}_${item.viewAt}_$index';
+  }
 
   FocusNode _focusNodeFor(UserHistoryItem item, int index) {
-    final identity = item.bvid.isNotEmpty
-        ? item.bvid
-        : (item.seasonId > 0 ? 'pgc_${item.seasonId}_${item.epId}' : 'history.$index');
+    final identity = _identityFor(item, index);
     return _focusNodes.putIfAbsent(identity, () => FocusNode(debugLabel: 'HistoryRow_$identity'));
+  }
+
+  Future<void> _loadMore(List<UserHistoryItem> baseItems) async {
+    if (_isLoadingMore || !_hasMore) return;
+    final allItems = [...baseItems, ..._extraItems];
+    if (allItems.isEmpty) return;
+    final viewAt = _nextViewAt > 0 ? _nextViewAt : allItems.last.viewAt;
+    if (viewAt <= 0) {
+      _hasMore = false;
+      return;
+    }
+    setState(() => _isLoadingMore = true);
+    try {
+      final repo = ref.read(userRepositoryProvider);
+      final page = await repo.fetchHistoryPage(max: _nextMax, viewAt: viewAt);
+      if (!mounted) return;
+      final existingKeys = {
+        for (final item in allItems)
+          '${item.bvid}_${item.seasonId}_${item.epId}_${item.viewAt}',
+      };
+      final appended = page.items.where((item) {
+        final key = '${item.bvid}_${item.seasonId}_${item.epId}_${item.viewAt}';
+        return existingKeys.add(key);
+      }).toList();
+      setState(() {
+        _extraItems.addAll(appended);
+        _nextMax = page.nextMax;
+        _nextViewAt = page.nextViewAt;
+        _hasMore = page.hasMore && appended.isNotEmpty;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      debugPrint('[TvHistoryTab] 加载更多观看历史失败: $e');
+      if (mounted) {
+        setState(() {
+          _isLoadingMore = false;
+          _hasMore = false;
+        });
+      }
+    }
   }
 
   @override
@@ -53,11 +104,14 @@ class _TvHistoryTabState extends ConsumerState<TvHistoryTab> {
         if (items.isEmpty) {
           return const TvEmptyView(message: '暂无观看历史记录');
         }
+        final combinedItems = _extraItems.isEmpty ? items : [...items, ..._extraItems];
 
         return _HistoryList(
-          items: items,
+          items: combinedItems,
           state: _listState,
+          identityForItem: _identityFor,
           nodeForItem: _focusNodeFor,
+          onNearEnd: () => _loadMore(items),
           onSelect: (item) {
             TvMediaDispatcher.open<void>(
               context,
@@ -76,13 +130,17 @@ class _HistoryList extends StatelessWidget {
   const _HistoryList({
     required this.items,
     required this.state,
+    required this.identityForItem,
     required this.nodeForItem,
+    required this.onNearEnd,
     required this.onSelect,
   });
 
   final List<UserHistoryItem> items;
   final TvLazyListState state;
+  final String Function(UserHistoryItem item, int index) identityForItem;
   final FocusNode Function(UserHistoryItem item, int index) nodeForItem;
+  final VoidCallback onNearEnd;
   final ValueChanged<UserHistoryItem> onSelect;
 
   @override
@@ -91,20 +149,29 @@ class _HistoryList extends StatelessWidget {
       state: state,
       focusGroupKey: 'user.history.list',
       memoryKey: 'user.history.list',
+      focusAlignment: TvLazyFocusAlignment.start,
+      cacheExtent: 640,
       itemCount: items.length,
-      spacing: 10,
-      contentPadding: const EdgeInsets.fromLTRB(6, 4, 6, 18),
+      spacing: 22,
+      contentPadding: const EdgeInsets.fromLTRB(6, 10, 6, 24),
       itemBuilder: (context, index) {
         final item = items[index];
+        final identity = identityForItem(item, index);
         final progressRatio = item.duration > 0
             ? (item.progress / item.duration).clamp(0.0, 1.0)
             : 0.0;
         return _HistoryRow(
-          key: ValueKey(item.bvid.isNotEmpty ? item.bvid : 'history.roster.$index'),
+          key: ValueKey('history.$identity'),
+          stableKey: 'user.history.$identity',
           item: item,
           progress: progressRatio,
           focusNode: nodeForItem(item, index),
           autofocus: false,
+          onFocused: () {
+            if (index >= items.length - 5) {
+              onNearEnd();
+            }
+          },
           onSelect: () => onSelect(item),
         );
       },
@@ -115,17 +182,21 @@ class _HistoryList extends StatelessWidget {
 class _HistoryRow extends StatelessWidget {
   const _HistoryRow({
     super.key,
+    required this.stableKey,
     required this.item,
     required this.progress,
     required this.focusNode,
     required this.autofocus,
+    required this.onFocused,
     required this.onSelect,
   });
 
+  final String stableKey;
   final UserHistoryItem item;
   final double progress;
   final FocusNode focusNode;
   final bool autofocus;
+  final VoidCallback onFocused;
   final VoidCallback onSelect;
 
   @override
@@ -142,13 +213,16 @@ class _HistoryRow extends StatelessWidget {
     ].join('，');
 
     return TvMaterialInteractiveSurface(
-      stableKey: 'user.history.${item.bvid}',
+      stableKey: stableKey,
       focusNode: focusNode,
       autofocus: autofocus,
+      onFocusChange: (focused) {
+        if (focused) onFocused();
+      },
       onClick: onSelect,
       semanticLabel: semanticsLabel,
       padding: const EdgeInsets.all(7),
-      style: TvCardDefaults.style(theme),
+      style: TvCardDefaults.style(theme, focusScale: 1.015),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [

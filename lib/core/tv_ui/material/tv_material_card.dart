@@ -6,7 +6,10 @@ import 'tv_material_surface.dart';
 import 'tv_material_theme.dart';
 
 abstract final class TvCardDefaults {
-  static TvMaterialInteractiveStyle style(TvMaterialThemeData theme) {
+  static TvMaterialInteractiveStyle style(
+    TvMaterialThemeData theme, {
+    double? focusScale,
+  }) {
     final base = TvSurfaceDefaults.colors(theme);
     return TvMaterialInteractiveStyle(
       containerColor: base.containerColor,
@@ -23,7 +26,7 @@ abstract final class TvCardDefaults {
       focusedBorder: base.focusedBorder,
       selectedBorder: base.selectedBorder,
       shape: theme.shapes.large,
-      focusScale: theme.focusScale,
+      focusScale: focusScale ?? theme.focusScale,
       pressedScale: theme.pressedScale,
       glowBlur: theme.focusGlowBlur,
       glowAlpha: theme.focusGlowAlpha,

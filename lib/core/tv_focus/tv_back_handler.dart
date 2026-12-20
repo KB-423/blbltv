@@ -30,6 +30,24 @@ class TvBackDispatcher extends ChangeNotifier {
 
   final List<_BackHandlerEntry> _entries = [];
   int _registrationOrder = 0;
+  DateTime? _suppressTrailingSystemBackUntil;
+
+  /// 当模态路由在 KeyDownEvent(goBack) 已消费本次返回并弹栈时，
+  /// 抑制紧随其后的 Android KEYCODE_BACK ACTION_UP 触发的系统级重复 popRoute，
+  /// 避免按一次遥控器返回键同时关闭右侧浮层和底层控制浮层。
+  void suppressTrailingSystemBack([
+    Duration window = const Duration(milliseconds: 280),
+  ]) {
+    _suppressTrailingSystemBackUntil = DateTime.now().add(window);
+  }
+
+  /// 若当前处于刚刚由模态按键屏障消费后的系统返回抑制窗口内，则消费并返回 true。
+  bool consumeSuppressedSystemBack() {
+    final until = _suppressTrailingSystemBackUntil;
+    if (until == null) return false;
+    _suppressTrailingSystemBackUntil = null;
+    return DateTime.now().isBefore(until);
+  }
 
   String? get activeScopeKey => TvFocusRuntime.current?.activeScopeKey;
 
@@ -63,7 +81,7 @@ class TvBackDispatcher extends ChangeNotifier {
 
   @visibleForTesting
   void resetDebounceForTest() {
-    // v2 不再使用全局防抖修正分层返回错误。
+    _suppressTrailingSystemBackUntil = null;
   }
 
   void _register(_BackHandlerEntry entry) {
@@ -356,6 +374,9 @@ class _TvBackRootState extends State<TvBackRoot> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
           widget.onNativePop?.call();
+          return;
+        }
+        if (TvBackDispatcher.instance.consumeSuppressedSystemBack()) {
           return;
         }
         if (TvBackDispatcher.instance.handleTopBack(

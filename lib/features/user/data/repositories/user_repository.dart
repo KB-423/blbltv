@@ -89,8 +89,9 @@ class UserRepository {
     }
   }
 
-  /// 获取用户播放历史记录
-  Future<List<UserHistoryItem>> fetchHistory({
+  /// 获取用户播放历史记录（带游标分页信息）
+  Future<({List<UserHistoryItem> items, int nextMax, int nextViewAt, bool hasMore})>
+      fetchHistoryPage({
     int max = 0,
     int viewAt = 0,
   }) async {
@@ -107,8 +108,10 @@ class UserRepository {
 
       final data = res.data;
       if (data != null && data['code'] == 0 && data['data'] != null) {
-        final list = data['data']['list'] as List<dynamic>? ?? [];
-        return list
+        final payload = data['data'] as Map<String, dynamic>;
+        final cursor = payload['cursor'] as Map<String, dynamic>?;
+        final list = payload['list'] as List<dynamic>? ?? [];
+        final items = list
             .whereType<Map<String, dynamic>>()
             .map((e) => UserHistoryItem.fromJson(e))
             .where(
@@ -117,6 +120,17 @@ class UserRepository {
                   (item.business == 'pgc' && item.seasonId > 0),
             )
             .toList();
+        final nextMax = (cursor?['max'] as num?)?.toInt() ?? 0;
+        final nextViewAt =
+            (cursor?['view_at'] as num?)?.toInt() ??
+            (items.isNotEmpty ? items.last.viewAt : 0);
+        final hasMore = list.isNotEmpty && nextViewAt > 0 && nextViewAt != viewAt;
+        return (
+          items: items,
+          nextMax: nextMax,
+          nextViewAt: nextViewAt,
+          hasMore: hasMore,
+        );
       }
 
       if (data?['code'] == -101) {
@@ -128,6 +142,15 @@ class UserRepository {
       debugPrint('[UserRepository] 获取历史记录失败: $e');
       rethrow;
     }
+  }
+
+  /// 获取用户播放历史记录
+  Future<List<UserHistoryItem>> fetchHistory({
+    int max = 0,
+    int viewAt = 0,
+  }) async {
+    final page = await fetchHistoryPage(max: max, viewAt: viewAt);
+    return page.items;
   }
 
   /// 获取用户创建的收藏夹列表

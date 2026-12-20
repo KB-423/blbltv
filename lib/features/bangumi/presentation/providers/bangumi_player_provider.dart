@@ -187,13 +187,26 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final (seasonTitle, episodes) =
-          await _bangumiRepository.fetchSeasonEpisodes(seasonId);
+      final content =
+          await _bangumiRepository.fetchSeasonPlayableContent(seasonId);
       if (_isDisposed) return;
 
+      final episodes = content.episodes;
       if (episodes.isEmpty) {
-        throw Exception('该番剧暂无可播放剧集');
+        final pubHint = content.pubTimeShow.isNotEmpty
+            ? '（${content.pubTimeShow}）'
+            : '';
+        state = state.copyWith(
+          seasonTitle: content.seasonTitle,
+          isLoading: false,
+          error: '该作品正片尚未上线$pubHint，暂无可播放内容',
+        );
+        return;
       }
+
+      final displaySeasonTitle = content.isTrailerOnly
+          ? '${content.seasonTitle}（正片${content.pubTimeShow.isNotEmpty ? content.pubTimeShow : '未上线'} · 仅预告）'
+          : content.seasonTitle;
 
       // 优先定位外部指定的 epId，否则自动恢复上次观看的集数与播放进度
       var validIndex = targetEpIndex.clamp(0, episodes.length - 1).toInt();
@@ -220,7 +233,7 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
       }
 
       state = state.copyWith(
-        seasonTitle: seasonTitle,
+        seasonTitle: displaySeasonTitle,
         episodes: episodes,
         currentEpIndex: validIndex,
       );

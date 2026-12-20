@@ -235,17 +235,21 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
     }
   }
 
-  /// 规划 3 秒停留自动切换视频（若用户在当前卡片停留满 3 秒无操作，自动切播该视频）
+  /// 规划 3 秒停留自动切换视频（按 bvid 绑定，防止期间队列头部截断导致错播其他项）
   void scheduleHoverPlay(int index) {
     _hoverPlayTimer?.cancel();
     if (index < 0 || index == _currentIndex) return;
+    final initialVideos = ref.read(homeFeedProvider).videos;
+    if (index >= initialVideos.length) return;
+    final targetBvid = initialVideos[index].bvid;
 
     _hoverPlayTimer = Timer(const Duration(seconds: 3), () {
       if (!_isDisposed && ref.mounted) {
         final videos = ref.read(homeFeedProvider).videos;
-        if (index < videos.length) {
+        final resolvedIndex = videos.indexWhere((v) => v.bvid == targetBvid);
+        if (resolvedIndex >= 0) {
           // 停留触发的自动切播不重置 5 秒隐藏倒计时
-          playAt(index, resetIdle: false);
+          playAt(resolvedIndex, resetIdle: false);
         }
       }
     });
@@ -275,7 +279,7 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
       showControls: false,
     );
     if (_currentIndex > 0) {
-      ref.read(topBarDisplayModeProvider.notifier).showCompact();
+      ref.read(topBarDisplayModeProvider.notifier).hide();
     } else {
       ref.read(topBarDisplayModeProvider.notifier).showFull();
     }
@@ -487,49 +491,17 @@ class RecommendPlayerNotifier extends Notifier<RecommendPlayerState> {
     }
   }
 
-  /// 异步并行加载当前视频的合集、UP主作品、相关推荐与点赞
+  /// 异步加载当前视频在线人数（合集、UP主作品、相关推荐与互动状态统一由 ugcVideoCompanionProvider 单源维护）
   void _loadExtraDetails(VideoItemModel video) {
-    // 1. 在线人数
     _playerRepository
         .fetchOnlineTotal(bvid: video.bvid, cid: video.cid)
         .then((total) {
       if (!_isDisposed && ref.mounted) {
         state = state.copyWith(onlineCount: total);
       }
-    }).catchError((_) {});
-
-    // 2. 点赞状态
-    _playerRepository.fetchHasLike(video.bvid).then((hasLike) {
-      if (!_isDisposed && ref.mounted) {
-        state = state.copyWith(hasLike: hasLike);
-      }
-    }).catchError((_) {});
-
-    // 3. 完整详情（包括 ugc_season 合集）
-    _playerRepository.fetchFullVideoDetail(video.bvid).then((detail) {
-      if (!_isDisposed && ref.mounted) {
-        state = state.copyWith(
-          ugcSeason: detail.ugcSeason,
-        );
-        // 4. UP主作品 (根据 owner.mid)
-        if (detail.owner != null && detail.owner!.mid > 0) {
-          _playerRepository
-              .fetchUpWorks(mid: detail.owner!.mid)
-              .then((upWorks) {
-            if (!_isDisposed && ref.mounted) {
-              state = state.copyWith(upWorks: upWorks);
-            }
-          }).catchError((_) {});
-        }
-      }
-    }).catchError((_) {});
-
-    // 5. 相关推荐
-    _playerRepository.fetchRelatedVideos(video.bvid).then((related) {
-      if (!_isDisposed && ref.mounted) {
-        state = state.copyWith(relatedVideos: related);
-      }
-    }).catchError((_) {});
+    }).catchError((Object e) {
+      debugPrint('[RecommendPlayer] 获取在线人数异常: $e');
+    });
   }
 
   /// 初始化/激活全局单例 Player 引擎与会话

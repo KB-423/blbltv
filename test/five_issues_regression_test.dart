@@ -209,5 +209,73 @@ void main() {
         expect(adapter.segCalls, 2);
       },
     );
+
+    testWidgets(
+      'Holding Left at 00:00 on progress bar keeps focus locked on ugc.progress.bar',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: TvFocusRoot(
+                child: Scaffold(
+                  body: TvUgcPlayer(
+                    data: const TvUgcPlayerData(
+                      bvid: 'BV1leftlock',
+                      cid: 102,
+                      title: '零点左键锁焦测试',
+                      isPlaying: true,
+                      isLoading: false,
+                      isBuffering: false,
+                      position: Duration.zero,
+                      duration: Duration(seconds: 300),
+                    ),
+                    actions: TvUgcPlayerActions(
+                      onPlay: () {},
+                      onPause: () {},
+                      onSeekTo: (_) {},
+                      onSeekBySeconds: (_) {},
+                      onSelectQuality: (_) {},
+                      onSelectSpeed: (_) {},
+                      onSelectPlayMode: (_) {},
+                      onSelectVideo: (_) {},
+                    ),
+                    renderVideoViewport: false,
+                    initialShowControls: true,
+                    autoLoadCompanion: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(TvFocusRuntime.current?.currentTargetKey, 'ugc.progress.bar');
+
+        // Repeatedly hold Left at 00:00: focus must never escape ugc.progress.bar.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(TvFocusRuntime.current?.currentTargetKey, 'ugc.progress.bar');
+      },
+    );
+
+    test(
+      'TvBackDispatcher suppresses trailing system back after modal KeyDown pop',
+      () {
+        TvBackDispatcher.instance.resetDebounceForTest();
+        expect(TvBackDispatcher.instance.consumeSuppressedSystemBack(), isFalse);
+
+        TvBackDispatcher.instance.suppressTrailingSystemBack(
+          const Duration(milliseconds: 280),
+        );
+        // First trailing system pop is suppressed and consumed.
+        expect(TvBackDispatcher.instance.consumeSuppressedSystemBack(), isTrue);
+        // Subsequent genuine Back press is NOT suppressed.
+        expect(TvBackDispatcher.instance.consumeSuppressedSystemBack(), isFalse);
+      },
+    );
   });
 }

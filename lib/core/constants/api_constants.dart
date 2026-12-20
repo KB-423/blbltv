@@ -20,6 +20,7 @@ class ApiConstants {
   static const String recommendFeedWeb = '/x/web-interface/index/top/feed/rcmd';
   static const String popularVideos = '/x/web-interface/popular';
   static const String navUserInfo = '/x/web-interface/nav';
+  static const String splashBrandList = '$appBaseUrl/x/v2/splash/brand/list';
 
   // 视频相关
   static const String videoDetail = '/x/web-interface/view';

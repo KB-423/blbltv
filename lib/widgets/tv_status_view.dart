@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/tv_design_system.dart';
 import '../core/tv_ui/tv_ui.dart';
+import '../core/utils/tv_error_message_formatter.dart';
 
 /// TV loading state with a quiet ambient surface.
 class TvLoadingView extends StatelessWidget {
@@ -50,12 +51,13 @@ class TvErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = TvDesignSystem.of(context);
+    final formatted = TvErrorMessageFormatter.format(error);
     return Center(
       child: _StatusPanel(
-        icon: Icons.wifi_off_rounded,
+        icon: formatted.icon,
         iconColor: tokens.danger,
-        title: '内容暂时不可用',
-        message: error,
+        title: formatted.title,
+        message: formatted.message,
         action: TvButton(
           stableKey: 'status.error.retry',
           autofocus: true,

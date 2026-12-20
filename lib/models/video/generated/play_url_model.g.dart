@@ -11,6 +11,8 @@ _VideoQualityItem _$VideoQualityItemFromJson(Map<String, dynamic> json) =>
       qn: (json['qn'] as num).toInt(),
       desc: json['desc'] as String,
       isHardwareSupported: json['isHardwareSupported'] as bool? ?? true,
+      isStreamAvailable: json['isStreamAvailable'] as bool? ?? true,
+      frameRate: (json['frameRate'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$VideoQualityItemToJson(_VideoQualityItem instance) =>
@@ -18,6 +20,8 @@ Map<String, dynamic> _$VideoQualityItemToJson(_VideoQualityItem instance) =>
       'qn': instance.qn,
       'desc': instance.desc,
       'isHardwareSupported': instance.isHardwareSupported,
+      'isStreamAvailable': instance.isStreamAvailable,
+      'frameRate': instance.frameRate,
     };
 
 _VideoPlayInfo _$VideoPlayInfoFromJson(Map<String, dynamic> json) =>

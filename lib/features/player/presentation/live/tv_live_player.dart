@@ -75,6 +75,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   bool _hasModalRouteOpen = false;
   TvModalOverlayRoute<void>? _activeModalRoute;
   String? _overlayReturnFocusKey;
+  FocusNode? _lastOverlayFocusNode;
 
   FocusNode get _canvasNode =>
       widget.canvasFocusNode ?? (_ownedCanvasNode ??= FocusNode(debugLabel: 'TvLivePlayerCanvas'));
@@ -102,16 +103,42 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    FocusManager.instance.addListener(_handleOverlayFocusActivity);
+  }
+
+  @override
+  void didUpdateWidget(TvLivePlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isPlaying != widget.isPlaying) {
+      if (widget.isPlaying && _showControls && !_hasModalRouteOpen) {
+        _resetAutoHideTimer();
+      } else if (!widget.isPlaying) {
+        _autoHideTimer?.cancel();
+      }
+    }
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+    FocusManager.instance.removeListener(_handleOverlayFocusActivity);
     _autoHideTimer?.cancel();
     _dismissActiveModalRoute();
     _firstControlNode.dispose();
     _ownedCanvasNode?.dispose();
     super.dispose();
+  }
+
+  void _handleOverlayFocusActivity() {
+    if (!mounted || !_showControls || _hasModalRouteOpen) {
+      _lastOverlayFocusNode = null;
+      return;
+    }
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null && !identical(primary, _lastOverlayFocusNode)) {
+      _lastOverlayFocusNode = primary;
+      _resetAutoHideTimer();
+    }
   }
 
   void _dismissActiveModalRoute() {
@@ -138,6 +165,14 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
         _openControls();
       }
       return true;
+    }
+    if (_showControls &&
+        !_hasModalRouteOpen &&
+        (event is KeyDownEvent || event is KeyRepeatEvent) &&
+        event.logicalKey != LogicalKeyboardKey.audioVolumeUp &&
+        event.logicalKey != LogicalKeyboardKey.audioVolumeDown &&
+        event.logicalKey != LogicalKeyboardKey.audioVolumeMute) {
+      _resetAutoHideTimer();
     }
     return false;
   }
@@ -371,9 +406,9 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
 
   void _resetAutoHideTimer() {
     _autoHideTimer?.cancel();
-    if (!_showControls) return;
+    if (!_showControls || _hasModalRouteOpen || !widget.isPlaying) return;
     _autoHideTimer = Timer(const Duration(seconds: 5), () {
-      if (mounted && _showControls && !_hasModalRouteOpen) {
+      if (mounted && _showControls && !_hasModalRouteOpen && widget.isPlaying) {
         _closeAllOverlays();
       }
     });

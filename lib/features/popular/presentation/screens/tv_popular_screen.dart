@@ -55,8 +55,13 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.contextMenu ||
             event.logicalKey == LogicalKeyboardKey.keyF)) {
-      ref.read(popularPlayerProvider.notifier).toggleControls();
-      return true;
+      final playerState = ref.read(popularPlayerProvider);
+      // 仅在导轨浏览态由外层壳拉起控制层；纯享态与控制浮层态统一交由 TvUgcPlayer 单点接管
+      if (!playerState.isPurePlayback && !playerState.showControls) {
+        ref.read(popularPlayerProvider.notifier).openControls();
+        return true;
+      }
+      return false;
     }
     return false;
   }

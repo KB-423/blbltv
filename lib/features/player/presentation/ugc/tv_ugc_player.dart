@@ -80,6 +80,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   TvUgcRightSheetKind? _activeRightSheet;
   bool _showShareQr = false;
   String? _overlayReturnFocusKey;
+  FocusNode? _lastOverlayFocusNode;
 
   // 长按 OK 2x 倍速播放状态
   Timer? _boostHoldTimer;
@@ -99,6 +100,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     _dataNotifier = ValueNotifier<TvUgcPlayerData>(widget.data);
     _showControls = widget.initialShowControls;
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    FocusManager.instance.addListener(_handleOverlayFocusActivity);
     if (_showControls) {
       _resetAutoHideTimer();
     }
@@ -119,7 +121,19 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       _autoHideTimer?.cancel();
       _activeRightSheet = null;
       _showShareQr = false;
-      _dismissActiveModalRoute(restoreControls: false);
+      _dismissActiveModalRoute(restoreControls: _showControls);
+      if (_showControls && widget.data.isPlaying) {
+        _resetAutoHideTimer();
+      }
+    } else if (oldWidget.data.isPlaying != widget.data.isPlaying) {
+      if (widget.data.isPlaying &&
+          _showControls &&
+          _activeRightSheet == null &&
+          !_showShareQr) {
+        _resetAutoHideTimer();
+      } else if (!widget.data.isPlaying) {
+        _autoHideTimer?.cancel();
+      }
     }
     if (!widget.active && _hasAnyOverlay) {
       _closeAllOverlays(requestCanvasFocus: false);
@@ -129,12 +143,26 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+    FocusManager.instance.removeListener(_handleOverlayFocusActivity);
     _autoHideTimer?.cancel();
     _endSpeedBoost(restore: false);
     _dismissActiveModalRoute(restoreControls: false);
     _dataNotifier.dispose();
     _ownedCanvasFocusNode?.dispose();
     super.dispose();
+  }
+
+  void _handleOverlayFocusActivity() {
+    if (!mounted || !widget.active) return;
+    if (!_showControls || _activeRightSheet != null || _showShareQr) {
+      _lastOverlayFocusNode = null;
+      return;
+    }
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null && !identical(primary, _lastOverlayFocusNode)) {
+      _lastOverlayFocusNode = primary;
+      _resetAutoHideTimer();
+    }
   }
 
   void _dismissActiveModalRoute({required bool restoreControls}) {
@@ -211,6 +239,18 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
         _openControlsOverlay();
       }
       return true;
+    }
+
+    // 浮层可见期间，任意遥控器按键（方向键移动焦点、确认、长按等）均立即续期 5 秒自动隐藏定时器，
+    // 彻底杜绝用户在浮层中移动焦点时中途突然自动隐藏。
+    if (_showControls &&
+        _activeRightSheet == null &&
+        !_showShareQr &&
+        (event is KeyDownEvent || event is KeyRepeatEvent) &&
+        event.logicalKey != LogicalKeyboardKey.audioVolumeUp &&
+        event.logicalKey != LogicalKeyboardKey.audioVolumeDown &&
+        event.logicalKey != LogicalKeyboardKey.audioVolumeMute) {
+      _resetAutoHideTimer();
     }
     return false;
   }

@@ -222,7 +222,7 @@ return $default(_that.roomId,_that.title,_that.uname,_that.cover,_that.onlineCou
 
 
 class _LivePlayerState implements LivePlayerState {
-  const _LivePlayerState({required this.roomId, this.title = '', this.uname = '', this.cover = '', this.onlineCount = '', this.isLoading = true, this.isPlaying = false, this.isBuffering = false, this.error, this.streamUrl = '', this.showControls = true});
+  const _LivePlayerState({required this.roomId, this.title = '', this.uname = '', this.cover = '', this.onlineCount = '', this.isLoading = true, this.isPlaying = false, this.isBuffering = false, this.error, this.streamUrl = '', this.showControls = false});
   
 
 @override final  int roomId;

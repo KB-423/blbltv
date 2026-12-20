@@ -238,5 +238,16 @@ void main() {
       final selected4k = await playerRepository.selectBestCodecTrack(tracks4k, 120);
       expect(selected4k?['codecid'], 12);
     });
+
+    test('selectBestCodecTrack avoids HEVC for non-8-aligned heights like 1920x1076 (BV1dsHL6oEQN)', () async {
+      final tracks = [
+        {'id': 80, 'codecid': 12, 'codecs': 'hvc1.1.6.L120.90', 'width': 1920, 'height': 1076, 'bandwidth': 2600000},
+        {'id': 80, 'codecid': 13, 'codecs': 'av01.0.08M.08', 'width': 1920, 'height': 1076, 'bandwidth': 2400000},
+        {'id': 80, 'codecid': 7, 'codecs': 'avc1.640033', 'width': 1920, 'height': 1076, 'bandwidth': 3100000},
+      ];
+      final selected = await playerRepository.selectBestCodecTrack(tracks, 80);
+      expect(selected?['codecid'], 7);
+      expect(selected?['codecs'], 'avc1.640033');
+    });
   });
 }

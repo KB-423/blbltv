@@ -31,6 +31,7 @@ class TvFocusGroup extends StatefulWidget {
   final TvFocusId? Function(TraversalDirection direction)? onExit;
   final bool enabled;
   final double? pivotAlignment;
+  final double pivotLeadingPadding;
   final TvFocusMaterializeItemCallback? onMaterializeItem;
   final String? debugLabel;
   final Widget child;
@@ -56,15 +57,14 @@ class TvFocusGroup extends StatefulWidget {
     this.onExit,
     this.enabled = true,
     this.pivotAlignment,
+    this.pivotLeadingPadding = 0.0,
     this.onMaterializeItem,
     this.debugLabel,
     required this.child,
   });
 
   static TvFocusGroupController? maybeOf(BuildContext context) {
-    return context
-        .dependOnInheritedWidgetOfExactType<_TvFocusGroupInherited>()
-        ?.group;
+    return TvFocusGroupInherited.maybeOf(context);
   }
 
   @override
@@ -99,6 +99,9 @@ class _TvFocusGroupState extends State<TvFocusGroup>
 
   @override
   double? get focusPivotAlignment => widget.pivotAlignment;
+
+  @override
+  double get focusPivotLeadingPadding => widget.pivotLeadingPadding;
 
   @override
   TvEnterBehavior get focusEnterBehavior => widget.enter;
@@ -246,7 +249,7 @@ class _TvFocusGroupState extends State<TvFocusGroup>
 
   @override
   Widget build(BuildContext context) {
-    return _TvFocusGroupInherited(
+    return TvFocusGroupInherited(
       group: this,
       child: Focus(
         focusNode: _groupNode,
@@ -260,17 +263,6 @@ class _TvFocusGroupState extends State<TvFocusGroup>
         ),
       ),
     );
-  }
-}
-
-class _TvFocusGroupInherited extends InheritedWidget {
-  final TvFocusGroupController group;
-
-  const _TvFocusGroupInherited({required this.group, required super.child});
-
-  @override
-  bool updateShouldNotify(_TvFocusGroupInherited oldWidget) {
-    return !identical(group, oldWidget.group);
   }
 }
 

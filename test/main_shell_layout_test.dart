@@ -394,25 +394,25 @@ void main() {
         findsNothing,
       );
 
-      // 先落焦「推荐」，切换 compact 后必须保持同一 FocusNode。
+      // 先落焦「推荐」，切换到沉浸态后顶栏完全收起（零透明占位），但顶层悬浮状态区（头像+时钟）保留并缩小
       TvFocusCoordinator.instance.focusTo(TvFocusId.navRecommend);
       await tester.pump();
       await tester.pump();
-      final focusedBeforeCompact = FocusManager.instance.primaryFocus;
-      expect(focusedBeforeCompact, isNotNull);
+      final focusedBeforeImmersive = FocusManager.instance.primaryFocus;
+      expect(focusedBeforeImmersive, isNotNull);
 
-      container.read(topBarDisplayModeProvider.notifier).showCompact();
+      container.read(topBarDisplayModeProvider.notifier).hide();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(TvTopHeader), findsOneWidget);
+      expect(find.byType(TvTopHeader), findsNothing);
       expect(find.byType(TvCategoryBar), findsNothing);
-      expect(find.text('BILI TV'), findsNothing);
-      // 缩略态下左侧主导航与工具按钮在动画下收起（opacity = 0），仅保留右侧头像与时间
-      final navOpacity = tester.widget<AnimatedOpacity>(
-        find.descendant(of: find.byType(TvTopHeader), matching: find.byType(AnimatedOpacity)),
+      expect(find.byType(TvShellStatusOverlay), findsOneWidget);
+      final statusOverlay = tester.widget<TvShellStatusOverlay>(
+        find.byType(TvShellStatusOverlay),
       );
-      expect(navOpacity.opacity, 0.0);
+      expect(statusOverlay.isImmersive, isTrue);
+      expect(statusOverlay.visible, isTrue);
       expect(find.byKey(const Key('home_child_content')), findsOneWidget);
 
       // 恢复展开后可立即重落焦同一 FocusNode
@@ -420,10 +420,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       TvFocusCoordinator.instance.focusTo(TvFocusId.navRecommend);
       await tester.pump();
-      expect(FocusManager.instance.primaryFocus, same(focusedBeforeCompact));
-      expect(focusedBeforeCompact!.hasFocus, isTrue);
+      expect(FocusManager.instance.primaryFocus, same(focusedBeforeImmersive));
+      expect(focusedBeforeImmersive!.hasFocus, isTrue);
 
-      // hidden 才卸载命令栏，页面内容保持挂载。
+      // 再次隐藏确认命令栏完全收起、页面内容保持挂载
       container.read(topBarDisplayModeProvider.notifier).hide();
       await tester.pump(const Duration(milliseconds: 300));
 

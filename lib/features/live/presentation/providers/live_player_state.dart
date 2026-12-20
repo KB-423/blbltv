@@ -15,6 +15,6 @@ abstract class LivePlayerState with _$LivePlayerState {
     @Default(false) bool isBuffering,
     String? error,
     @Default('') String streamUrl,
-    @Default(true) bool showControls,
+    @Default(false) bool showControls,
   }) = _LivePlayerState;
 }

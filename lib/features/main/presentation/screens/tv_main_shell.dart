@@ -166,9 +166,35 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
     final tokens = TvDesignSystem.of(context);
     final displayMode = ref.watch(topBarDisplayModeProvider);
     final bgState = ref.watch(shellBackgroundProvider);
-    final isHidden = displayMode == TopBarDisplayMode.hidden;
+    final currentPath = widget.state.matchedLocation;
+    final isHome = currentPath == RoutePaths.home || currentPath == RoutePaths.initial;
+    final isPopular = currentPath == RoutePaths.popular;
+    final supportsImmersiveShell = isHome || isPopular;
+    // 只有播放器占据全屏的页面（推荐/热门）才支持沉浸态：
+    // - index == 0 非沉浸（顶栏完整显示）
+    // - index >= 1 / 纯享播放 / 播放控制浮层 沉浸（顶栏完全收起 height=0，零透明占位遮挡）
+    // - 番剧/影视/直播/频道/动态/我的/搜索等非全屏播放器页始终非沉浸（顶栏恒显）
+    final homePlayerOverlay = isHome
+        ? ref.watch(
+            recommendPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)),
+          )
+        : (false, false);
+    final popularPlayerOverlay = isPopular
+        ? ref.watch(
+            popularPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)),
+          )
+        : (false, false);
+    final (isPurePlayback, showControls) = isHome ? homePlayerOverlay : popularPlayerOverlay;
+    final isPlaybackImmersive = supportsImmersiveShell && (isPurePlayback || showControls);
+    final isHidden =
+        supportsImmersiveShell &&
+        (isPlaybackImmersive ||
+            displayMode == TopBarDisplayMode.hidden ||
+            displayMode == TopBarDisplayMode.compact);
+    // 右上角头像+时钟与播放器浮层保持完全一致的显隐生命周期：
+    // 纯享播放且无控制浮层时淡出隐藏；其余状态（非沉浸、沉浸导轨、控制浮层展开）可见。
+    final showStatusOverlay = !(supportsImmersiveShell && isPurePlayback && !showControls);
     final motionMedium = resolveTvMotion(context, tokens.motionMedium);
-    // full/compact 使用同一高度，避免内容获焦切换模式时推动下方布局。
     final headerHeight = isHidden ? 0.0 : 64.0;
 
     return TvBackRoot(
@@ -201,17 +227,20 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 命令栏使用明确高度，避免 AnimatedSize 在自身布局阶段回写。
                   AnimatedContainer(
                     duration: motionMedium,
                     curve: tokens.enterCurve,
                     height: headerHeight,
                     child: ClipRect(
+                      clipBehavior: isHidden ? Clip.hardEdge : Clip.none,
                       child: Offstage(
                         offstage: isHidden,
                         child: ExcludeFocus(
                           excluding: isHidden,
-                          child: TvTopHeader(currentPath: widget.state.matchedLocation),
+                          child: TvTopHeader(
+                            currentPath: widget.state.matchedLocation,
+                            includeStatusOverlay: false,
+                          ),
                         ),
                       ),
                     ),
@@ -221,6 +250,18 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
                     child: TvFocusGroup(stableKey: 'shell.content', child: widget.child),
                   ),
                 ],
+              ),
+            ),
+
+            // ================= 3. 顶层悬浮状态区（头像 + 时钟，零布局占位） =================
+            Positioned(
+              top: 0,
+              right: 0,
+              height: 64,
+              child: TvShellStatusOverlay(
+                currentPath: widget.state.matchedLocation,
+                isImmersive: isHidden,
+                visible: showStatusOverlay,
               ),
             ),
           ],

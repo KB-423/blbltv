@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
 import 'core/services/codec_capability_service.dart';
 import 'core/services/display_capability_service.dart';
+import 'core/services/splash_preload_service.dart';
 import 'core/services/tv_focus_tracker.dart';
 import 'core/services/tv_ime_service.dart';
 import 'core/services/tv_log_service.dart';
@@ -45,6 +48,7 @@ class _BiliTvBootstrapState extends State<_BiliTvBootstrap> {
   static const _minimumSplashDuration = Duration(milliseconds: 1200);
 
   _BootstrapDependencies? _dependencies;
+  PreloadedSplashConfig? _preloadedSplash;
   Object? _error;
   bool _initializing = false;
 
@@ -75,6 +79,12 @@ class _BiliTvBootstrapState extends State<_BiliTvBootstrap> {
       PaintingBinding.instance.imageCache.maximumSizeBytes = 80 * 1024 * 1024;
 
       final storage = await storageFuture;
+      final cachedSplash = SplashPreloadService.loadValidCached(storage);
+      if (mounted && cachedSplash != null) {
+        setState(() {
+          _preloadedSplash = cachedSplash;
+        });
+      }
       final display = await displayFuture;
       final codec = await codecFuture;
 
@@ -139,17 +149,32 @@ class _BiliTvBootstrapState extends State<_BiliTvBootstrap> {
       theme: TvTheme.darkTheme,
       builder: (context, child) =>
           TvMaterialTheme(data: TvTheme.materialTheme, child: child ?? const SizedBox.shrink()),
-      home: const TvSplashPage(),
+      home: TvSplashPage(preloadedSplash: _preloadedSplash),
     );
   }
 }
 
 /// TV 应用入口组件
-class BiliTvApp extends ConsumerWidget {
+class BiliTvApp extends ConsumerStatefulWidget {
   const BiliTvApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BiliTvApp> createState() => _BiliTvAppState();
+}
+
+class _BiliTvAppState extends ConsumerState<BiliTvApp> {
+  @override
+  void initState() {
+    super.initState();
+    // 启动进入主界面后在后台静默预加载最新官方品牌 / 节日闪屏，供下次冷启动 0ms 渲染
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(splashPreloadServiceProvider).refreshAndPreload());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
 
     TvFocusTracker.lostFocusRecoverCallback = () {

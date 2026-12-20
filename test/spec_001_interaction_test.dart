@@ -262,11 +262,12 @@ void main() {
       // 验证 ScrollController 已居中对齐至 index=10
       final listView = tester.widget<ListView>(find.byType(ListView));
       final scrollController = listView.controller!;
+      final leadingPadding = listView.padding?.resolve(TextDirection.ltr).top ?? 0.0;
       final expectedOffset = TvCenterLockedScrollHelper.computeTargetOffset(
         controller: scrollController,
         index: 10,
         itemExtent: 98.0,
-        additionalLeadingExtent: 4.0,
+        additionalLeadingExtent: leadingPadding,
       );
       expect(expectedOffset, isNotNull);
       expect((scrollController.offset - expectedOffset!).abs(), lessThan(2.0));

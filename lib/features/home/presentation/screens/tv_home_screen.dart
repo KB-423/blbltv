@@ -55,8 +55,13 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.contextMenu ||
             event.logicalKey == LogicalKeyboardKey.keyF)) {
-      ref.read(recommendPlayerProvider.notifier).toggleControls();
-      return true;
+      final playerState = ref.read(recommendPlayerProvider);
+      // 仅在导轨浏览态由首页壳拉起控制层；纯享态与控制浮层态统一交由 TvUgcPlayer 单点接管，消除双监听冲突
+      if (!playerState.isPurePlayback && !playerState.showControls) {
+        ref.read(recommendPlayerProvider.notifier).openControls();
+        return true;
+      }
+      return false;
     }
     return false;
   }
@@ -110,6 +115,8 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
     final currentIndex = ref.watch(recommendCurrentIndexProvider);
     final notifier = ref.read(recommendPlayerProvider.notifier);
 
+    // 稿件伴随业务（合集、相关推荐、UP作品、点赞/投币/收藏/三连）统一交由 TvUgcPlayer 内置的
+    // ugcVideoCompanionProvider 单源驱动；仅当外部状态显式注入（如测试桩）时透传。
     final ugcCardGroups = <TvUgcCardGroup>[
       if (playerState.relatedVideos.isNotEmpty)
         TvUgcCardGroup(id: 'related', title: '相关推荐', items: playerState.relatedVideos),
@@ -132,10 +139,6 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
       speed: playerState.speed,
       currentQn: playerState.currentQn,
       qualities: playerState.qualities,
-      hasLike: playerState.hasLike,
-      hasDislike: playerState.hasDislike,
-      hasCoin: playerState.hasCoin,
-      hasFav: playerState.hasFav,
       ugcSeason: playerState.ugcSeason,
       playMode: switch (playerState.playMode) {
         TvPlayMode.sequence => TvUgcPlayMode.sequential,
@@ -161,11 +164,6 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
           notifier.seekBackward(seconds: -delta);
         }
       },
-      onToggleLike: notifier.toggleLike,
-      onTriple: notifier.doTriple,
-      onToggleDislike: notifier.toggleDislike,
-      onCoin: notifier.addCoin,
-      onToggleFav: notifier.toggleFavorite,
       onSelectQuality: notifier.changeQuality,
       onSelectSpeed: notifier.changeSpeed,
       onSelectPlayMode: (mode) {

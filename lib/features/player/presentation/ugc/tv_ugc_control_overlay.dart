@@ -171,7 +171,7 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
 
   String _currentQualityLabel() {
     for (final q in widget.data.qualities) {
-      if (q.qn == widget.data.currentQn) return q.desc;
+      if (q.qn == widget.data.currentQn) return q.displayLabel;
     }
     return '${widget.data.currentQn}P';
   }
@@ -454,6 +454,9 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
               Expanded(
                 child: _UgcProgressBar(
                   focusNode: _progressFocusNode,
+                  expectInitialFocus:
+                      widget.initialFocusKey == null ||
+                      widget.initialFocusKey == 'ugc.progress.bar',
                   position: data.position,
                   duration: data.duration,
                   onUserInteraction: widget.onUserInteraction,
@@ -718,6 +721,7 @@ class _CircleToPillActionButton extends StatelessWidget {
 /// 进度条组件（默认首焦：支持短按与长按平滑加速快进/快退，OK 隐藏浮层并恢复播放）
 class _UgcProgressBar extends StatefulWidget {
   final FocusNode focusNode;
+  final bool expectInitialFocus;
   final Duration position;
   final Duration duration;
   final VoidCallback onUserInteraction;
@@ -728,6 +732,7 @@ class _UgcProgressBar extends StatefulWidget {
 
   const _UgcProgressBar({
     required this.focusNode,
+    this.expectInitialFocus = true,
     required this.position,
     required this.duration,
     required this.onUserInteraction,
@@ -749,11 +754,20 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
   Timer? _holdDelayTimer;
   Timer? _holdRepeatTimer;
   LogicalKeyboardKey? _heldDirectionKey;
+  late bool _awaitingInitialFocus;
 
   @override
   void initState() {
     super.initState();
+    _awaitingInitialFocus = widget.expectInitialFocus;
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    if (_awaitingInitialFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _awaitingInitialFocus) {
+          setState(() => _awaitingInitialFocus = false);
+        }
+      });
+    }
   }
 
   @override
@@ -915,6 +929,9 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
       focusProperties: const {
         TraversalDirection.up: TvFocusRedirect.to('ugc.action.row'),
         TraversalDirection.down: TvFocusRedirect.to('ugc.function.row'),
+        // 左右方向在进度条内永久锁定，防止长按到 00:00 或片尾时焦点逃逸至其他控件
+        TraversalDirection.left: TvFocusRedirect.cancel(),
+        TraversalDirection.right: TvFocusRedirect.cancel(),
       },
       onSelect: widget.onSelect,
       onDirection: (direction) {
@@ -930,7 +947,8 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
         return false;
       },
       builder: (context, focused, _) {
-        final trackHeight = focused ? 8.0 : 4.5;
+        final effectiveFocused = focused || _awaitingInitialFocus;
+        final trackHeight = effectiveFocused ? 8.0 : 4.5;
         return SizedBox(
           height: 28,
           child: Center(
@@ -956,23 +974,23 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
                       height: trackHeight,
                       width: fillWidth,
                       decoration: BoxDecoration(
-                        color: focused ? Colors.white : tokens.accent,
+                        color: effectiveFocused ? Colors.white : tokens.accent,
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                     Positioned(
-                      left: (fillWidth - (focused ? 8 : 5)).clamp(
+                      left: (fillWidth - (effectiveFocused ? 8 : 5)).clamp(
                         0.0,
                         barWidth > 16 ? barWidth - 16 : 0.0,
                       ),
                       child: AnimatedContainer(
                         duration: resolveTvMotion(context, tokens.motionFast),
-                        width: focused ? 16 : 10,
-                        height: focused ? 16 : 10,
+                        width: effectiveFocused ? 16 : 10,
+                        height: effectiveFocused ? 16 : 10,
                         decoration: BoxDecoration(
                           color: tokens.focusFill,
                           shape: BoxShape.circle,
-                          boxShadow: focused
+                          boxShadow: effectiveFocused
                               ? [
                                   BoxShadow(
                                     color: tokens.focusRing.withValues(alpha: 0.55),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'tv_focus_geometry.dart';
@@ -1481,15 +1482,47 @@ class TvFocusRuntime
         final vertical =
             scrollable.axisDirection == AxisDirection.down ||
             scrollable.axisDirection == AxisDirection.up;
-        final pivotAlignment =
-            _groupForScrollable(scrollable)?.handle.focusPivotAlignment;
+        final groupHandle = _groupForScrollable(scrollable)?.handle;
+        final pivotAlignment = groupHandle?.focusPivotAlignment;
+        final pivotLeadingPadding = groupHandle?.focusPivotLeadingPadding ?? 0.0;
         if (pivotAlignment != null) {
-          scrollable.position.ensureVisible(
-            targetBox,
-            alignment: pivotAlignment.clamp(0.0, 1.0),
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-          );
+          if (pivotAlignment == 0.0) {
+            final revealBox = _resolveDirectSliverItemBox(
+              targetBox,
+              scrollableBox,
+            );
+            final viewport = RenderAbstractViewport.maybeOf(revealBox);
+            if (viewport != null) {
+              final revealed = viewport.getOffsetToReveal(revealBox, 0.0).offset;
+              final targetOffset = (revealed - pivotLeadingPadding)
+                  .clamp(
+                    scrollable.position.minScrollExtent,
+                    scrollable.position.maxScrollExtent,
+                  )
+                  .toDouble();
+              if ((scrollable.position.pixels - targetOffset).abs() >= 1.0) {
+                scrollable.position.animateTo(
+                  targetOffset,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                );
+              }
+            } else {
+              scrollable.position.ensureVisible(
+                revealBox,
+                alignment: 0.0,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+              );
+            }
+          } else {
+            scrollable.position.ensureVisible(
+              targetBox,
+              alignment: pivotAlignment.clamp(0.0, 1.0),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+            );
+          }
         } else {
           final needsScroll = vertical
               ? targetRect.top < viewportRect.top + 12.0 ||
@@ -1511,9 +1544,32 @@ class TvFocusRuntime
     }
   }
 
+  /// 向上查找当前 Scrollable 内部 `RenderSliverMultiBoxAdaptor` 的直接子项 RenderBox，
+  /// 确保嵌套横向列表（如影视楼层：标题 + 横向行）在顶对齐滚动时以整层顶部（含标题）为锚点，
+  /// 而不是仅对齐内层横向行。
+  RenderBox _resolveDirectSliverItemBox(
+    RenderBox targetBox,
+    RenderBox scrollableBox,
+  ) {
+    RenderObject? current = targetBox;
+    while (current != null && !identical(current, scrollableBox)) {
+      final parent = current.parent;
+      if (parent is RenderSliverMultiBoxAdaptor && current is RenderBox) {
+        return current;
+      }
+      current = parent;
+    }
+    return targetBox;
+  }
+
   _TvGroupRecord? _groupForScrollable(ScrollableState scrollable) {
     final ctx = scrollable.context;
     if (!ctx.mounted) return null;
+    final inherited = TvFocusGroupInherited.maybeOf(ctx);
+    if (inherited != null) {
+      final record = _groupsByNode[inherited.focusGroupNode];
+      if (record != null) return record;
+    }
     final focusNode = Focus.maybeOf(ctx);
     if (focusNode == null) return null;
     return _groupsByNode[focusNode] ?? _groupForNode(focusNode);

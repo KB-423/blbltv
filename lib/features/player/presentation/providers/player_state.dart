@@ -28,7 +28,7 @@ abstract class PlayerState with _$PlayerState {
     @Default(false) bool isBuffering,
     @Default(Duration.zero) Duration position,
     @Default(Duration.zero) Duration duration,
-    @Default(true) bool showControls,
+    @Default(false) bool showControls,
     @Default(false) bool showQualityPanel,
     String? error,
   }) = _PlayerState;

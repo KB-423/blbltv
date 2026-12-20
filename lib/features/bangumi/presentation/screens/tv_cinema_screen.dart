@@ -109,23 +109,16 @@ class _TvCinemaScreenState extends ConsumerState<TvCinemaScreen> {
       state: _verticalState,
       itemCount: state.shelves.length,
       spacing: 24,
-      contentPadding: const EdgeInsets.only(bottom: 36),
+      contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 36),
       focusGroupKey: 'cinema.shelves',
       memoryKey: 'cinema.shelves',
-      focusAlignment: TvLazyFocusAlignment.pivot,
-      pivotFraction: 0.28,
+      focusAlignment: TvLazyFocusAlignment.start,
       itemBuilder: (context, shelfIndex) {
         final shelf = state.shelves[shelfIndex];
         return _CinemaShelfRow(
           shelf: shelf,
           rowState: _rowStateFor(shelf.id),
-          onFocusInRow: () {
-            if (shelfIndex > 0) {
-              ref.read(topBarDisplayModeProvider.notifier).showCompact();
-            } else {
-              ref.read(topBarDisplayModeProvider.notifier).showFull();
-            }
-          },
+          onFocusInRow: () {},
           onSelectSeason: (season) {
             TvMediaDispatcher.openPgc(context, season.seasonId);
           },
@@ -170,14 +163,14 @@ class _CinemaShelfRow extends StatelessWidget {
           horizontalEdge: TvEdgeBehavior.stop,
           verticalEdge: TvEdgeBehavior.leave,
           child: SizedBox(
-            height: 304,
+            height: 312,
             child: TvLazyRow(
               state: rowState,
               focusGroupKey: 'cinema.row.${shelf.id}',
               memoryKey: 'cinema.row.${shelf.id}',
               itemCount: shelf.items.length,
               spacing: 16,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               focusAlignment: TvLazyFocusAlignment.pivot,
               pivotFraction: 0.22,
               itemBuilder: (context, index) {

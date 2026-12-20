@@ -472,7 +472,8 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                       crossAxisSpacing: spacing,
                       mainAxisSpacing: spacing,
                       childAspectRatio: childAspectRatio,
-                      contentPadding: const EdgeInsets.fromLTRB(6, 6, 6, 24),
+                      focusAlignment: TvLazyFocusAlignment.start,
+                      contentPadding: const EdgeInsets.fromLTRB(10, 14, 10, 28),
                       itemCount: videos.length + (state.isLoadingMore ? 4 : 0),
                       itemBuilder: (context, index) {
                         if (index >= videos.length) {
@@ -513,13 +514,6 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
                               // 到底触发加载更多 (真分页)
                               if (index >= videos.length - 8) {
                                 notifier.loadMore();
-                              }
-
-                              // 当焦点在第 2 行及以后 (index >= 4) 时，顶栏收起为精简模式；在第 1 行时恢复全显
-                              if (index >= 4) {
-                                ref.read(topBarDisplayModeProvider.notifier).showCompact();
-                              } else {
-                                ref.read(topBarDisplayModeProvider.notifier).showFull();
                               }
                             }
                           },

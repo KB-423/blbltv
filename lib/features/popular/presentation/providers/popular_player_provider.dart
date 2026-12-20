@@ -228,12 +228,16 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
   void scheduleHoverPlay(int index) {
     _hoverPlayTimer?.cancel();
     if (index < 0 || index == _currentIndex) return;
+    final initialVideos = ref.read(popularFeedProvider).videos;
+    if (index >= initialVideos.length) return;
+    final targetBvid = initialVideos[index].bvid;
 
     _hoverPlayTimer = Timer(const Duration(seconds: 3), () {
       if (!_isDisposed && ref.mounted) {
         final videos = ref.read(popularFeedProvider).videos;
-        if (index < videos.length) {
-          playAt(index, resetIdle: false);
+        final resolvedIndex = videos.indexWhere((v) => v.bvid == targetBvid);
+        if (resolvedIndex >= 0) {
+          playAt(resolvedIndex, resetIdle: false);
         }
       }
     });
@@ -260,7 +264,7 @@ class PopularPlayerNotifier extends Notifier<RecommendPlayerState> {
       showControls: false,
     );
     if (_currentIndex > 0) {
-      ref.read(topBarDisplayModeProvider.notifier).showCompact();
+      ref.read(topBarDisplayModeProvider.notifier).hide();
     } else {
       ref.read(topBarDisplayModeProvider.notifier).showFull();
     }

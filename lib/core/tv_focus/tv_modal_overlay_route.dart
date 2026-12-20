@@ -165,6 +165,9 @@ class TvModalOverlayRoute<T> extends PageRoute<T> {
         key == LogicalKeyboardKey.escape ||
         key == LogicalKeyboardKey.browserBack) {
       if (event is KeyDownEvent) {
+        // 标记抑制紧随 KEYCODE_BACK ACTION_UP 而来的系统级重复 popRoute，
+        // 确保一次返回键只退一层（不穿透关闭底层控制浮层）。
+        TvBackDispatcher.instance.suppressTrailingSystemBack();
         if (!TvBackDispatcher.instance.handleTopBack(ownerScopeKey: scopeKey)) {
           if (isActive && navigator != null) {
             navigator!.maybePop();

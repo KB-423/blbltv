@@ -52,13 +52,14 @@ class _TvFavoritesTabState extends ConsumerState<TvFavoritesTab> {
                 state: _folderListState,
                 focusGroupKey: 'user.favorites.folders',
                 memoryKey: 'user.favorites.folders',
+                focusAlignment: TvLazyFocusAlignment.start,
                 horizontalEdge: TvEdgeBehavior.leave,
                 itemCount: folders.length,
-                spacing: 10,
+                spacing: 12,
                 contentPadding: const EdgeInsets.only(
-                  top: 14,
+                  top: 10,
                   right: 20,
-                  bottom: 16,
+                  bottom: 20,
                 ),
                 itemBuilder: (context, index) {
                   final folder = folders[index];
@@ -150,16 +151,15 @@ class _TvFavoritesTabState extends ConsumerState<TvFavoritesTab> {
               state: _contentGridState,
               focusGroupKey: 'user.favorites.content',
               memoryKey: 'user.favorites.content',
+              focusAlignment: TvLazyFocusAlignment.start,
+              cacheExtent: 640,
               horizontalEdge: TvEdgeBehavior.leave,
               itemCount: items.length,
               crossAxisCount: crossAxisCount,
               childAspectRatio: childAspectRatio,
               crossAxisSpacing: spacing,
-              mainAxisSpacing: spacing,
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: 14,
-                horizontal: 6,
-              ),
+              mainAxisSpacing: 20.0,
+              contentPadding: const EdgeInsets.fromLTRB(6, 12, 6, 28),
               itemBuilder: (context, index) {
                 final item = items[index];
                 return TvUserMediaCard(

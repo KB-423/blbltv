@@ -233,7 +233,7 @@ return $default(_that.bvid,_that.cid,_that.title,_that.currentUrl,_that.videoFal
 
 
 class _PlayerState implements PlayerState {
-  const _PlayerState({this.bvid = '', this.cid = 0, this.title = '', this.currentUrl = '',  List<String> videoFallbackUrls = const <String>[], this.currentAudioUrl = '',  List<String> audioFallbackUrls = const <String>[], this.currentQn = 80,  List<VideoQualityItem> qualities = const <VideoQualityItem>[],  List<VideoPartItem> parts = const <VideoPartItem>[], this.currentPartIndex = 0, this.onlineCount = '', this.isLiked = false, this.showPartDrawer = false, this.isLoading = true, this.isPlaying = false, this.isBuffering = false, this.position = Duration.zero, this.duration = Duration.zero, this.showControls = true, this.showQualityPanel = false, this.error}): _videoFallbackUrls = videoFallbackUrls,_audioFallbackUrls = audioFallbackUrls,_qualities = qualities,_parts = parts;
+  const _PlayerState({this.bvid = '', this.cid = 0, this.title = '', this.currentUrl = '',  List<String> videoFallbackUrls = const <String>[], this.currentAudioUrl = '',  List<String> audioFallbackUrls = const <String>[], this.currentQn = 80,  List<VideoQualityItem> qualities = const <VideoQualityItem>[],  List<VideoPartItem> parts = const <VideoPartItem>[], this.currentPartIndex = 0, this.onlineCount = '', this.isLiked = false, this.showPartDrawer = false, this.isLoading = true, this.isPlaying = false, this.isBuffering = false, this.position = Duration.zero, this.duration = Duration.zero, this.showControls = false, this.showQualityPanel = false, this.error}): _videoFallbackUrls = videoFallbackUrls,_audioFallbackUrls = audioFallbackUrls,_qualities = qualities,_parts = parts;
   
 
 @override@JsonKey() final  String bvid;

@@ -130,6 +130,7 @@ abstract interface class TvFocusGroupController {
   FocusNode get focusGroupNode;
   bool get focusEnabled;
   double? get focusPivotAlignment;
+  double get focusPivotLeadingPadding;
   TvEnterBehavior get focusEnterBehavior;
   Object? get focusEntryRequester;
   TvFocusMaterializeItemCallback? get focusMaterializeItem;
@@ -137,6 +138,29 @@ abstract interface class TvFocusGroupController {
   TvFocusRedirect focusOnExit(TraversalDirection direction);
   TvEdgeBehavior focusEdgeFor(TraversalDirection direction);
   void focusNotifyEdge(TraversalDirection direction);
+}
+
+/// 供 `TvFocusRuntime` 直接从 `ScrollableState.context` 解析外层 `TvFocusGroup` 配置的
+/// InheritedWidget（避免依赖 `Focus.maybeOf` 在中间嵌套节点上丢失对应 Group）。
+class TvFocusGroupInherited extends InheritedWidget {
+  final TvFocusGroupController group;
+
+  const TvFocusGroupInherited({
+    super.key,
+    required this.group,
+    required super.child,
+  });
+
+  static TvFocusGroupController? maybeOf(BuildContext context) {
+    return context
+        .getInheritedWidgetOfExactType<TvFocusGroupInherited>()
+        ?.group;
+  }
+
+  @override
+  bool updateShouldNotify(TvFocusGroupInherited oldWidget) {
+    return !identical(group, oldWidget.group);
+  }
 }
 
 /// Scope 向 Runtime 和返回派发器暴露的最小控制面。

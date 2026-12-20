@@ -15,21 +15,30 @@ import '../providers/nav_rail_focus_provider.dart';
 
 /// Single-row command bar for the TV shell.
 ///
-/// Primary navigation and utility actions share one focus domain. Compact mode
-/// only removes supporting labels, so the current FocusNode never unmounts.
+/// Primary navigation and utility actions share one focus domain.
+/// In `TvMainShell`, the trailing account avatar and clock are hosted by
+/// [TvShellStatusOverlay] as a `Stack` `Positioned` layer so collapsing the
+/// command bar in immersive mode leaves zero invisible layout occlusion.
 class TvTopHeader extends ConsumerStatefulWidget {
   final String currentPath;
 
-  const TvTopHeader({super.key, required this.currentPath});
+  /// When false (used inside [TvMainShell]), the right-side account/clock
+  /// controls are rendered by [TvShellStatusOverlay] in the parent `Stack`
+  /// and this bar only reserves trailing space while visible.
+  final bool includeStatusOverlay;
+
+  const TvTopHeader({
+    super.key,
+    required this.currentPath,
+    this.includeStatusOverlay = true,
+  });
 
   @override
   ConsumerState<TvTopHeader> createState() => _TvTopHeaderState();
 }
 
 class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
-  late Timer _clockTimer;
   Timer? _navigationUnlockTimer;
-  String _currentTime = '';
 
   void _navigateOrFocus(String path) {
     if (widget.currentPath == path) {
@@ -45,6 +54,120 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
       _navigationUnlockTimer = null;
     });
   }
+
+  @override
+  void dispose() {
+    _navigationUnlockTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = TvDesignSystem.of(context);
+    final navService = ref.read(navRailFocusServiceProvider);
+    final width = MediaQuery.sizeOf(context).width;
+    final narrowLayout = width < 720;
+    final showUtilityLabels = !narrowLayout && width >= 900;
+    final showAccountName = !narrowLayout && width >= 1180;
+    final reservedOverlayWidth = showAccountName ? 248.0 : 124.0;
+
+    return Container(
+      alignment: Alignment.center,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        tokens.pageInset - 16,
+        8,
+        tokens.pageInset - 16,
+        8,
+      ),
+      child: TvFocusGroup(
+        stableKey: 'shell.navigation',
+        horizontalEdge: TvEdgeBehavior.stop,
+        verticalEdge: TvEdgeBehavior.leave,
+        onFocusChange: navService.notifyFocusChange,
+        child: Row(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _PrimaryNavigation(
+                      currentPath: widget.currentPath,
+                      compact: narrowLayout,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  _TopBarAction(
+                    id: TvFocusId.topSearch,
+                    focusNode: navService.searchFocusNode,
+                    icon: Icons.search_rounded,
+                    label: showUtilityLabels ? '搜索' : null,
+                    selected: widget.currentPath == RoutePaths.search,
+                    onSelect: () => _navigateOrFocus(RoutePaths.search),
+                    contentPath: widget.currentPath,
+                  ),
+                  const SizedBox(width: 4),
+                  _TopBarAction(
+                    id: TvFocusId.topHistory,
+                    focusNode: navService.historyFocusNode,
+                    icon: Icons.history_rounded,
+                    label: showUtilityLabels ? '历史' : null,
+                    selected: widget.currentPath == RoutePaths.user,
+                    onSelect: () => _navigateOrFocus(RoutePaths.user),
+                    onRightDirection: () =>
+                        TvFocusCoordinator.instance.focusTo(TvFocusId.topAvatar),
+                    contentPath: widget.currentPath,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+            ),
+            if (widget.includeStatusOverlay)
+              TvShellStatusOverlay(
+                currentPath: widget.currentPath,
+                isImmersive: false,
+                visible: true,
+                embedded: true,
+              )
+            else
+              SizedBox(width: reservedOverlayWidth),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Top-right account avatar + clock overlay.
+///
+/// Hosted as a `Positioned` layer in [TvMainShell]'s `Stack`:
+/// - Non-immersive (`isImmersive == false`): full size, aligned with top bar, focusable.
+/// - Immersive with UI visible (`isImmersive == true && visible == true`, e.g.
+///   recommend/popular rail `index >= 1` or playback control overlay): shrinks smoothly
+///   into a compact non-focusable corner indicator without occupying layout height.
+/// - Pure playback (`visible == false`): fades out with the same lifecycle as the
+///   player overlay.
+class TvShellStatusOverlay extends ConsumerStatefulWidget {
+  final String currentPath;
+  final bool isImmersive;
+  final bool visible;
+  final bool embedded;
+
+  const TvShellStatusOverlay({
+    super.key,
+    required this.currentPath,
+    required this.isImmersive,
+    required this.visible,
+    this.embedded = false,
+  });
+
+  @override
+  ConsumerState<TvShellStatusOverlay> createState() =>
+      _TvShellStatusOverlayState();
+}
+
+class _TvShellStatusOverlayState extends ConsumerState<TvShellStatusOverlay> {
+  late Timer _clockTimer;
+  String _currentTime = '';
 
   @override
   void initState() {
@@ -68,7 +191,6 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
   @override
   void dispose() {
     _clockTimer.cancel();
-    _navigationUnlockTimer?.cancel();
     super.dispose();
   }
 
@@ -76,108 +198,77 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
   Widget build(BuildContext context) {
     final tokens = TvDesignSystem.of(context);
     final authState = ref.watch(authProvider);
-    final displayMode = ref.watch(topBarDisplayModeProvider);
     final navService = ref.read(navRailFocusServiceProvider);
     final width = MediaQuery.sizeOf(context).width;
-    final isCompact = displayMode == TopBarDisplayMode.compact;
     final narrowLayout = width < 720;
-    final showUtilityLabels = !isCompact && !narrowLayout && width >= 900;
-    final showAccountName = !isCompact && !narrowLayout && width >= 1180;
-    final showMembership = !isCompact && !narrowLayout && width >= 1180;
+    final showAccountName = !widget.isImmersive && !narrowLayout && width >= 1180;
+    final showMembership = !widget.isImmersive && !narrowLayout && width >= 1180;
+    final nonInteractive = widget.isImmersive || !widget.visible;
+    final motionFast = resolveTvMotion(context, tokens.motionFast);
+    final motionMedium = resolveTvMotion(context, tokens.motionMedium);
 
-    return AnimatedContainer(
-      duration: resolveTvMotion(context, tokens.motionMedium),
-      curve: tokens.enterCurve,
-      alignment: Alignment.center,
-      padding: EdgeInsetsDirectional.fromSTEB(tokens.pageInset - 16, 8, tokens.pageInset - 16, 8),
-      child: TvFocusGroup(
-        stableKey: 'shell.navigation',
-        horizontalEdge: TvEdgeBehavior.stop,
-        verticalEdge: TvEdgeBehavior.leave,
-        onFocusChange: navService.notifyFocusChange,
-        child: Row(
-          children: [
-            Expanded(
-              child: IgnorePointer(
-                ignoring: isCompact,
-                child: AnimatedOpacity(
-                  duration: resolveTvMotion(context, tokens.motionFast),
-                  curve: tokens.enterCurve,
-                  opacity: isCompact ? 0.0 : 1.0,
-                  child: AnimatedSlide(
-                    duration: resolveTvMotion(context, tokens.motionMedium),
-                    curve: tokens.enterCurve,
-                    offset: isCompact ? const Offset(0, -0.35) : Offset.zero,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _PrimaryNavigation(
-                            currentPath: widget.currentPath,
-                            compact: narrowLayout,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        _TopBarAction(
-                          id: TvFocusId.topSearch,
-                          focusNode: navService.searchFocusNode,
-                          icon: Icons.search_rounded,
-                          label: showUtilityLabels ? '搜索' : null,
-                          selected: widget.currentPath == RoutePaths.search,
-                          onSelect: () => _navigateOrFocus(RoutePaths.search),
-                          contentPath: widget.currentPath,
-                        ),
-                        const SizedBox(width: 4),
-                        _TopBarAction(
-                          id: TvFocusId.topHistory,
-                          focusNode: navService.historyFocusNode,
-                          icon: Icons.history_rounded,
-                          label: showUtilityLabels ? '历史' : null,
-                          selected: widget.currentPath == RoutePaths.user,
-                          onSelect: () => _navigateOrFocus(RoutePaths.user),
-                          contentPath: widget.currentPath,
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                    ),
-                  ),
-                ),
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _AccountAction(
+          authState: authState,
+          focusNode: navService.avatarFocusNode,
+          compact: !showAccountName,
+          contentPath: widget.currentPath,
+        ),
+        AnimatedSwitcher(
+          duration: motionFast,
+          switchInCurve: tokens.enterCurve,
+          switchOutCurve: tokens.exitCurve,
+          child: showMembership
+              ? Padding(
+                  key: const ValueKey('membership.full'),
+                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  child: _MembershipBadge(authState: authState),
+                )
+              : const SizedBox.shrink(key: ValueKey('membership.compact')),
+        ),
+        SizedBox(width: widget.isImmersive ? 8 : 14),
+        Text(
+          _currentTime.isNotEmpty ? _currentTime : '--:--',
+          style: TextStyle(
+            color: tokens.textSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.9,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return row;
+    }
+
+    return IgnorePointer(
+      ignoring: nonInteractive,
+      child: ExcludeFocus(
+        excluding: nonInteractive,
+        child: AnimatedOpacity(
+          duration: motionMedium,
+          curve: tokens.enterCurve,
+          opacity: widget.visible ? 1.0 : 0.0,
+          child: AnimatedScale(
+            duration: motionMedium,
+            curve: tokens.enterCurve,
+            scale: widget.isImmersive ? 0.88 : 1.0,
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                end: tokens.pageInset - 16,
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: row,
               ),
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _AccountAction(
-                  authState: authState,
-                  focusNode: navService.avatarFocusNode,
-                  compact: !showAccountName,
-                  contentPath: widget.currentPath,
-                ),
-                AnimatedSwitcher(
-                  duration: resolveTvMotion(context, tokens.motionFast),
-                  switchInCurve: tokens.enterCurve,
-                  switchOutCurve: tokens.exitCurve,
-                  child: showMembership
-                      ? Padding(
-                          key: const ValueKey('membership.full'),
-                          padding: const EdgeInsetsDirectional.only(start: 8),
-                          child: _MembershipBadge(authState: authState),
-                        )
-                      : const SizedBox.shrink(key: ValueKey('membership.compact')),
-                ),
-                SizedBox(width: isCompact ? 10 : 14),
-                Text(
-                  _currentTime.isNotEmpty ? _currentTime : '--:--',
-                  style: TextStyle(
-                    color: tokens.textSecondary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.9,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -379,6 +470,7 @@ class _TopBarAction extends ConsumerWidget {
   final String? label;
   final bool selected;
   final VoidCallback onSelect;
+  final bool Function()? onRightDirection;
   final String contentPath;
 
   const _TopBarAction({
@@ -388,6 +480,7 @@ class _TopBarAction extends ConsumerWidget {
     required this.label,
     required this.selected,
     required this.onSelect,
+    this.onRightDirection,
     required this.contentPath,
   });
 
@@ -409,7 +502,12 @@ class _TopBarAction extends ConsumerWidget {
           ref.read(topBarDisplayModeProvider.notifier).showFull();
         }
       },
-      onDirection: (direction) => _handleNavDown(ref, direction, contentPath),
+      onDirection: (direction) {
+        if (direction == TraversalDirection.right && onRightDirection != null) {
+          return onRightDirection!();
+        }
+        return _handleNavDown(ref, direction, contentPath);
+      },
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -464,7 +562,12 @@ class _AccountAction extends ConsumerWidget {
           ref.read(topBarDisplayModeProvider.notifier).showFull();
         }
       },
-      onDirection: (direction) => _handleNavDown(ref, direction, contentPath),
+      onDirection: (direction) {
+        if (direction == TraversalDirection.left) {
+          return TvFocusCoordinator.instance.focusTo(TvFocusId.topHistory);
+        }
+        return _handleNavDown(ref, direction, contentPath);
+      },
       padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 6),
       leading: SizedBox.square(
         dimension: 28,

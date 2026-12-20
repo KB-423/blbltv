@@ -506,22 +506,36 @@ class PlayerRepository {
               capability: _codecCapability,
             );
 
-        // 统计各清晰度是否有当前设备硬件硬解支持的流轨
-        // 若当前稿件的某个清晰度所有轨均超出硬件硬解吞吐（例如某稿件仅提供 4K 120fps 超规格流，而电视硬件最高仅支持 4K 60fps），
-        // 则动态将该清晰度标记为不支持，防止用户误点黑屏
+        // 统计各清晰度：1) 服务端实际下发的流轨集合；2) 硬件支持集合；3) 实际刷新率（优先取硬件支持轨的最大帧率）
+        final Set<int> deliveredQns = {};
         final Set<int> hardwareSupportedQns = {};
+        final Map<int, int> supportedFpsByQn = {};
+        final Map<int, int> deliveredFpsByQn = {};
         for (int i = 0; i < rawDashTracks.length; i++) {
+          final track = rawDashTracks[i];
+          final id = track['id'] as int? ?? 0;
+          if (id <= 0) continue;
+          deliveredQns.add(id);
+          final fps = CodecCapabilityService.parseFrameRate(
+            track['frameRate'] ?? track['frame_rate'],
+          ).round();
+          if (fps > 0) {
+            final prev = deliveredFpsByQn[id] ?? 0;
+            if (fps > prev) deliveredFpsByQn[id] = fps;
+          }
           final isSupported = i < dashTrackSupport.length
               ? dashTrackSupport[i]
               : true;
           if (isSupported) {
-            final id = rawDashTracks[i]['id'] as int? ?? 0;
-            if (id > 0) {
-              hardwareSupportedQns.add(id);
+            hardwareSupportedQns.add(id);
+            if (fps > 0) {
+              final prev = supportedFpsByQn[id] ?? 0;
+              if (fps > prev) supportedFpsByQn[id] = fps;
             }
           }
         }
 
+        final bool hasDashTracks = rawDashTracks.isNotEmpty;
         final List<VideoQualityItem> qualities = [];
         for (int i = 0; i < acceptQnList.length; i++) {
           final int q = acceptQnList[i] as int;
@@ -529,17 +543,23 @@ class PlayerRepository {
               ? acceptDescList[i].toString()
               : _mapQnToDescription(q);
 
-          // 8K(127) 依据设备是否支持 8K 硬解决定；
-          // 其他清晰度依据当前稿件是否有硬件支持流决定
-          final bool isSupported =
-              (q != 127 || _codecCapability.supports8k) &&
-              (hardwareSupportedQns.isEmpty ||
-                  hardwareSupportedQns.contains(q));
+          final bool isDelivered = !hasDashTracks || deliveredQns.contains(q);
+          final bool isSupported;
+          if (q == 127 && !_codecCapability.supports8k) {
+            isSupported = false;
+          } else if (hasDashTracks && deliveredQns.contains(q)) {
+            isSupported = hardwareSupportedQns.contains(q);
+          } else {
+            isSupported = q < 120 || _codecCapability.supports4k;
+          }
+          final int fps = supportedFpsByQn[q] ?? deliveredFpsByQn[q] ?? 0;
           qualities.add(
             VideoQualityItem(
               qn: q,
               desc: desc,
               isHardwareSupported: isSupported,
+              isStreamAvailable: isDelivered,
+              frameRate: fps,
             ),
           );
         }
@@ -557,7 +577,7 @@ class PlayerRepository {
           final List<dynamic> audioList = dash['audio'] ?? [];
 
           // 核心优化：动态校验并优选具备最高硬件硬解兼容性的编码轨
-          selectedVideo = await _selectBestCodecTrack(videoList, qn);
+          selectedVideo = await _selectBestCodecTrack(videoList, safeQn);
 
           if (selectedVideo != null) {
             // 备用 upgcxcode 地址优先，baseUrl 与清洗后的 MCDN 地址作为后续回退。
@@ -696,15 +716,39 @@ class PlayerRepository {
       validTracks.addAll(candidateTracks);
     }
 
+    // 先锁定单一目标清晰度层级，再在该清晰度内部做编解码器优选：
+    // 1. 优先精确匹配 targetQn；
+    // 2. 无精确匹配时，取 <= targetQn 的最高可用清晰度（例如申请 4K=120 但视频最高 1080P=80 时锁定 80）；
+    // 3. 若所有可用轨均高于 targetQn，取最接近 targetQn 的最低可用清晰度。
+    // 严禁跨清晰度直接比较编解码得分，防止低分辨率非 128 对齐轨（如 852x480）的高分 AVC 击败 1080P HEVC。
+    final Set<int> availableQns = {
+      for (final v in validTracks)
+        if (v['id'] is int && (v['id'] as int) > 0) v['id'] as int,
+    };
+    int? resolvedQn;
+    if (availableQns.contains(targetQn)) {
+      resolvedQn = targetQn;
+    } else if (availableQns.isNotEmpty) {
+      final lowerOrEqual = availableQns.where((id) => id <= targetQn).toList()
+        ..sort((a, b) => b.compareTo(a));
+      if (lowerOrEqual.isNotEmpty) {
+        resolvedQn = lowerOrEqual.first;
+      } else {
+        final higher = availableQns.toList()..sort();
+        resolvedQn = higher.first;
+      }
+    }
+
     final List<Map<String, dynamic>> matchedTracks = [];
-    for (final v in validTracks) {
-      if (v['id'] == targetQn) {
-        matchedTracks.add(v);
+    if (resolvedQn != null) {
+      for (final v in validTracks) {
+        if (v['id'] == resolvedQn) {
+          matchedTracks.add(v);
+        }
       }
     }
 
     if (matchedTracks.isEmpty) {
-      // 若无精确匹配画质，在全部可用有效轨中降级回退
       matchedTracks.addAll(validTracks);
     }
 
@@ -730,14 +774,15 @@ class PlayerRepository {
           isDolbyVision;
 
       // 联发科 MT9655 等电视 SoC 的 HEVC 硬解器（c2.mtk.hevc.decoder / MSTAR_VDEC MFDEC）
-      // 内部以 128 像素作为水平步长对齐基准：
-      // - 标准横屏分辨率（3840 / 2560 / 1920 / 1280 / 640）均满足 width % 128 == 0，crop_right == 0，直通正常；
-      // - 非 128 像素水平对齐（如 BV16GCkzjE1T 的 1440x1080 -> 补齐至 1536x1152 crop_right=96、
-      //   BV1jns16XEM1 的 1922x1080、竖屏 1080x1920 / 720x1280）或非 4 像素垂直对齐分辨率，
-      //   在 HEVC Device(MM) 硬件直通层易触发步长/裁剪错配导致绿屏或花屏。
+      // 内部以 128 像素作为水平步长对齐基准，垂直方向至少需要 8 像素对齐：
+      // - 标准横屏分辨率（3840x2160 / 2560x1440 / 1920x1080 / 1280x720 / 640x480）均满足
+      //   width % 128 == 0 && height % 8 == 0，直通正常；
+      // - 非 128 像素水平对齐（如 BV16GCkzjE1T 的 1440x1080、BV1jns16XEM1 的 1922x1080、竖屏 1080x1920）
+      //   或非 8 像素垂直对齐（如 BV1dsHL6oEQN 的 1920x1076 底部出现绿屏/乱码条），
+      //   在 HEVC Device(MM) 硬件直通层易触发步长/底部裁剪错配导致绿屏或花屏。
       // 此时主动避开 HEVC（杜比视界除外），常规清晰度优先 AVC，4K/高帧率优先 AV1。
       final hasHevcStrideRisk =
-          (w > 0 && w % 128 != 0) || (h > 0 && h % 4 != 0);
+          (w > 0 && w % 128 != 0) || (h > 0 && h % 8 != 0);
 
       if (hasHevcStrideRisk && !isDolbyVision) {
         if (trackQn >= 116) {

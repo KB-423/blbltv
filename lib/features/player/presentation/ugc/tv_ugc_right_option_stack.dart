@@ -313,13 +313,30 @@ class _RightSheetSubRoutePageState
       for (var i = 0; i < qualities.length; i++)
         _RightOptionItem(
           stableKey: 'ugc.q.${qualities[i].qn}',
-          label: qualities[i].desc,
+          label: qualities[i].displayLabel,
+          badgeText: qualities[i].statusBadge,
+          muted: !qualities[i].isPlayable,
           selected: qualities[i].qn == data.currentQn,
           autofocus:
               qualities[i].qn == data.currentQn ||
               (i == 0 && !qualities.any((q) => q.qn == data.currentQn)),
           onSelect: () {
-            widget.actions.onSelectQuality(qualities[i].qn);
+            final q = qualities[i];
+            if (!q.isPlayable) {
+              final reason = !q.isHardwareSupported
+                  ? '当前设备硬件暂不支持「${q.displayLabel}」硬解'
+                  : '当前账号暂未获取「${q.displayLabel}」流轨（${q.statusBadge ?? "不可用"}）';
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              messenger?.removeCurrentSnackBar();
+              messenger?.showSnackBar(
+                SnackBar(
+                  content: Text(reason),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+              return;
+            }
+            widget.actions.onSelectQuality(q.qn);
             widget.onCloseSheet();
           },
         ),
@@ -636,6 +653,8 @@ class _RightSheetSubRoutePageState
 class _RightOptionItem {
   final String stableKey;
   final String label;
+  final String? badgeText;
+  final bool muted;
   final bool selected;
   final bool autofocus;
   final IconData? trailingIcon;
@@ -644,6 +663,8 @@ class _RightOptionItem {
   const _RightOptionItem({
     required this.stableKey,
     required this.label,
+    this.badgeText,
+    this.muted = false,
     this.selected = false,
     this.autofocus = false,
     this.trailingIcon,
@@ -673,14 +694,24 @@ class _RightOptionTile extends StatelessWidget {
             : tokens.surfaceRaised.withValues(alpha: 0.88);
         final fgColor = focused
             ? tokens.canvas
+            : item.muted
+            ? tokens.textMuted
             : item.selected
             ? tokens.textPrimary
             : tokens.textPrimary.withValues(alpha: 0.9);
+        final badgeBg = focused
+            ? tokens.canvas.withValues(alpha: 0.14)
+            : (item.muted
+                  ? tokens.warning.withValues(alpha: 0.16)
+                  : tokens.accent.withValues(alpha: 0.18));
+        final badgeFg = focused
+            ? tokens.canvas
+            : (item.muted ? tokens.warning : tokens.accent);
 
         return AnimatedContainer(
           duration: resolveTvMotion(context, tokens.motionFast),
           curve: tokens.enterCurve,
-          width: 248,
+          width: 280,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: bgColor,
@@ -702,6 +733,27 @@ class _RightOptionTile extends StatelessWidget {
                   ),
                 ),
               ),
+              if (item.badgeText != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    item.badgeText!,
+                    style: TextStyle(
+                      color: badgeFg,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
               if (item.trailingIcon != null) ...[
                 const SizedBox(width: 6),
                 Icon(item.trailingIcon, size: 18, color: fgColor),

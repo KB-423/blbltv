@@ -228,7 +228,7 @@ return $default(_that.seasonId,_that.seasonTitle,_that.episodes,_that.currentEpI
 
 
 class _BangumiPlayerState implements BangumiPlayerState {
-  const _BangumiPlayerState({this.seasonId = 0, this.seasonTitle = '',  List<BangumiEpisodeModel> episodes = const [], this.currentEpIndex = 0, this.isLoading = true, this.isPlaying = false, this.isBuffering = false, this.error, this.position = Duration.zero, this.duration = Duration.zero, this.currentQn = 80,  List<VideoQualityItem> qualities = const [], this.showControls = true, this.showEpisodeDrawer = false, this.showQualityPanel = false, this.currentPlayUrl = '', this.currentAudioUrl = ''}): _episodes = episodes,_qualities = qualities;
+  const _BangumiPlayerState({this.seasonId = 0, this.seasonTitle = '',  List<BangumiEpisodeModel> episodes = const [], this.currentEpIndex = 0, this.isLoading = true, this.isPlaying = false, this.isBuffering = false, this.error, this.position = Duration.zero, this.duration = Duration.zero, this.currentQn = 80,  List<VideoQualityItem> qualities = const [], this.showControls = false, this.showEpisodeDrawer = false, this.showQualityPanel = false, this.currentPlayUrl = '', this.currentAudioUrl = ''}): _episodes = episodes,_qualities = qualities;
   
 
 @override@JsonKey() final  int seasonId;

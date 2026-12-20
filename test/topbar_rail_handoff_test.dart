@@ -117,11 +117,13 @@ void main() {
     cardFiveWidget.focusNode!.requestFocus();
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    final railLeadingPadding =
+        railList.padding?.resolve(TextDirection.ltr).top ?? 0.0;
     TvCenterLockedScrollHelper.scrollToFocusedItem(
       controller: railList.controller!,
       index: 5,
       itemExtent: 98,
-      additionalLeadingExtent: 4,
+      additionalLeadingExtent: railLeadingPadding,
       animate: false,
     );
     await tester.pump();
@@ -213,7 +215,8 @@ void main() {
     }
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
-    expect(container.read(topBarDisplayModeProvider), TopBarDisplayMode.compact);
+    // 推荐第 0 项属于非沉浸态，顶栏保持 full 显示。
+    expect(container.read(topBarDisplayModeProvider), TopBarDisplayMode.full);
 
     final firstRailIndex = focusTrail.indexWhere(
       (label) => label?.startsWith('RecommendRailCard_') ?? false,

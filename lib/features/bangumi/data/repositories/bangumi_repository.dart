@@ -128,19 +128,78 @@ class BangumiRepository {
     }
   }
 
-  /// 获取番剧剧集列表与季度标题
+  /// 获取番剧剧集列表与季度标题（兼容旧调用方）
   Future<(String, List<BangumiEpisodeModel>)> fetchSeasonEpisodes(
       int seasonId) async {
+    final content = await fetchSeasonPlayableContent(seasonId);
+    return (content.seasonTitle, content.episodes);
+  }
+
+  /// 获取番剧可播放内容：优先正片 `episodes`；若正片尚未上线（如仅预告片/PV 的剧场版），
+  /// 自动回退解析 `section` 中含有效 `bvid` / `cid` 的预告片并标记 `isTrailerOnly`。
+  Future<
+    ({
+      String seasonTitle,
+      List<BangumiEpisodeModel> episodes,
+      bool isTrailerOnly,
+      String pubTimeShow,
+    })
+  >
+  fetchSeasonPlayableContent(int seasonId) async {
     final detail = await fetchSeasonDetail(seasonId);
     final seasonTitle = detail['season_title'] as String? ??
         detail['title'] as String? ??
         '番剧播放';
-    final rawList = detail['episodes'] as List<dynamic>? ?? [];
-    final episodes = rawList
-        .map((e) =>
-            BangumiEpisodeModel.fromJson(Map<String, dynamic>.from(e as Map)))
+    final publish = detail['publish'];
+    final pubTimeShow = publish is Map
+        ? (publish['pub_time_show']?.toString().trim() ?? '')
+        : '';
+
+    final rawList = detail['episodes'] as List<dynamic>? ?? const [];
+    final mainEpisodes = rawList
+        .whereType<Map>()
+        .map((e) => BangumiEpisodeModel.fromJson(Map<String, dynamic>.from(e)))
+        .where((ep) => ep.bvid.isNotEmpty && ep.cid > 0)
         .toList();
-    return (seasonTitle, episodes);
+
+    if (mainEpisodes.isNotEmpty) {
+      return (
+        seasonTitle: seasonTitle,
+        episodes: mainEpisodes,
+        isTrailerOnly: false,
+        pubTimeShow: pubTimeShow,
+      );
+    }
+
+    // 正片列表为空时，回退解析 section 中的预告片 / PV（过滤无 bvid/cid 的活动跳转项）
+    final rawSections = detail['section'] as List<dynamic>? ?? const [];
+    final trailerEpisodes = <BangumiEpisodeModel>[];
+    for (final sec in rawSections) {
+      if (sec is! Map) continue;
+      final secTitle = sec['title']?.toString().trim() ?? '';
+      final secEpisodes = sec['episodes'] as List<dynamic>? ?? const [];
+      for (final rawEp in secEpisodes) {
+        if (rawEp is! Map) continue;
+        final parsed = BangumiEpisodeModel.fromJson(
+          Map<String, dynamic>.from(rawEp),
+        );
+        if (parsed.bvid.isEmpty || parsed.cid <= 0) continue;
+        trailerEpisodes.add(
+          parsed.copyWith(
+            badge: parsed.badge.isNotEmpty
+                ? parsed.badge
+                : (secTitle.isNotEmpty ? secTitle : '预告'),
+          ),
+        );
+      }
+    }
+
+    return (
+      seasonTitle: seasonTitle,
+      episodes: trailerEpisodes,
+      isTrailerOnly: trailerEpisodes.isNotEmpty,
+      pubTimeShow: pubTimeShow,
+    );
   }
 }
 

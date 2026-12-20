@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$VideoQualityItem {
 
- int get qn; String get desc; bool get isHardwareSupported;
+ int get qn; String get desc; bool get isHardwareSupported; bool get isStreamAvailable; int get frameRate;
 /// Create a copy of VideoQualityItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $VideoQualityItemCopyWith<VideoQualityItem> get copyWith => _$VideoQualityItemCo
 @override
 bool operator ==(Object other) {
   final _this = this as VideoQualityItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is VideoQualityItem&&(identical(other.qn, _this.qn) || other.qn == _this.qn)&&(identical(other.desc, _this.desc) || other.desc == _this.desc)&&(identical(other.isHardwareSupported, _this.isHardwareSupported) || other.isHardwareSupported == _this.isHardwareSupported));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is VideoQualityItem&&(identical(other.qn, _this.qn) || other.qn == _this.qn)&&(identical(other.desc, _this.desc) || other.desc == _this.desc)&&(identical(other.isHardwareSupported, _this.isHardwareSupported) || other.isHardwareSupported == _this.isHardwareSupported)&&(identical(other.isStreamAvailable, _this.isStreamAvailable) || other.isStreamAvailable == _this.isStreamAvailable)&&(identical(other.frameRate, _this.frameRate) || other.frameRate == _this.frameRate));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as VideoQualityItem;
-  return Object.hash(runtimeType,_this.qn,_this.desc,_this.isHardwareSupported);
+  return Object.hash(runtimeType,_this.qn,_this.desc,_this.isHardwareSupported,_this.isStreamAvailable,_this.frameRate);
 }
 
 @override
 String toString() {
   final _this = this as VideoQualityItem;
-  return 'VideoQualityItem(qn: ${_this.qn}, desc: ${_this.desc}, isHardwareSupported: ${_this.isHardwareSupported})';
+  return 'VideoQualityItem(qn: ${_this.qn}, desc: ${_this.desc}, isHardwareSupported: ${_this.isHardwareSupported}, isStreamAvailable: ${_this.isStreamAvailable}, frameRate: ${_this.frameRate})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $VideoQualityItemCopyWith<$Res>  {
   factory $VideoQualityItemCopyWith(VideoQualityItem value, $Res Function(VideoQualityItem) _then) = _$VideoQualityItemCopyWithImpl;
 @useResult
 $Res call({
- int qn, String desc, bool isHardwareSupported
+ int qn, String desc, bool isHardwareSupported, bool isStreamAvailable, int frameRate
 });
 
 
@@ -71,12 +71,14 @@ class _$VideoQualityItemCopyWithImpl<$Res>
 
 /// Create a copy of VideoQualityItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? qn = null,Object? desc = null,Object? isHardwareSupported = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? qn = null,Object? desc = null,Object? isHardwareSupported = null,Object? isStreamAvailable = null,Object? frameRate = null,}) {
   return _then(VideoQualityItem(
 qn: null == qn ? _self.qn : qn // ignore: cast_nullable_to_non_nullable
 as int,desc: null == desc ? _self.desc : desc // ignore: cast_nullable_to_non_nullable
 as String,isHardwareSupported: null == isHardwareSupported ? _self.isHardwareSupported : isHardwareSupported // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,isStreamAvailable: null == isStreamAvailable ? _self.isStreamAvailable : isStreamAvailable // ignore: cast_nullable_to_non_nullable
+as bool,frameRate: null == frameRate ? _self.frameRate : frameRate // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -161,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int qn,  String desc,  bool isHardwareSupported)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int qn,  String desc,  bool isHardwareSupported,  bool isStreamAvailable,  int frameRate)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _VideoQualityItem() when $default != null:
-return $default(_that.qn,_that.desc,_that.isHardwareSupported);case _:
+return $default(_that.qn,_that.desc,_that.isHardwareSupported,_that.isStreamAvailable,_that.frameRate);case _:
   return orElse();
 
 }
@@ -182,10 +184,10 @@ return $default(_that.qn,_that.desc,_that.isHardwareSupported);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int qn,  String desc,  bool isHardwareSupported)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int qn,  String desc,  bool isHardwareSupported,  bool isStreamAvailable,  int frameRate)  $default,) {final _that = this;
 switch (_that) {
 case _VideoQualityItem():
-return $default(_that.qn,_that.desc,_that.isHardwareSupported);case _:
+return $default(_that.qn,_that.desc,_that.isHardwareSupported,_that.isStreamAvailable,_that.frameRate);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +204,10 @@ return $default(_that.qn,_that.desc,_that.isHardwareSupported);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int qn,  String desc,  bool isHardwareSupported)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int qn,  String desc,  bool isHardwareSupported,  bool isStreamAvailable,  int frameRate)?  $default,) {final _that = this;
 switch (_that) {
 case _VideoQualityItem() when $default != null:
-return $default(_that.qn,_that.desc,_that.isHardwareSupported);case _:
+return $default(_that.qn,_that.desc,_that.isHardwareSupported,_that.isStreamAvailable,_that.frameRate);case _:
   return null;
 
 }
@@ -216,13 +218,15 @@ return $default(_that.qn,_that.desc,_that.isHardwareSupported);case _:
 /// @nodoc
 @JsonSerializable()
 
-class _VideoQualityItem implements VideoQualityItem {
-  const _VideoQualityItem({required this.qn, required this.desc, this.isHardwareSupported = true});
+class _VideoQualityItem extends VideoQualityItem {
+  const _VideoQualityItem({required this.qn, required this.desc, this.isHardwareSupported = true, this.isStreamAvailable = true, this.frameRate = 0}): super._();
   factory _VideoQualityItem.fromJson(Map<String, dynamic> json) => _$VideoQualityItemFromJson(json);
 
 @override final  int qn;
 @override final  String desc;
 @override@JsonKey() final  bool isHardwareSupported;
+@override@JsonKey() final  bool isStreamAvailable;
+@override@JsonKey() final  int frameRate;
 
 /// Create a copy of VideoQualityItem
 /// with the given fields replaced by the non-null parameter values.
@@ -237,18 +241,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _VideoQualityItem&&(identical(other.qn, qn) || other.qn == qn)&&(identical(other.desc, desc) || other.desc == desc)&&(identical(other.isHardwareSupported, isHardwareSupported) || other.isHardwareSupported == isHardwareSupported));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _VideoQualityItem&&(identical(other.qn, qn) || other.qn == qn)&&(identical(other.desc, desc) || other.desc == desc)&&(identical(other.isHardwareSupported, isHardwareSupported) || other.isHardwareSupported == isHardwareSupported)&&(identical(other.isStreamAvailable, isStreamAvailable) || other.isStreamAvailable == isStreamAvailable)&&(identical(other.frameRate, frameRate) || other.frameRate == frameRate));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,qn,desc,isHardwareSupported);
+    return Object.hash(runtimeType,qn,desc,isHardwareSupported,isStreamAvailable,frameRate);
 }
 
 @override
 String toString() {
-    return 'VideoQualityItem(qn: $qn, desc: $desc, isHardwareSupported: $isHardwareSupported)';
+    return 'VideoQualityItem(qn: $qn, desc: $desc, isHardwareSupported: $isHardwareSupported, isStreamAvailable: $isStreamAvailable, frameRate: $frameRate)';
 }
 
 
@@ -259,7 +263,7 @@ abstract mixin class _$VideoQualityItemCopyWith<$Res> implements $VideoQualityIt
   factory _$VideoQualityItemCopyWith(_VideoQualityItem value, $Res Function(_VideoQualityItem) _then) = __$VideoQualityItemCopyWithImpl;
 @override @useResult
 $Res call({
- int qn, String desc, bool isHardwareSupported
+ int qn, String desc, bool isHardwareSupported, bool isStreamAvailable, int frameRate
 });
 
 
@@ -276,12 +280,14 @@ class __$VideoQualityItemCopyWithImpl<$Res>
 
 /// Create a copy of VideoQualityItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? qn = null,Object? desc = null,Object? isHardwareSupported = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? qn = null,Object? desc = null,Object? isHardwareSupported = null,Object? isStreamAvailable = null,Object? frameRate = null,}) {
   return _then(_VideoQualityItem(
 qn: null == qn ? _self.qn : qn // ignore: cast_nullable_to_non_nullable
 as int,desc: null == desc ? _self.desc : desc // ignore: cast_nullable_to_non_nullable
 as String,isHardwareSupported: null == isHardwareSupported ? _self.isHardwareSupported : isHardwareSupported // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,isStreamAvailable: null == isStreamAvailable ? _self.isStreamAvailable : isStreamAvailable // ignore: cast_nullable_to_non_nullable
+as bool,frameRate: null == frameRate ? _self.frameRate : frameRate // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
