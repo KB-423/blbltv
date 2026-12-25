@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/player/global_player_manager.dart';
+import '../../../../core/player/player_overlay_state.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../router/route_paths.dart';
@@ -174,26 +175,32 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
     // - index == 0 非沉浸（顶栏完整显示）
     // - index >= 1 / 纯享播放 / 播放控制浮层 沉浸（顶栏完全收起 height=0，零透明占位遮挡）
     // - 番剧/影视/直播/频道/动态/我的/搜索等非全屏播放器页始终非沉浸（顶栏恒显）
-    final homePlayerOverlay = isHome
-        ? ref.watch(
-            recommendPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)),
-          )
-        : (false, false);
-    final popularPlayerOverlay = isPopular
-        ? ref.watch(
-            popularPlayerProvider.select((s) => (s.isPurePlayback, s.showControls)),
-          )
-        : (false, false);
-    final (isPurePlayback, showControls) = isHome ? homePlayerOverlay : popularPlayerOverlay;
-    final isPlaybackImmersive = supportsImmersiveShell && (isPurePlayback || showControls);
+    final playerOverlayVisible = ref.watch(
+      playerOverlayProvider.select((s) => s.isControlsVisible),
+    );
+    final hasPlayerOverlay = ref.watch(
+      playerOverlayProvider.select((s) => s.hasAnyOverlay),
+    );
+    final isPurePlayback = isHome
+        ? ref.watch(recommendPlayerProvider.select((s) => s.isPurePlayback))
+        : (isPopular
+            ? ref.watch(popularPlayerProvider.select((s) => s.isPurePlayback))
+            : false);
+    final isPlaybackImmersive =
+        supportsImmersiveShell && (isPurePlayback || hasPlayerOverlay);
     final isHidden =
         supportsImmersiveShell &&
         (isPlaybackImmersive ||
             displayMode == TopBarDisplayMode.hidden ||
             displayMode == TopBarDisplayMode.compact);
-    // 右上角头像+时钟与播放器浮层保持完全一致的显隐生命周期：
-    // 纯享播放且无控制浮层时淡出隐藏；其余状态（非沉浸、沉浸导轨、控制浮层展开）可见。
-    final showStatusOverlay = !(supportsImmersiveShell && isPurePlayback && !showControls);
+    // 右上角头像+时钟严格受两个状态控制：
+    // - 顶栏可见 -> full（正常尺寸、可获焦）
+    // - 顶栏隐藏且播放器悬浮层可见 -> compact（缩小态、不可获焦）
+    // - 两者都隐藏 -> hidden（淡出隐藏、不可获焦）
+    final statusMode = resolveTvCornerStatusMode(
+      topBarVisible: !isHidden,
+      playerOverlayVisible: playerOverlayVisible,
+    );
     final motionMedium = resolveTvMotion(context, tokens.motionMedium);
     final headerHeight = isHidden ? 0.0 : 64.0;
 
@@ -260,8 +267,8 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
               height: 64,
               child: TvShellStatusOverlay(
                 currentPath: widget.state.matchedLocation,
-                isImmersive: isHidden,
-                visible: showStatusOverlay,
+                mode: statusMode,
+                interactive: true,
               ),
             ),
           ],

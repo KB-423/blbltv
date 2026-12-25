@@ -1,9 +1,9 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../../core/player/player_overlay_state.dart';
+import '../../../../core/player/tv_player_overlay_controller.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
@@ -38,6 +38,7 @@ class TvLivePlayer extends StatefulWidget {
   final ValueChanged<int>? onSelectQuality;
   final VoidCallback onToggleDebugOverlay;
   final VoidCallback onRetry;
+  final ValueChanged<bool>? onOverlayVisibilityChanged;
 
   const TvLivePlayer({
     super.key,
@@ -60,6 +61,7 @@ class TvLivePlayer extends StatefulWidget {
     this.onSelectQuality,
     required this.onToggleDebugOverlay,
     required this.onRetry,
+    this.onOverlayVisibilityChanged,
   });
 
   @override
@@ -70,17 +72,31 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   FocusNode? _ownedCanvasNode;
   final FocusNode _firstControlNode = FocusNode(debugLabel: 'LiveFirstControl');
 
-  Timer? _autoHideTimer;
-  bool _showControls = false;
-  bool _hasModalRouteOpen = false;
+  late final TvPlayerOverlayController _overlay;
   TvModalOverlayRoute<void>? _activeModalRoute;
-  String? _overlayReturnFocusKey;
-  FocusNode? _lastOverlayFocusNode;
 
   FocusNode get _canvasNode =>
       widget.canvasFocusNode ?? (_ownedCanvasNode ??= FocusNode(debugLabel: 'TvLivePlayerCanvas'));
 
-  bool get _hasAnyOverlay => _showControls || _hasModalRouteOpen;
+  bool get _hasAnyOverlay => _overlay.hasAnyOverlay;
+
+  void _requestCanvasFocusNextFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _canvasNode.canRequestFocus) {
+        _canvasNode.requestFocus();
+      }
+    });
+  }
+
+  void _syncGlobalOverlay() {
+    if (!mounted) return;
+    final isRouteCurrent = isRouteCurrentInHierarchy(context);
+    _overlay.attachGlobalNotifier(
+      maybeReadPlayerOverlayNotifier(context),
+      active: true,
+      isRouteCurrent: isRouteCurrent,
+    );
+  }
 
   String get _currentQualityLabel {
     for (final q in widget.qualities) {
@@ -102,19 +118,34 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   @override
   void initState() {
     super.initState();
+    _overlay = TvPlayerOverlayController(
+      ownerId: 'live:${widget.roomId}',
+      onStateChanged: () {
+        if (mounted) {
+          setState(() {});
+        }
+      },
+      onAnyOverlayVisibilityChanged: widget.onOverlayVisibilityChanged,
+      onAutoHide: _requestCanvasFocusNextFrame,
+    );
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     FocusManager.instance.addListener(_handleOverlayFocusActivity);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncGlobalOverlay();
   }
 
   @override
   void didUpdateWidget(TvLivePlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isPlaying != widget.isPlaying) {
-      if (widget.isPlaying && _showControls && !_hasModalRouteOpen) {
-        _resetAutoHideTimer();
-      } else if (!widget.isPlaying) {
-        _autoHideTimer?.cancel();
-      }
+      _overlay.handlePlayingChanged(
+        wasPlaying: oldWidget.isPlaying,
+        isPlaying: widget.isPlaying,
+      );
     }
   }
 
@@ -122,23 +153,16 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     FocusManager.instance.removeListener(_handleOverlayFocusActivity);
-    _autoHideTimer?.cancel();
     _dismissActiveModalRoute();
+    _overlay.dispose();
     _firstControlNode.dispose();
     _ownedCanvasNode?.dispose();
     super.dispose();
   }
 
   void _handleOverlayFocusActivity() {
-    if (!mounted || !_showControls || _hasModalRouteOpen) {
-      _lastOverlayFocusNode = null;
-      return;
-    }
-    final primary = FocusManager.instance.primaryFocus;
-    if (primary != null && !identical(primary, _lastOverlayFocusNode)) {
-      _lastOverlayFocusNode = primary;
-      _resetAutoHideTimer();
-    }
+    if (!mounted) return;
+    _overlay.handleFocusActivity(isPlaying: widget.isPlaying);
   }
 
   void _dismissActiveModalRoute() {
@@ -159,36 +183,28 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.contextMenu ||
             event.logicalKey == LogicalKeyboardKey.keyF)) {
-      if (_showControls) {
+      if (_overlay.controlsVisible) {
         _closeAllOverlays();
-      } else if (!_hasModalRouteOpen) {
+      } else if (!_overlay.modalVisible) {
         _openControls();
       }
       return true;
     }
-    if (_showControls &&
-        !_hasModalRouteOpen &&
-        (event is KeyDownEvent || event is KeyRepeatEvent) &&
-        event.logicalKey != LogicalKeyboardKey.audioVolumeUp &&
-        event.logicalKey != LogicalKeyboardKey.audioVolumeDown &&
-        event.logicalKey != LogicalKeyboardKey.audioVolumeMute) {
-      _resetAutoHideTimer();
-    }
+    _overlay.handleKeyActivity(event, isPlaying: widget.isPlaying);
     return false;
   }
 
   void _openControls({String? restoreFocusKey}) {
-    setState(() {
-      _overlayReturnFocusKey = restoreFocusKey;
-      _showControls = true;
-    });
-    _resetAutoHideTimer();
+    _overlay.openControls(
+      initialFocusKey: restoreFocusKey,
+      isPlaying: widget.isPlaying,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final targetKey = restoreFocusKey;
       if (targetKey != null && targetKey.isNotEmpty) {
         Future<void>.microtask(() {
-          if (!mounted || !_showControls || _hasModalRouteOpen) return;
+          if (!mounted || !_overlay.controlsVisible || _overlay.modalVisible) return;
           if (TvFocusRuntime.current?.focusTargetByKey(targetKey) == true) {
             return;
           }
@@ -205,29 +221,17 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   }
 
   void _closeAllOverlays() {
-    _autoHideTimer?.cancel();
     _dismissActiveModalRoute();
-    setState(() {
-      _showControls = false;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _canvasNode.canRequestFocus) {
-        _canvasNode.requestFocus();
-      }
-    });
+    _overlay.closeAll();
+    _requestCanvasFocusNextFrame();
   }
 
   Future<void> _openModalOverlay({
     required String scopeKey,
     required WidgetBuilder builder,
   }) async {
-    if (_hasModalRouteOpen || !mounted) return;
-    _autoHideTimer?.cancel();
-    _overlayReturnFocusKey = TvFocusRuntime.current?.currentTargetKey;
-    setState(() {
-      _showControls = false;
-      _hasModalRouteOpen = true;
-    });
+    if (_overlay.modalVisible || !mounted) return;
+    _overlay.openModal(returnFocusKey: TvFocusRuntime.current?.currentTargetKey);
 
     final route = TvModalOverlayRoute<void>(
       scopeKey: scopeKey,
@@ -242,11 +246,11 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
     }
 
     if (!mounted) return;
-    final returnKey = _overlayReturnFocusKey;
-    _overlayReturnFocusKey = null;
-    setState(() {
-      _hasModalRouteOpen = false;
-    });
+    final returnKey = _overlay.returnFocusKey;
+    _overlay.closeModal(
+      restoreControls: false,
+      isPlaying: widget.isPlaying,
+    );
     _openControls(restoreFocusKey: returnKey);
   }
 
@@ -405,13 +409,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   }
 
   void _resetAutoHideTimer() {
-    _autoHideTimer?.cancel();
-    if (!_showControls || _hasModalRouteOpen || !widget.isPlaying) return;
-    _autoHideTimer = Timer(const Duration(seconds: 5), () {
-      if (mounted && _showControls && !_hasModalRouteOpen && widget.isPlaying) {
-        _closeAllOverlays();
-      }
-    });
+    _overlay.resetAutoHideTimer(isPlaying: widget.isPlaying);
   }
 
   @override
@@ -478,7 +476,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
 
         // 4. 极简通透直播控制浮层（无灰底、无外层容器）
         TvAnimatedOverlaySwitcher(
-          visible: _showControls && !_hasModalRouteOpen,
+          visible: _overlay.controlsVisible && !_overlay.modalVisible,
           debugKey: 'live.controls.overlay',
           duration: tokens.motionFast,
           slideOffset: const Offset(0, 0.03),
@@ -495,7 +493,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                   Positioned(
                     top: 32,
                     left: 48,
-                    right: 48,
+                    right: 176,
                     child: IgnorePointer(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -555,8 +553,8 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                           _LivePillButton(
                             stableKey: 'live.act.play',
                             focusNode: _firstControlNode,
-                            autofocus: _overlayReturnFocusKey == null ||
-                                _overlayReturnFocusKey == 'live.act.play',
+                            autofocus: _overlay.returnFocusKey == null ||
+                                _overlay.returnFocusKey == 'live.act.play',
                             icon: widget.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                             label: widget.isPlaying ? '暂停' : '播放',
                             onSelect: () {
@@ -567,7 +565,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                           const SizedBox(width: 12),
                           _LivePillButton(
                             stableKey: 'live.act.refresh',
-                            autofocus: _overlayReturnFocusKey == 'live.act.refresh',
+                            autofocus: _overlay.returnFocusKey == 'live.act.refresh',
                             icon: Icons.refresh_rounded,
                             label: '刷新直播',
                             onSelect: () {
@@ -579,7 +577,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                             const SizedBox(width: 12),
                             _LivePillButton(
                               stableKey: 'live.act.quality',
-                              autofocus: _overlayReturnFocusKey == 'live.act.quality',
+                              autofocus: _overlay.returnFocusKey == 'live.act.quality',
                               icon: Icons.high_quality_rounded,
                               label: _currentQualityLabel,
                               onSelect: _openQualitySheet,
@@ -588,7 +586,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                           const SizedBox(width: 12),
                           _LivePillButton(
                             stableKey: 'live.act.share',
-                            autofocus: _overlayReturnFocusKey == 'live.act.share',
+                            autofocus: _overlay.returnFocusKey == 'live.act.share',
                             icon: Icons.share_rounded,
                             label: '转发',
                             onSelect: _openShareQr,
@@ -596,7 +594,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                           const SizedBox(width: 12),
                           _LivePillButton(
                             stableKey: 'live.act.detail',
-                            autofocus: _overlayReturnFocusKey == 'live.act.detail',
+                            autofocus: _overlay.returnFocusKey == 'live.act.detail',
                             icon: Icons.info_outline_rounded,
                             label: '直播间详情',
                             onSelect: _openDetail,
@@ -604,7 +602,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                           const SizedBox(width: 12),
                           _LivePillButton(
                             stableKey: 'live.act.debug',
-                            autofocus: _overlayReturnFocusKey == 'live.act.debug',
+                            autofocus: _overlay.returnFocusKey == 'live.act.debug',
                             icon: Icons.bug_report_rounded,
                             label: widget.showDebugOverlay ? '隐藏调试' : '调试信息',
                             onSelect: () {

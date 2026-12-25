@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../models/video/play_url_model.dart';
 import '../../data/models/bangumi_episode_model.dart';
+import '../../data/models/bangumi_pay_info.dart';
 
 part 'generated/bangumi_player_state.freezed.dart';
 
@@ -25,5 +26,10 @@ abstract class BangumiPlayerState with _$BangumiPlayerState {
     @Default(false) bool showQualityPanel,
     @Default('') String currentPlayUrl,
     @Default('') String currentAudioUrl,
+    @Default(false) bool isPreview,
+    BangumiPayInfo? payInfo,
+    @Default(false) bool showPurchaseDialog,
+    @Default(false) bool isCheckingPurchase,
+    String? purchaseStatusMessage,
   }) = _BangumiPlayerState;
 }

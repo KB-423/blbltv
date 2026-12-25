@@ -38,6 +38,10 @@ class TvPgcPlayer extends StatelessWidget {
   final FocusNode? canvasFocusNode;
   final bool initialShowControls;
   final ValueChanged<bool>? onOverlayVisibilityChanged;
+  final bool isPreview;
+  final String previewHint;
+  final String purchaseActionLabel;
+  final VoidCallback? onOpenPurchase;
 
   final VoidCallback onPlay;
   final VoidCallback onPause;
@@ -74,6 +78,10 @@ class TvPgcPlayer extends StatelessWidget {
     this.canvasFocusNode,
     this.initialShowControls = false,
     this.onOverlayVisibilityChanged,
+    this.isPreview = false,
+    this.previewHint = '',
+    this.purchaseActionLabel = '',
+    this.onOpenPurchase,
     required this.onPlay,
     required this.onPause,
     required this.onSeekTo,
@@ -158,6 +166,9 @@ class TvPgcPlayer extends StatelessWidget {
           TvUgcCardGroup(id: 'pgc_episodes', title: '选集 (${episodes.length})', items: episodeCards),
       ],
       error: error,
+      isPreview: isPreview,
+      previewHint: previewHint,
+      purchaseActionLabel: purchaseActionLabel,
     );
 
     final actions = TvUgcPlayerActions(
@@ -180,6 +191,7 @@ class TvPgcPlayer extends StatelessWidget {
         }
       },
       onRetry: onRetry,
+      onOpenPurchase: onOpenPurchase,
     );
 
     return TvUgcPlayer(

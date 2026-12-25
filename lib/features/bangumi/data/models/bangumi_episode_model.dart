@@ -16,6 +16,8 @@ abstract class BangumiEpisodeModel with _$BangumiEpisodeModel {
     @Default(0) int duration,
     @Default('') String cover,
     @Default(0) int status,
+    @JsonKey(name: 'share_url') @Default('') String shareUrl,
+    @Default('') String link,
   }) = _BangumiEpisodeModel;
 
   factory BangumiEpisodeModel.fromJson(Map<String, dynamic> json) =>

@@ -631,6 +631,9 @@ class PlayerRepository {
               (selectedVideo?['width'] as num?)?.toInt() ?? 0;
           final int streamHeight =
               (selectedVideo?['height'] as num?)?.toInt() ?? 0;
+          final bool isPreview =
+              playData['is_preview'] == 1 || playData['is_preview'] == true;
+          final int previewStatus = (playData['status'] as num?)?.toInt() ?? 0;
 
           return VideoPlayInfo(
             bvid: bvid,
@@ -643,6 +646,8 @@ class PlayerRepository {
             qualities: qualities,
             width: streamWidth,
             height: streamHeight,
+            isPreview: isPreview,
+            previewStatus: previewStatus,
           );
         }
 

@@ -46,6 +46,8 @@ class ApiConstants {
   static const String bangumiSeasonIndex = '/pgc/season/index/result';
   static const String bangumiSeasonCondition = '/pgc/season/index/condition';
   static const String bangumiSeasonInfo = '/pgc/view/web/season';
+  static const String bangumiSeasonUserStatus =
+      '/pgc/view/web/season/user/status';
   static const String channelRankingRegion = '/x/web-interface/ranking/region';
   static const String channelDynamicRegion = '/x/web-interface/dynamic/region';
   static const String channelNewList = '/x/web-interface/newlist';

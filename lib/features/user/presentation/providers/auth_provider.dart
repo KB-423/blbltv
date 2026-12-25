@@ -24,10 +24,12 @@ class AuthNotifier extends Notifier<AuthState> {
 
   /// 检查本地会话有效性
   Future<void> checkLoginStatus() async {
+    if (!ref.mounted) return;
     state = state.copyWith(isCheckingLogin: true, error: null);
 
     try {
       final user = await _repository.fetchUserInfo();
+      if (!ref.mounted) return;
       if (user != null && user.isLogin) {
         state = state.copyWith(
           isCheckingLogin: false,
@@ -41,6 +43,7 @@ class AuthNotifier extends Notifier<AuthState> {
       debugPrint('[AuthNotifier] 检查登录状态异常: $e');
     }
 
+    if (!ref.mounted) return;
     state = state.copyWith(
       isCheckingLogin: false,
       isLoggedIn: false,

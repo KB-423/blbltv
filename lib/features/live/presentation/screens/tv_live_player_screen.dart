@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../main/presentation/widgets/tv_top_bar.dart';
 import '../../../player/presentation/live/tv_live_player.dart';
 import '../../../player/presentation/providers/player_provider.dart';
 import '../../../player/presentation/widgets/tv_player_debug_overlay.dart';
@@ -130,7 +131,10 @@ class _TvLivePlayerScreenState extends ConsumerState<TvLivePlayerScreen>
               ),
             ),
 
-            // 2. 极客调试面板
+            // 2. 右上角头像与时间（与播放器悬浮控制层同步显隐）
+            const TvStandalonePlayerStatusOverlay(),
+
+            // 3. 极客调试面板
             if (showDebugOverlay)
               Positioned(
                 top: 20,

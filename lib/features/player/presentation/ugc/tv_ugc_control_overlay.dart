@@ -193,11 +193,11 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. 左上角纯净无装饰 Text（稿件标题 + 当前在线人数）
+            // 1. 左上角纯净无装饰 Text（稿件标题 + 当前在线人数），右侧预留右上角头像与时间安全区
             Positioned(
               top: 32,
               left: 48,
-              right: 48,
+              right: 176,
               child: IgnorePointer(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,6 +258,46 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
                               color: tokens.shadow.withValues(alpha: 0.7),
                               blurRadius: 6,
                               offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (widget.data.isPreview &&
+                        widget.data.previewHint.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.warning.withValues(alpha: 0.18),
+                          borderRadius: tokens.pillRadius,
+                          border: Border.all(
+                            color: tokens.warning.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.lock_clock_rounded,
+                              size: 14,
+                              color: tokens.warning,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                '试看中 · ${widget.data.previewHint}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: tokens.warning,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -334,6 +374,21 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
               clipBehavior: Clip.none,
               child: Row(
                 children: [
+                  if (actions.onOpenPurchase != null) ...[
+                    _CircleToPillActionButton(
+                      stableKey: 'ugc.act.purchase',
+                      icon: Icons.shopping_bag_outlined,
+                      label: data.purchaseActionLabel.isNotEmpty
+                          ? data.purchaseActionLabel
+                          : '扫码购买',
+                      active: true,
+                      onSelect: () {
+                        widget.onUserInteraction();
+                        actions.onOpenPurchase?.call();
+                      },
+                    ),
+                    const SizedBox(width: 12),
+                  ],
                   if (data.hasCollection &&
                       actions.onToggleSubscribeCollection != null) ...[
                     _CircleToPillActionButton(

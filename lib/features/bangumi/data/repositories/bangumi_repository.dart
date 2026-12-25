@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../models/bangumi_episode_model.dart';
+import '../models/bangumi_pay_info.dart';
 import '../models/bangumi_season_model.dart';
 
 /// 追番与影视数据仓库 (全量真实官方接口，零Mock)
@@ -143,6 +144,7 @@ class BangumiRepository {
       List<BangumiEpisodeModel> episodes,
       bool isTrailerOnly,
       String pubTimeShow,
+      BangumiPayInfo? payInfo,
     })
   >
   fetchSeasonPlayableContent(int seasonId) async {
@@ -154,6 +156,7 @@ class BangumiRepository {
     final pubTimeShow = publish is Map
         ? (publish['pub_time_show']?.toString().trim() ?? '')
         : '';
+    final payInfo = BangumiPayInfo.fromSeasonDetail(detail, seasonId: seasonId);
 
     final rawList = detail['episodes'] as List<dynamic>? ?? const [];
     final mainEpisodes = rawList
@@ -168,6 +171,7 @@ class BangumiRepository {
         episodes: mainEpisodes,
         isTrailerOnly: false,
         pubTimeShow: pubTimeShow,
+        payInfo: payInfo,
       );
     }
 
@@ -199,7 +203,29 @@ class BangumiRepository {
       episodes: trailerEpisodes,
       isTrailerOnly: trailerEpisodes.isNotEmpty,
       pubTimeShow: pubTimeShow,
+      payInfo: payInfo,
     );
+  }
+
+  /// 查询当前登录账号对指定 PGC 剧集的实时购买状态、折后价与官方弹窗文案。
+  Future<BangumiPayInfo?> fetchSeasonUserStatus(int seasonId) async {
+    try {
+      final res = await _apiClient.get<Map<String, dynamic>>(
+        ApiConstants.bangumiSeasonUserStatus,
+        queryParameters: {'season_id': seasonId},
+      );
+      final data = res.data;
+      if (data != null && data['code'] == 0 && data['result'] is Map) {
+        return BangumiPayInfo.fromUserStatus(
+          Map<String, dynamic>.from(data['result'] as Map),
+          seasonId: seasonId,
+        );
+      }
+      return null;
+    } catch (e) {
+      debugPrint('[BangumiRepository] 查询剧集购买状态失败(seasonId=$seasonId): $e');
+      return null;
+    }
   }
 }
 

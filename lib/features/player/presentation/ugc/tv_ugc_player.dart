@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/danmaku/tv_danmaku_overlay.dart';
+import '../../../../core/player/player_overlay_state.dart';
+import '../../../../core/player/tv_player_overlay_controller.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
@@ -71,16 +73,13 @@ class TvUgcPlayer extends ConsumerStatefulWidget {
 
 class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   FocusNode? _ownedCanvasFocusNode;
-  Timer? _autoHideTimer;
+  late final TvPlayerOverlayController _overlay;
   late final ValueNotifier<TvUgcPlayerData> _dataNotifier;
   Route<void>? _activeModalRoute;
   bool _suppressRestoreControlsOnRoutePop = false;
 
-  bool _showControls = false;
   TvUgcRightSheetKind? _activeRightSheet;
   bool _showShareQr = false;
-  String? _overlayReturnFocusKey;
-  FocusNode? _lastOverlayFocusNode;
 
   // 长按 OK 2x 倍速播放状态
   Timer? _boostHoldTimer;
@@ -92,18 +91,54 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       widget.canvasFocusNode ??
       (_ownedCanvasFocusNode ??= FocusNode(debugLabel: 'TvUgcPlayerCanvas'));
 
-  bool get _hasAnyOverlay => _showControls || _activeRightSheet != null || _showShareQr;
+  bool get _hasAnyOverlay => _overlay.hasAnyOverlay;
+
+  void _requestCanvasFocusNextFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _canvasFocusNode.canRequestFocus) {
+        _canvasFocusNode.requestFocus();
+      }
+    });
+  }
+
+  void _syncGlobalOverlay() {
+    if (!mounted) return;
+    final isRouteCurrent = isRouteCurrentInHierarchy(context);
+    _overlay.attachGlobalNotifier(
+      maybeReadPlayerOverlayNotifier(context),
+      active: widget.active,
+      isRouteCurrent: isRouteCurrent,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     _dataNotifier = ValueNotifier<TvUgcPlayerData>(widget.data);
-    _showControls = widget.initialShowControls;
+    _overlay = TvPlayerOverlayController(
+      ownerId: widget.data.bvid.isNotEmpty
+          ? 'ugc:${widget.data.bvid}'
+          : 'ugc:default',
+      initialControlsVisible: widget.initialShowControls,
+      onStateChanged: () {
+        if (mounted) {
+          setState(() {});
+        }
+      },
+      onAnyOverlayVisibilityChanged: widget.onOverlayVisibilityChanged,
+      onAutoHide: _requestCanvasFocusNextFrame,
+    );
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     FocusManager.instance.addListener(_handleOverlayFocusActivity);
-    if (_showControls) {
-      _resetAutoHideTimer();
+    if (_overlay.controlsVisible) {
+      _overlay.resetAutoHideTimer(isPlaying: widget.data.isPlaying);
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncGlobalOverlay();
   }
 
   @override
@@ -117,23 +152,28 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
         }
       });
     }
+    if (oldWidget.active != widget.active) {
+      _syncGlobalOverlay();
+    }
     if (oldWidget.data.bvid != widget.data.bvid) {
-      _autoHideTimer?.cancel();
+      _overlay.cancelAutoHideTimer();
+      final restoreControls = _overlay.controlsVisible;
       _activeRightSheet = null;
       _showShareQr = false;
-      _dismissActiveModalRoute(restoreControls: _showControls);
-      if (_showControls && widget.data.isPlaying) {
-        _resetAutoHideTimer();
+      _dismissActiveModalRoute(restoreControls: restoreControls);
+      if (_overlay.modalVisible) {
+        _overlay.closeModal(
+          restoreControls: restoreControls,
+          isPlaying: widget.data.isPlaying,
+        );
+      } else if (_overlay.controlsVisible && widget.data.isPlaying) {
+        _overlay.resetAutoHideTimer(isPlaying: true);
       }
     } else if (oldWidget.data.isPlaying != widget.data.isPlaying) {
-      if (widget.data.isPlaying &&
-          _showControls &&
-          _activeRightSheet == null &&
-          !_showShareQr) {
-        _resetAutoHideTimer();
-      } else if (!widget.data.isPlaying) {
-        _autoHideTimer?.cancel();
-      }
+      _overlay.handlePlayingChanged(
+        wasPlaying: oldWidget.data.isPlaying,
+        isPlaying: widget.data.isPlaying,
+      );
     }
     if (!widget.active && _hasAnyOverlay) {
       _closeAllOverlays(requestCanvasFocus: false);
@@ -144,25 +184,17 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     FocusManager.instance.removeListener(_handleOverlayFocusActivity);
-    _autoHideTimer?.cancel();
     _endSpeedBoost(restore: false);
     _dismissActiveModalRoute(restoreControls: false);
+    _overlay.dispose();
     _dataNotifier.dispose();
     _ownedCanvasFocusNode?.dispose();
     super.dispose();
   }
 
   void _handleOverlayFocusActivity() {
-    if (!mounted || !widget.active) return;
-    if (!_showControls || _activeRightSheet != null || _showShareQr) {
-      _lastOverlayFocusNode = null;
-      return;
-    }
-    final primary = FocusManager.instance.primaryFocus;
-    if (primary != null && !identical(primary, _lastOverlayFocusNode)) {
-      _lastOverlayFocusNode = primary;
-      _resetAutoHideTimer();
-    }
+    if (!mounted) return;
+    _overlay.handleFocusActivity(isPlaying: widget.data.isPlaying);
   }
 
   void _dismissActiveModalRoute({required bool restoreControls}) {
@@ -243,48 +275,26 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
 
     // 浮层可见期间，任意遥控器按键（方向键移动焦点、确认、长按等）均立即续期 5 秒自动隐藏定时器，
     // 彻底杜绝用户在浮层中移动焦点时中途突然自动隐藏。
-    if (_showControls &&
-        _activeRightSheet == null &&
-        !_showShareQr &&
-        (event is KeyDownEvent || event is KeyRepeatEvent) &&
-        event.logicalKey != LogicalKeyboardKey.audioVolumeUp &&
-        event.logicalKey != LogicalKeyboardKey.audioVolumeDown &&
-        event.logicalKey != LogicalKeyboardKey.audioVolumeMute) {
-      _resetAutoHideTimer();
-    }
+    _overlay.handleKeyActivity(event, isPlaying: widget.data.isPlaying);
     return false;
   }
 
-  void _notifyOverlayVisibility() {
-    widget.onOverlayVisibilityChanged?.call(_hasAnyOverlay);
-  }
-
   void _openControlsOverlay({String? initialFocusKey}) {
-    _overlayReturnFocusKey = initialFocusKey;
-    setState(() {
-      _showControls = true;
-      _activeRightSheet = null;
-      _showShareQr = false;
-    });
-    _notifyOverlayVisibility();
-    _resetAutoHideTimer();
+    _activeRightSheet = null;
+    _showShareQr = false;
+    _overlay.openControls(
+      initialFocusKey: initialFocusKey,
+      isPlaying: widget.data.isPlaying,
+    );
   }
 
   void _closeAllOverlays({required bool requestCanvasFocus}) {
-    _autoHideTimer?.cancel();
     _dismissActiveModalRoute(restoreControls: false);
-    setState(() {
-      _showControls = false;
-      _activeRightSheet = null;
-      _showShareQr = false;
-    });
-    _notifyOverlayVisibility();
+    _activeRightSheet = null;
+    _showShareQr = false;
+    _overlay.closeAll();
     if (requestCanvasFocus) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _canvasFocusNode.canRequestFocus) {
-          _canvasFocusNode.requestFocus();
-        }
-      });
+      _requestCanvasFocusNextFrame();
     }
   }
 
@@ -390,6 +400,9 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       playMode: base.playMode,
       cardGroups: mergedCardGroups,
       error: base.error,
+      isPreview: base.isPreview,
+      previewHint: base.previewHint,
+      purchaseActionLabel: base.purchaseActionLabel,
     );
   }
 
@@ -418,22 +431,18 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       onSelectVideo: base.onSelectVideo,
       onRetry: base.onRetry,
       onUnhandledBack: base.onUnhandledBack,
+      onOpenPurchase: base.onOpenPurchase,
     );
   }
 
   void _openRightSheet(TvUgcRightSheetKind kind) {
     if (!mounted || _activeModalRoute != null) return;
-    _autoHideTimer?.cancel();
     _suppressRestoreControlsOnRoutePop = false;
-    _overlayReturnFocusKey = TvFocusRuntime.current?.currentTargetKey;
     _dataNotifier.value = _latestResolvedData;
-    setState(() {
-      // 右侧透明选项栈打开时自动隐藏底部控制栏
-      _showControls = false;
-      _showShareQr = false;
-      _activeRightSheet = kind;
-    });
-    _notifyOverlayVisibility();
+    // 右侧透明选项栈打开时自动隐藏底部控制栏
+    _showShareQr = false;
+    _activeRightSheet = kind;
+    _overlay.openModal(returnFocusKey: TvFocusRuntime.current?.currentTargetKey);
 
     late final TvModalOverlayRoute<void> route;
     route = TvUgcRightOptionStack.buildRoute(
@@ -454,33 +463,29 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       final suppress = _suppressRestoreControlsOnRoutePop;
       _suppressRestoreControlsOnRoutePop = false;
       if (!mounted) return;
+      _activeRightSheet = null;
       if (suppress || !widget.active) {
-        if (_activeRightSheet != null) {
-          setState(() => _activeRightSheet = null);
-          _notifyOverlayVisibility();
+        if (_overlay.modalVisible) {
+          _overlay.closeModal(
+            restoreControls: false,
+            isPlaying: widget.data.isPlaying,
+          );
         }
         return;
       }
-      setState(() {
-        _activeRightSheet = null;
-        _showControls = true;
-      });
-      _notifyOverlayVisibility();
-      _resetAutoHideTimer();
+      _overlay.closeModal(
+        restoreControls: true,
+        isPlaying: widget.data.isPlaying,
+      );
     });
   }
 
   void _openShareQr() {
     if (!mounted || _activeModalRoute != null) return;
-    _autoHideTimer?.cancel();
     _suppressRestoreControlsOnRoutePop = false;
-    _overlayReturnFocusKey = TvFocusRuntime.current?.currentTargetKey;
-    setState(() {
-      _showControls = false;
-      _activeRightSheet = null;
-      _showShareQr = true;
-    });
-    _notifyOverlayVisibility();
+    _activeRightSheet = null;
+    _showShareQr = true;
+    _overlay.openModal(returnFocusKey: TvFocusRuntime.current?.currentTargetKey);
 
     late final TvModalOverlayRoute<void> route;
     route = TvUgcShareQrDialog.buildRoute(
@@ -500,36 +505,25 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       final suppress = _suppressRestoreControlsOnRoutePop;
       _suppressRestoreControlsOnRoutePop = false;
       if (!mounted) return;
+      _showShareQr = false;
       if (suppress || !widget.active) {
-        if (_showShareQr) {
-          setState(() => _showShareQr = false);
-          _notifyOverlayVisibility();
+        if (_overlay.modalVisible) {
+          _overlay.closeModal(
+            restoreControls: false,
+            isPlaying: widget.data.isPlaying,
+          );
         }
         return;
       }
-      setState(() {
-        _showShareQr = false;
-        _showControls = true;
-      });
-      _notifyOverlayVisibility();
-      _resetAutoHideTimer();
+      _overlay.closeModal(
+        restoreControls: true,
+        isPlaying: widget.data.isPlaying,
+      );
     });
   }
 
   void _resetAutoHideTimer() {
-    _autoHideTimer?.cancel();
-    if (!_showControls || _activeRightSheet != null || _showShareQr) return;
-    // 仅在播放状态下 5 秒无操作自动隐藏；暂停态保持浮层可见以便用户调节
-    if (!widget.data.isPlaying) return;
-    _autoHideTimer = Timer(const Duration(seconds: 5), () {
-      if (mounted &&
-          _showControls &&
-          _activeRightSheet == null &&
-          !_showShareQr &&
-          widget.data.isPlaying) {
-        _closeAllOverlays(requestCanvasFocus: true);
-      }
-    });
+    _overlay.resetAutoHideTimer(isPlaying: widget.data.isPlaying);
   }
 
   @override
@@ -620,14 +614,14 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
         // 5. 底部两段式控制浮层（右侧栈或扫码弹窗开启时自动隐藏）
         if (widget.active)
           TvAnimatedOverlaySwitcher(
-            visible: _showControls && _activeRightSheet == null && !_showShareQr,
+            visible: _overlay.controlsVisible && _activeRightSheet == null && !_showShareQr,
             debugKey: 'ugc.controls.switcher',
             duration: tokens.motionFast,
             slideOffset: const Offset(0, 0.03),
             child: TvUgcControlOverlay(
               data: data,
               actions: actions,
-              initialFocusKey: _overlayReturnFocusKey,
+              initialFocusKey: _overlay.returnFocusKey,
               onProgressBarOk: _handleProgressBarOk,
               onOpenShareQr: _openShareQr,
               onOpenRightSheet: _openRightSheet,

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bili_tv/core/player/playback_session.dart';
+import 'package:bili_tv/core/player/player_overlay_state.dart';
 import 'package:bili_tv/core/storage/storage_service.dart';
 import 'package:bili_tv/core/tv_focus/tv_focus.dart';
 import 'package:bili_tv/core/tv_ui/tv_ui.dart';
@@ -394,7 +395,8 @@ void main() {
         findsNothing,
       );
 
-      // 先落焦「推荐」，切换到沉浸态后顶栏完全收起（零透明占位），但顶层悬浮状态区（头像+时钟）保留并缩小
+      // 先落焦「推荐」，切换到沉浸态后顶栏完全收起（零透明占位）；
+      // 无播放器悬浮层时右上角状态区同步隐藏。
       TvFocusCoordinator.instance.focusTo(TvFocusId.navRecommend);
       await tester.pump();
       await tester.pump();
@@ -408,16 +410,41 @@ void main() {
       expect(find.byType(TvTopHeader), findsNothing);
       expect(find.byType(TvCategoryBar), findsNothing);
       expect(find.byType(TvShellStatusOverlay), findsOneWidget);
-      final statusOverlay = tester.widget<TvShellStatusOverlay>(
-        find.byType(TvShellStatusOverlay),
+      expect(
+        tester.widget<TvShellStatusOverlay>(find.byType(TvShellStatusOverlay)).mode,
+        TvCornerStatusMode.hidden,
       );
-      expect(statusOverlay.isImmersive, isTrue);
-      expect(statusOverlay.visible, isTrue);
       expect(find.byKey(const Key('home_child_content')), findsOneWidget);
 
-      // 恢复展开后可立即重落焦同一 FocusNode
+      // 顶栏隐藏但播放器悬浮控制层显示时，右上角状态区切换为缩小态（compact）
+      final overlayToken = Object();
+      container
+          .read(playerOverlayProvider.notifier)
+          .report(overlayToken, ownerId: 'test', controlsVisible: true);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        tester.widget<TvShellStatusOverlay>(find.byType(TvShellStatusOverlay)).mode,
+        TvCornerStatusMode.compact,
+      );
+
+      // 播放器悬浮控制层收起后，右上角状态区同步隐藏
+      container
+          .read(playerOverlayProvider.notifier)
+          .report(overlayToken, ownerId: 'test', controlsVisible: false);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        tester.widget<TvShellStatusOverlay>(find.byType(TvShellStatusOverlay)).mode,
+        TvCornerStatusMode.hidden,
+      );
+      container.read(playerOverlayProvider.notifier).unregister(overlayToken);
+
+      // 恢复展开后顶栏回归 full，右上角状态区恢复正常尺寸且可重落焦同一 FocusNode
       container.read(topBarDisplayModeProvider.notifier).showFull();
       await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        tester.widget<TvShellStatusOverlay>(find.byType(TvShellStatusOverlay)).mode,
+        TvCornerStatusMode.full,
+      );
       TvFocusCoordinator.instance.focusTo(TvFocusId.navRecommend);
       await tester.pump();
       expect(FocusManager.instance.primaryFocus, same(focusedBeforeImmersive));

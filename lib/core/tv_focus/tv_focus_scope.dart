@@ -209,8 +209,30 @@ class TvRouteFocusScope extends StatefulWidget {
     required this.child,
   });
 
+  /// 订阅外层（含嵌套 `ShellRoute`）路由是否处于栈顶活跃态。
+  static bool isCurrentOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<_TvRouteActiveInherited>()
+            ?.active ??
+        true;
+  }
+
   @override
   State<TvRouteFocusScope> createState() => _TvRouteFocusScopeState();
+}
+
+class _TvRouteActiveInherited extends InheritedWidget {
+  final bool active;
+
+  const _TvRouteActiveInherited({
+    required this.active,
+    required super.child,
+  });
+
+  @override
+  bool updateShouldNotify(_TvRouteActiveInherited oldWidget) {
+    return active != oldWidget.active;
+  }
 }
 
 class _TvRouteFocusScopeState extends State<TvRouteFocusScope> {
@@ -251,10 +273,15 @@ class _TvRouteFocusScopeState extends State<TvRouteFocusScope> {
 
   @override
   Widget build(BuildContext context) {
-    return TvFocusScope(
-      stableKey: widget.stableKey,
-      active: _active,
-      child: widget.child,
+    final parentActive = TvRouteFocusScope.isCurrentOf(context);
+    final effectiveActive = parentActive && _active;
+    return _TvRouteActiveInherited(
+      active: effectiveActive,
+      child: TvFocusScope(
+        stableKey: widget.stableKey,
+        active: effectiveActive,
+        child: widget.child,
+      ),
     );
   }
 }

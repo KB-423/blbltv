@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../main/presentation/widgets/tv_top_bar.dart';
 import '../tv_media_dispatcher.dart';
 import '../providers/player_provider.dart';
 import '../ugc/tv_ugc_player.dart';
@@ -214,7 +215,10 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
               ),
             ),
 
-            // 2. 调试信息面板
+            // 2. 右上角头像与时间（与播放器悬浮控制层同步显隐）
+            const TvStandalonePlayerStatusOverlay(),
+
+            // 3. 调试信息面板
             if (showDebugOverlay)
               Positioned(
                 top: 20,

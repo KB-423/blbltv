@@ -10,6 +10,7 @@ import '../../../../core/storage/storage_service.dart';
 import '../../../player/data/repositories/player_repository.dart';
 import '../../../player/presentation/ugc/tv_ugc_player_contract.dart';
 import '../../data/models/bangumi_episode_model.dart';
+import '../../data/models/bangumi_pay_info.dart';
 import '../../data/repositories/bangumi_repository.dart';
 import 'bangumi_player_state.dart';
 
@@ -19,7 +20,13 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
 
   Timer? _hideControlsTimer;
   Timer? _heartbeatTimer;
+  Timer? _purchasePollTimer;
+  bool _isPollingPurchase = false;
+  Duration _previewResumePosition = Duration.zero;
   bool _isDisposed = false;
+
+  @visibleForTesting
+  Duration get purchasePollInterval => const Duration(milliseconds: 2500);
 
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<Duration>? _durSub;
@@ -138,6 +145,7 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
 
     _hideControlsTimer?.cancel();
     _heartbeatTimer?.cancel();
+    _stopPurchasePolling();
     _cancelSubscriptions();
 
     Future.microtask(() {
@@ -180,6 +188,41 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
     } catch (e) {
       debugPrint('[BangumiPlayer] 心跳上报异常: $e');
     }
+  }
+
+  String _resolvePurchaseUrl(
+    BangumiEpisodeModel? episode,
+    BangumiPayInfo? base,
+  ) {
+    final epShare = episode?.shareUrl.trim() ?? '';
+    if (epShare.isNotEmpty) return epShare;
+    final epLink = episode?.link.trim() ?? '';
+    if (epLink.isNotEmpty) return epLink;
+    final baseUrl = base?.purchaseUrl.trim() ?? '';
+    if (baseUrl.isNotEmpty) return baseUrl;
+    return 'https://www.bilibili.com/bangumi/play/ss$seasonId';
+  }
+
+  BangumiEpisodeModel? get _currentEpisode {
+    if (state.episodes.isEmpty) return null;
+    if (state.currentEpIndex < 0 ||
+        state.currentEpIndex >= state.episodes.length) {
+      return null;
+    }
+    return state.episodes[state.currentEpIndex];
+  }
+
+  Future<BangumiPayInfo?> _refreshUserStatus({
+    BangumiEpisodeModel? episode,
+  }) async {
+    final liveStatus = await _bangumiRepository.fetchSeasonUserStatus(seasonId);
+    if (_isDisposed || !ref.mounted || liveStatus == null) return null;
+    final base = state.payInfo ?? BangumiPayInfo(purchaseUrl: _resolvePurchaseUrl(episode, null));
+    final merged = base
+        .mergeUserStatus(liveStatus)
+        .copyWith(purchaseUrl: _resolvePurchaseUrl(episode, base));
+    state = state.copyWith(payInfo: merged);
+    return merged;
   }
 
   /// 初始化番剧并起播
@@ -232,13 +275,22 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
         }
       }
 
+      final currentEp = episodes[validIndex];
+      final initialPayInfo = (content.payInfo ?? const BangumiPayInfo()).copyWith(
+        purchaseUrl: _resolvePurchaseUrl(currentEp, content.payInfo),
+      );
+
       state = state.copyWith(
         seasonTitle: displaySeasonTitle,
         episodes: episodes,
         currentEpIndex: validIndex,
+        payInfo: initialPayInfo,
       );
 
-      await _playEpisode(episodes[validIndex], startPosition: resumePosition);
+      // 并行拉取当前账号实时价格与弹窗文案，不阻塞首帧起播
+      unawaited(_refreshUserStatus(episode: currentEp));
+
+      await _playEpisode(currentEp, startPosition: resumePosition);
     } catch (e) {
       if (_isDisposed) return;
       debugPrint('[BangumiPlayer] 初始化番剧异常: $e');
@@ -272,12 +324,31 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
       _currentCdnIndex = 0;
       await _storageService.setPreferredQuality(playInfo.currentQn);
 
+      final updatedPayInfo = (state.payInfo ?? const BangumiPayInfo()).copyWith(
+        purchaseUrl: _resolvePurchaseUrl(episode, state.payInfo),
+      );
+
+      if (!playInfo.isPreview) {
+        _stopPurchasePolling();
+      }
+
       state = state.copyWith(
         currentPlayUrl: playInfo.playUrl,
         currentAudioUrl: playInfo.audioUrl,
         currentQn: playInfo.currentQn,
         qualities: playInfo.qualities,
+        isPreview: playInfo.isPreview,
+        payInfo: updatedPayInfo,
+        showPurchaseDialog: playInfo.isPreview ? state.showPurchaseDialog : false,
+        isCheckingPurchase: playInfo.isPreview ? state.isCheckingPurchase : false,
+        purchaseStatusMessage: playInfo.isPreview
+            ? state.purchaseStatusMessage
+            : null,
       );
+
+      if (playInfo.isPreview) {
+        unawaited(_refreshUserStatus(episode: episode));
+      }
 
       await _setupController(
         playInfo.playUrl,
@@ -409,8 +480,13 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
     }
   }
 
-  /// 剧集播放完成自动连播下一集
+  /// 剧集播放完成自动连播下一集；若当前为付费试看片段则弹出官方扫码购买弹窗
   void _onPlaybackCompleted() {
+    if (state.isPreview) {
+      _previewResumePosition = currentPosition;
+      openPurchaseDialog(triggeredByPreviewEnd: true);
+      return;
+    }
     if (_playMode == TvUgcPlayMode.singleLoop) {
       _kernel.seekToFor(_ownerId, Duration.zero);
       _kernel.playFor(_ownerId);
@@ -423,6 +499,157 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
     if (nextIndex < state.episodes.length) {
       debugPrint('[BangumiPlayer] 当前集播放完毕，自动连播下一集: index=$nextIndex');
       changeEpisode(nextIndex);
+    }
+  }
+
+  /// 测试用入口：模拟播放结束事件（验证试看结束弹窗逻辑）
+  @visibleForTesting
+  void handlePlaybackCompletedForTest() => _onPlaybackCompleted();
+
+  /// 打开官方扫码购买弹窗并开始轮询购买状态
+  void openPurchaseDialog({bool triggeredByPreviewEnd = false}) {
+    if (_isDisposed || !ref.mounted) return;
+    _hideControlsTimer?.cancel();
+    if (currentPosition > Duration.zero) {
+      _previewResumePosition = currentPosition;
+    }
+    _kernel.pauseFor(_ownerId);
+
+    final message = triggeredByPreviewEnd
+        ? '试看已结束，使用手机哔哩哔哩扫码购买后将自动从当前进度续播'
+        : '使用手机哔哩哔哩扫码前往官方页面购买，支付完成后将自动解锁完整正片';
+
+    state = state.copyWith(
+      showPurchaseDialog: true,
+      showControls: false,
+      showEpisodeDrawer: false,
+      showQualityPanel: false,
+      isCheckingPurchase: false,
+      purchaseStatusMessage: message,
+    );
+
+    unawaited(_refreshUserStatus(episode: _currentEpisode));
+    _startPurchasePolling();
+  }
+
+  /// 关闭购买弹窗并停止轮询
+  void closePurchaseDialog() {
+    _stopPurchasePolling();
+    if (_isDisposed || !ref.mounted) return;
+    if (!state.showPurchaseDialog &&
+        !state.isCheckingPurchase &&
+        state.purchaseStatusMessage == null) {
+      return;
+    }
+    state = state.copyWith(
+      showPurchaseDialog: false,
+      isCheckingPurchase: false,
+      purchaseStatusMessage: null,
+    );
+  }
+
+  void _startPurchasePolling() {
+    _stopPurchasePolling();
+    _purchasePollTimer = Timer.periodic(purchasePollInterval, (_) {
+      unawaited(pollPurchaseStatusOnce());
+    });
+  }
+
+  void _stopPurchasePolling() {
+    _purchasePollTimer?.cancel();
+    _purchasePollTimer = null;
+  }
+
+  /// 单次轮询当前账号购买权益，若检测到已购则自动重新拉流解锁续播
+  @visibleForTesting
+  Future<void> pollPurchaseStatusOnce() async {
+    if (_isDisposed ||
+        !ref.mounted ||
+        !state.showPurchaseDialog ||
+        _isPollingPurchase) {
+      return;
+    }
+    _isPollingPurchase = true;
+    try {
+      final merged = await _refreshUserStatus(episode: _currentEpisode);
+      if (_isDisposed || !ref.mounted || !state.showPurchaseDialog) return;
+      if (merged != null && merged.isEntitled) {
+        await checkPurchaseAndResume();
+      }
+    } finally {
+      _isPollingPurchase = false;
+    }
+  }
+
+  /// 核验购买状态并在确认解锁后从断点续播完整正片
+  Future<bool> checkPurchaseAndResume() async {
+    if (_isDisposed || !ref.mounted || state.isCheckingPurchase) return false;
+    final currentEp = _currentEpisode;
+    if (currentEp == null) return false;
+
+    state = state.copyWith(
+      isCheckingPurchase: true,
+      purchaseStatusMessage: '正在核验购买状态...',
+    );
+
+    try {
+      await _refreshUserStatus(episode: currentEp);
+      if (_isDisposed || !ref.mounted) return false;
+
+      final preferredQn = _storageService.preferredQuality;
+      final playInfo = await _playerRepository.fetchPlayUrl(
+        bvid: currentEp.bvid,
+        cid: currentEp.cid,
+        epId: currentEp.id,
+        isBangumi: true,
+        qn: preferredQn,
+      );
+      if (_isDisposed || !ref.mounted) return false;
+
+      if (!playInfo.isPreview) {
+        _stopPurchasePolling();
+        _videoFallbackUrls = playInfo.videoFallbackUrls;
+        _audioFallbackUrls = playInfo.audioFallbackUrls;
+        _currentCdnIndex = 0;
+        await _storageService.setPreferredQuality(playInfo.currentQn);
+
+        state = state.copyWith(
+          showPurchaseDialog: false,
+          isCheckingPurchase: false,
+          purchaseStatusMessage: null,
+          isPreview: false,
+          currentPlayUrl: playInfo.playUrl,
+          currentAudioUrl: playInfo.audioUrl,
+          currentQn: playInfo.currentQn,
+          qualities: playInfo.qualities,
+        );
+
+        await _setupController(
+          playInfo.playUrl,
+          audioUrl: playInfo.audioUrl,
+          videoFallbackUrls: playInfo.videoFallbackUrls,
+          audioFallbackUrls: playInfo.audioFallbackUrls,
+          targetQn: playInfo.currentQn,
+          startPosition: _previewResumePosition,
+          videoWidth: playInfo.width,
+          videoHeight: playInfo.height,
+        );
+        return true;
+      }
+
+      state = state.copyWith(
+        isCheckingPurchase: false,
+        purchaseStatusMessage: '暂未检测到购买生效，请确认手机端已完成支付后重试',
+      );
+      return false;
+    } catch (e) {
+      debugPrint('[BangumiPlayer] 核验购买状态异常: $e');
+      if (_isDisposed || !ref.mounted) return false;
+      state = state.copyWith(
+        isCheckingPurchase: false,
+        purchaseStatusMessage: '核验购买状态失败，请稍后重试',
+      );
+      return false;
     }
   }
 

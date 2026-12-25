@@ -18,6 +18,8 @@ _BangumiEpisodeModel _$BangumiEpisodeModelFromJson(Map<String, dynamic> json) =>
       duration: (json['duration'] as num?)?.toInt() ?? 0,
       cover: json['cover'] as String? ?? '',
       status: (json['status'] as num?)?.toInt() ?? 0,
+      shareUrl: json['share_url'] as String? ?? '',
+      link: json['link'] as String? ?? '',
     );
 
 Map<String, dynamic> _$BangumiEpisodeModelToJson(
@@ -33,4 +35,6 @@ Map<String, dynamic> _$BangumiEpisodeModelToJson(
   'duration': instance.duration,
   'cover': instance.cover,
   'status': instance.status,
+  'share_url': instance.shareUrl,
+  'link': instance.link,
 };

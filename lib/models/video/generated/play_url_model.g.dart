@@ -50,6 +50,8 @@ _VideoPlayInfo _$VideoPlayInfoFromJson(Map<String, dynamic> json) =>
       durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
       width: (json['width'] as num?)?.toInt() ?? 0,
       height: (json['height'] as num?)?.toInt() ?? 0,
+      isPreview: json['isPreview'] as bool? ?? false,
+      previewStatus: (json['previewStatus'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$VideoPlayInfoToJson(_VideoPlayInfo instance) =>
@@ -66,4 +68,6 @@ Map<String, dynamic> _$VideoPlayInfoToJson(_VideoPlayInfo instance) =>
       'durationSeconds': instance.durationSeconds,
       'width': instance.width,
       'height': instance.height,
+      'isPreview': instance.isPreview,
+      'previewStatus': instance.previewStatus,
     };

@@ -69,6 +69,9 @@ class TvUgcPlayerData {
   final TvUgcPlayMode playMode;
   final List<TvUgcCardGroup> cardGroups;
   final String? error;
+  final bool isPreview;
+  final String previewHint;
+  final String purchaseActionLabel;
 
   const TvUgcPlayerData({
     this.bvid = '',
@@ -99,6 +102,9 @@ class TvUgcPlayerData {
     this.playMode = TvUgcPlayMode.sequential,
     this.cardGroups = const [],
     this.error,
+    this.isPreview = false,
+    this.previewHint = '',
+    this.purchaseActionLabel = '',
   });
 
   bool get hasCollection =>
@@ -128,6 +134,7 @@ class TvUgcPlayerActions {
   final ValueChanged<VideoItemModel> onSelectVideo;
   final VoidCallback? onRetry;
   final VoidCallback? onUnhandledBack;
+  final VoidCallback? onOpenPurchase;
 
   const TvUgcPlayerActions({
     required this.onPlay,
@@ -149,5 +156,6 @@ class TvUgcPlayerActions {
     required this.onSelectVideo,
     this.onRetry,
     this.onUnhandledBack,
+    this.onOpenPurchase,
   });
 }

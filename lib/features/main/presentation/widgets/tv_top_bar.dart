@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/player/player_overlay_state.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
@@ -124,8 +125,7 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
             if (widget.includeStatusOverlay)
               TvShellStatusOverlay(
                 currentPath: widget.currentPath,
-                isImmersive: false,
-                visible: true,
+                mode: TvCornerStatusMode.full,
                 embedded: true,
               )
             else
@@ -139,26 +139,30 @@ class _TvTopHeaderState extends ConsumerState<TvTopHeader> {
 
 /// Top-right account avatar + clock overlay.
 ///
-/// Hosted as a `Positioned` layer in [TvMainShell]'s `Stack`:
-/// - Non-immersive (`isImmersive == false`): full size, aligned with top bar, focusable.
-/// - Immersive with UI visible (`isImmersive == true && visible == true`, e.g.
-///   recommend/popular rail `index >= 1` or playback control overlay): shrinks smoothly
-///   into a compact non-focusable corner indicator without occupying layout height.
-/// - Pure playback (`visible == false`): fades out with the same lifecycle as the
-///   player overlay.
+/// Driven strictly by [TvCornerStatusMode] (resolved from top bar visibility
+/// and abstracted player overlay visibility):
+/// - [TvCornerStatusMode.full]: top bar visible — full size, focusable (when [interactive] is true).
+/// - [TvCornerStatusMode.compact]: top bar hidden & player overlay visible — shrunk
+///   `0.88x`, non-focusable, synced fade-in/out with player controls.
+/// - [TvCornerStatusMode.hidden]: top bar hidden & player overlay hidden — faded out,
+///   non-focusable.
 class TvShellStatusOverlay extends ConsumerStatefulWidget {
   final String currentPath;
-  final bool isImmersive;
-  final bool visible;
+  final TvCornerStatusMode mode;
+  final bool interactive;
   final bool embedded;
 
   const TvShellStatusOverlay({
     super.key,
     required this.currentPath,
-    required this.isImmersive,
-    required this.visible,
+    required this.mode,
+    this.interactive = true,
     this.embedded = false,
   });
+
+  bool get isCompact => mode == TvCornerStatusMode.compact;
+  bool get isVisible => mode != TvCornerStatusMode.hidden;
+  bool get isInteractive => interactive && mode == TvCornerStatusMode.full;
 
   @override
   ConsumerState<TvShellStatusOverlay> createState() =>
@@ -201,21 +205,29 @@ class _TvShellStatusOverlayState extends ConsumerState<TvShellStatusOverlay> {
     final navService = ref.read(navRailFocusServiceProvider);
     final width = MediaQuery.sizeOf(context).width;
     final narrowLayout = width < 720;
-    final showAccountName = !widget.isImmersive && !narrowLayout && width >= 1180;
-    final showMembership = !widget.isImmersive && !narrowLayout && width >= 1180;
-    final nonInteractive = widget.isImmersive || !widget.visible;
+    final isFullMode = widget.mode == TvCornerStatusMode.full;
+    final isCompactVisual = !isFullMode;
+    final isVisible = widget.isVisible;
+    final showAccountName =
+        widget.interactive && isFullMode && !narrowLayout && width >= 1180;
+    final showMembership =
+        widget.interactive && isFullMode && !narrowLayout && width >= 1180;
+    final nonInteractive = !widget.isInteractive;
     final motionFast = resolveTvMotion(context, tokens.motionFast);
     final motionMedium = resolveTvMotion(context, tokens.motionMedium);
 
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _AccountAction(
-          authState: authState,
-          focusNode: navService.avatarFocusNode,
-          compact: !showAccountName,
-          contentPath: widget.currentPath,
-        ),
+        if (widget.interactive)
+          _AccountAction(
+            authState: authState,
+            focusNode: navService.avatarFocusNode,
+            compact: !showAccountName,
+            contentPath: widget.currentPath,
+          )
+        else
+          _CompactStatusAvatar(authState: authState),
         AnimatedSwitcher(
           duration: motionFast,
           switchInCurve: tokens.enterCurve,
@@ -228,15 +240,26 @@ class _TvShellStatusOverlayState extends ConsumerState<TvShellStatusOverlay> {
                 )
               : const SizedBox.shrink(key: ValueKey('membership.compact')),
         ),
-        SizedBox(width: widget.isImmersive ? 8 : 14),
+        SizedBox(width: isCompactVisual ? 8 : 14),
         Text(
           _currentTime.isNotEmpty ? _currentTime : '--:--',
           style: TextStyle(
-            color: tokens.textSecondary,
+            color: isCompactVisual
+                ? tokens.textPrimary.withValues(alpha: 0.92)
+                : tokens.textSecondary,
             fontSize: 13,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.9,
             fontFeatures: const [FontFeature.tabularFigures()],
+            shadows: isCompactVisual
+                ? [
+                    Shadow(
+                      color: tokens.shadow.withValues(alpha: 0.7),
+                      blurRadius: 6,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
           ),
         ),
       ],
@@ -251,13 +274,13 @@ class _TvShellStatusOverlayState extends ConsumerState<TvShellStatusOverlay> {
       child: ExcludeFocus(
         excluding: nonInteractive,
         child: AnimatedOpacity(
-          duration: motionMedium,
+          duration: motionFast,
           curve: tokens.enterCurve,
-          opacity: widget.visible ? 1.0 : 0.0,
+          opacity: isVisible ? 1.0 : 0.0,
           child: AnimatedScale(
             duration: motionMedium,
             curve: tokens.enterCurve,
-            scale: widget.isImmersive ? 0.88 : 1.0,
+            scale: isCompactVisual ? 0.88 : 1.0,
             alignment: Alignment.centerRight,
             child: Padding(
               padding: EdgeInsetsDirectional.only(
@@ -269,6 +292,61 @@ class _TvShellStatusOverlayState extends ConsumerState<TvShellStatusOverlay> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Top-right corner avatar + clock overlay for standalone full-screen player routes.
+///
+/// Uses `interactive: false` so it never attaches [NavRailFocusService.avatarFocusNode]
+/// while [TvMainShell] remains mounted underneath in the navigation stack.
+class TvStandalonePlayerStatusOverlay extends ConsumerWidget {
+  const TvStandalonePlayerStatusOverlay({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final playerOverlayVisible = ref.watch(
+      playerOverlayProvider.select((s) => s.isControlsVisible),
+    );
+    final mode = resolveTvCornerStatusMode(
+      topBarVisible: false,
+      playerOverlayVisible: playerOverlayVisible,
+    );
+    return Positioned(
+      top: 0,
+      right: 0,
+      height: 64,
+      child: TvShellStatusOverlay(
+        currentPath: '',
+        mode: mode,
+        interactive: false,
+      ),
+    );
+  }
+}
+
+class _CompactStatusAvatar extends StatelessWidget {
+  final AuthState authState;
+
+  const _CompactStatusAvatar({required this.authState});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = authState.user;
+    final tokens = TvDesignSystem.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: SizedBox.square(
+        dimension: 28,
+        child: ClipOval(
+          child: user != null && user.face.isNotEmpty
+              ? TvImage(imageUrl: user.face, width: 28, height: 28, fit: BoxFit.cover)
+              : DecoratedBox(
+                  decoration: BoxDecoration(color: tokens.glassStrong),
+                  child: const Icon(Icons.person_rounded, size: 16),
+                ),
         ),
       ),
     );
