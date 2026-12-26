@@ -7,6 +7,8 @@ import '../features/bangumi/presentation/screens/tv_bangumi_player_screen.dart';
 import '../features/bangumi/presentation/screens/tv_bangumi_screen.dart';
 import '../features/bangumi/presentation/screens/tv_cinema_screen.dart';
 import '../features/channel/presentation/screens/tv_channel_screen.dart';
+import '../features/dynamics/data/models/dynamic_feed_model.dart';
+import '../features/dynamics/presentation/screens/tv_dynamic_detail_screen.dart';
 import '../features/dynamics/presentation/screens/tv_dynamics_screen.dart';
 import '../features/home/presentation/screens/tv_home_screen.dart';
 import '../features/live/data/models/live_room_item_model.dart';
@@ -93,6 +95,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => const NoTransitionPage(child: TvSettingsScreen()),
           ),
         ],
+      ),
+
+      // 独立动态详情页（左侧完整正文与多图画廊 + 右侧常驻只读评论区）
+      GoRoute(
+        path: RoutePaths.dynamicDetail,
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (context, state) {
+          final id = state.pathParameters['id'] ?? '';
+          final initialItem = state.extra as DynamicFeedItem?;
+          return NoTransitionPage(
+            child: TvRouteFocusScope(
+              stableKey: 'route.dynamic.detail.$id',
+              child: TvDynamicDetailScreen(
+                dynamicId: id,
+                initialItem: initialItem,
+              ),
+            ),
+          );
+        },
       ),
 
       // 独立扫码登录路由（脱离顶栏 Shell，返回即回到原页面）

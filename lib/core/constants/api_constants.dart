@@ -68,6 +68,10 @@ class ApiConstants {
   static const String navStat = '/x/web-interface/nav/stat';
   static const String followingDynamics =
       '/x/polymer/web-dynamic/v1/feed/all';
+  static const String dynamicsPortal = '/x/polymer/web-dynamic/v1/portal';
+  static const String dynamicsDetail = '/x/polymer/web-dynamic/v1/detail';
+  static const String replyMainWbi = '/x/v2/reply/wbi/main';
+  static const String replyMainLegacy = '/x/v2/reply/main';
 
   // 搜索
   static const String searchAll = '/x/web-interface/search/all/v2';

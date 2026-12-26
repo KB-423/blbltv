@@ -221,7 +221,10 @@ class _TvBangumiPlayerScreenState extends ConsumerState<TvBangumiPlayerScreen>
                     ? () => notifier.openPurchaseDialog()
                     : null,
                 onOverlayVisibilityChanged: (visible) {
-                  if (!visible && playerState.showControls) {
+                  final currentShowControls = ref
+                      .read(bangumiPlayerProvider(widget.seasonId))
+                      .showControls;
+                  if (!visible && currentShowControls) {
                     notifier.hideControls();
                   }
                 },

@@ -9,6 +9,7 @@ class RoutePaths {
   static const String channel = '/channel';
   static const String partition = '/partition';
   static const String dynamics = '/dynamics';
+  static const String dynamicDetail = '/dynamics/detail/:id';
   static const String bangumi = '/bangumi';
   static const String cinema = '/cinema';
   static const String search = '/search';
@@ -23,4 +24,5 @@ class RoutePaths {
   static String bangumiPlayerWithSeasonId(int seasonId) =>
       '/bangumi/player/$seasonId';
   static String livePlayerWithRoomId(int roomId) => '/live/player/$roomId';
+  static String dynamicDetailWithId(String id) => '/dynamics/detail/$id';
 }

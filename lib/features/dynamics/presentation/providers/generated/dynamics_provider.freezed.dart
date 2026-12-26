@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$DynamicsFeedState {
 
- List<DynamicFeedItem> get items; String get offset; bool get hasMore; bool get isLoadingMore; String? get loadMoreError;
+ List<DynamicFeedItem> get items; List<DynamicUpPortalItem> get upList; int? get selectedHostMid; bool get isSwitchingUp; String get offset; bool get hasMore; bool get isLoadingMore; String? get loadMoreError;
 /// Create a copy of DynamicsFeedState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $DynamicsFeedStateCopyWith<DynamicsFeedState> get copyWith => _$DynamicsFeedStat
 @override
 bool operator ==(Object other) {
   final _this = this as DynamicsFeedState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DynamicsFeedState&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.offset, _this.offset) || other.offset == _this.offset)&&(identical(other.hasMore, _this.hasMore) || other.hasMore == _this.hasMore)&&(identical(other.isLoadingMore, _this.isLoadingMore) || other.isLoadingMore == _this.isLoadingMore)&&(identical(other.loadMoreError, _this.loadMoreError) || other.loadMoreError == _this.loadMoreError));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DynamicsFeedState&&const DeepCollectionEquality().equals(other.items, _this.items)&&const DeepCollectionEquality().equals(other.upList, _this.upList)&&(identical(other.selectedHostMid, _this.selectedHostMid) || other.selectedHostMid == _this.selectedHostMid)&&(identical(other.isSwitchingUp, _this.isSwitchingUp) || other.isSwitchingUp == _this.isSwitchingUp)&&(identical(other.offset, _this.offset) || other.offset == _this.offset)&&(identical(other.hasMore, _this.hasMore) || other.hasMore == _this.hasMore)&&(identical(other.isLoadingMore, _this.isLoadingMore) || other.isLoadingMore == _this.isLoadingMore)&&(identical(other.loadMoreError, _this.loadMoreError) || other.loadMoreError == _this.loadMoreError));
 }
 
 
 @override
 int get hashCode {
   final _this = this as DynamicsFeedState;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.items),_this.offset,_this.hasMore,_this.isLoadingMore,_this.loadMoreError);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.items),const DeepCollectionEquality().hash(_this.upList),_this.selectedHostMid,_this.isSwitchingUp,_this.offset,_this.hasMore,_this.isLoadingMore,_this.loadMoreError);
 }
 
 @override
 String toString() {
   final _this = this as DynamicsFeedState;
-  return 'DynamicsFeedState(items: ${_this.items}, offset: ${_this.offset}, hasMore: ${_this.hasMore}, isLoadingMore: ${_this.isLoadingMore}, loadMoreError: ${_this.loadMoreError})';
+  return 'DynamicsFeedState(items: ${_this.items}, upList: ${_this.upList}, selectedHostMid: ${_this.selectedHostMid}, isSwitchingUp: ${_this.isSwitchingUp}, offset: ${_this.offset}, hasMore: ${_this.hasMore}, isLoadingMore: ${_this.isLoadingMore}, loadMoreError: ${_this.loadMoreError})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $DynamicsFeedStateCopyWith<$Res>  {
   factory $DynamicsFeedStateCopyWith(DynamicsFeedState value, $Res Function(DynamicsFeedState) _then) = _$DynamicsFeedStateCopyWithImpl;
 @useResult
 $Res call({
- List<DynamicFeedItem> items, String offset, bool hasMore, bool isLoadingMore, String? loadMoreError
+ List<DynamicFeedItem> items, List<DynamicUpPortalItem> upList, int? selectedHostMid, bool isSwitchingUp, String offset, bool hasMore, bool isLoadingMore, String? loadMoreError
 });
 
 
@@ -68,10 +68,13 @@ class _$DynamicsFeedStateCopyWithImpl<$Res>
 
 /// Create a copy of DynamicsFeedState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? items = null,Object? offset = null,Object? hasMore = null,Object? isLoadingMore = null,Object? loadMoreError = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? items = null,Object? upList = null,Object? selectedHostMid = freezed,Object? isSwitchingUp = null,Object? offset = null,Object? hasMore = null,Object? isLoadingMore = null,Object? loadMoreError = freezed,}) {
   return _then(DynamicsFeedState(
 items: null == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
-as List<DynamicFeedItem>,offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
+as List<DynamicFeedItem>,upList: null == upList ? _self.upList : upList // ignore: cast_nullable_to_non_nullable
+as List<DynamicUpPortalItem>,selectedHostMid: freezed == selectedHostMid ? _self.selectedHostMid : selectedHostMid // ignore: cast_nullable_to_non_nullable
+as int?,isSwitchingUp: null == isSwitchingUp ? _self.isSwitchingUp : isSwitchingUp // ignore: cast_nullable_to_non_nullable
+as bool,offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
 as String,hasMore: null == hasMore ? _self.hasMore : hasMore // ignore: cast_nullable_to_non_nullable
 as bool,isLoadingMore: null == isLoadingMore ? _self.isLoadingMore : isLoadingMore // ignore: cast_nullable_to_non_nullable
 as bool,loadMoreError: freezed == loadMoreError ? _self.loadMoreError : loadMoreError // ignore: cast_nullable_to_non_nullable
@@ -160,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<DynamicFeedItem> items,  String offset,  bool hasMore,  bool isLoadingMore,  String? loadMoreError)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<DynamicFeedItem> items,  List<DynamicUpPortalItem> upList,  int? selectedHostMid,  bool isSwitchingUp,  String offset,  bool hasMore,  bool isLoadingMore,  String? loadMoreError)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DynamicsFeedState() when $default != null:
-return $default(_that.items,_that.offset,_that.hasMore,_that.isLoadingMore,_that.loadMoreError);case _:
+return $default(_that.items,_that.upList,_that.selectedHostMid,_that.isSwitchingUp,_that.offset,_that.hasMore,_that.isLoadingMore,_that.loadMoreError);case _:
   return orElse();
 
 }
@@ -181,10 +184,10 @@ return $default(_that.items,_that.offset,_that.hasMore,_that.isLoadingMore,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<DynamicFeedItem> items,  String offset,  bool hasMore,  bool isLoadingMore,  String? loadMoreError)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<DynamicFeedItem> items,  List<DynamicUpPortalItem> upList,  int? selectedHostMid,  bool isSwitchingUp,  String offset,  bool hasMore,  bool isLoadingMore,  String? loadMoreError)  $default,) {final _that = this;
 switch (_that) {
 case _DynamicsFeedState():
-return $default(_that.items,_that.offset,_that.hasMore,_that.isLoadingMore,_that.loadMoreError);case _:
+return $default(_that.items,_that.upList,_that.selectedHostMid,_that.isSwitchingUp,_that.offset,_that.hasMore,_that.isLoadingMore,_that.loadMoreError);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -201,10 +204,10 @@ return $default(_that.items,_that.offset,_that.hasMore,_that.isLoadingMore,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<DynamicFeedItem> items,  String offset,  bool hasMore,  bool isLoadingMore,  String? loadMoreError)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<DynamicFeedItem> items,  List<DynamicUpPortalItem> upList,  int? selectedHostMid,  bool isSwitchingUp,  String offset,  bool hasMore,  bool isLoadingMore,  String? loadMoreError)?  $default,) {final _that = this;
 switch (_that) {
 case _DynamicsFeedState() when $default != null:
-return $default(_that.items,_that.offset,_that.hasMore,_that.isLoadingMore,_that.loadMoreError);case _:
+return $default(_that.items,_that.upList,_that.selectedHostMid,_that.isSwitchingUp,_that.offset,_that.hasMore,_that.isLoadingMore,_that.loadMoreError);case _:
   return null;
 
 }
@@ -216,7 +219,7 @@ return $default(_that.items,_that.offset,_that.hasMore,_that.isLoadingMore,_that
 
 
 class _DynamicsFeedState implements DynamicsFeedState {
-  const _DynamicsFeedState({ List<DynamicFeedItem> items = const <DynamicFeedItem>[], this.offset = '', this.hasMore = true, this.isLoadingMore = false, this.loadMoreError}): _items = items;
+  const _DynamicsFeedState({ List<DynamicFeedItem> items = const <DynamicFeedItem>[],  List<DynamicUpPortalItem> upList = const <DynamicUpPortalItem>[], this.selectedHostMid, this.isSwitchingUp = false, this.offset = '', this.hasMore = true, this.isLoadingMore = false, this.loadMoreError}): _items = items,_upList = upList;
   
 
  final  List<DynamicFeedItem> _items;
@@ -226,6 +229,15 @@ class _DynamicsFeedState implements DynamicsFeedState {
   return EqualUnmodifiableListView(_items);
 }
 
+ final  List<DynamicUpPortalItem> _upList;
+@override@JsonKey() List<DynamicUpPortalItem> get upList {
+  if (_upList is EqualUnmodifiableListView) return _upList;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_upList);
+}
+
+@override final  int? selectedHostMid;
+@override@JsonKey() final  bool isSwitchingUp;
 @override@JsonKey() final  String offset;
 @override@JsonKey() final  bool hasMore;
 @override@JsonKey() final  bool isLoadingMore;
@@ -241,18 +253,18 @@ _$DynamicsFeedStateCopyWith<_DynamicsFeedState> get copyWith => __$DynamicsFeedS
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DynamicsFeedState&&const DeepCollectionEquality().equals(other.items, _items)&&(identical(other.offset, offset) || other.offset == offset)&&(identical(other.hasMore, hasMore) || other.hasMore == hasMore)&&(identical(other.isLoadingMore, isLoadingMore) || other.isLoadingMore == isLoadingMore)&&(identical(other.loadMoreError, loadMoreError) || other.loadMoreError == loadMoreError));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DynamicsFeedState&&const DeepCollectionEquality().equals(other.items, _items)&&const DeepCollectionEquality().equals(other.upList, _upList)&&(identical(other.selectedHostMid, selectedHostMid) || other.selectedHostMid == selectedHostMid)&&(identical(other.isSwitchingUp, isSwitchingUp) || other.isSwitchingUp == isSwitchingUp)&&(identical(other.offset, offset) || other.offset == offset)&&(identical(other.hasMore, hasMore) || other.hasMore == hasMore)&&(identical(other.isLoadingMore, isLoadingMore) || other.isLoadingMore == isLoadingMore)&&(identical(other.loadMoreError, loadMoreError) || other.loadMoreError == loadMoreError));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_items),offset,hasMore,isLoadingMore,loadMoreError);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_items),const DeepCollectionEquality().hash(_upList),selectedHostMid,isSwitchingUp,offset,hasMore,isLoadingMore,loadMoreError);
 }
 
 @override
 String toString() {
-    return 'DynamicsFeedState(items: $items, offset: $offset, hasMore: $hasMore, isLoadingMore: $isLoadingMore, loadMoreError: $loadMoreError)';
+    return 'DynamicsFeedState(items: $items, upList: $upList, selectedHostMid: $selectedHostMid, isSwitchingUp: $isSwitchingUp, offset: $offset, hasMore: $hasMore, isLoadingMore: $isLoadingMore, loadMoreError: $loadMoreError)';
 }
 
 
@@ -263,7 +275,7 @@ abstract mixin class _$DynamicsFeedStateCopyWith<$Res> implements $DynamicsFeedS
   factory _$DynamicsFeedStateCopyWith(_DynamicsFeedState value, $Res Function(_DynamicsFeedState) _then) = __$DynamicsFeedStateCopyWithImpl;
 @override @useResult
 $Res call({
- List<DynamicFeedItem> items, String offset, bool hasMore, bool isLoadingMore, String? loadMoreError
+ List<DynamicFeedItem> items, List<DynamicUpPortalItem> upList, int? selectedHostMid, bool isSwitchingUp, String offset, bool hasMore, bool isLoadingMore, String? loadMoreError
 });
 
 
@@ -280,10 +292,13 @@ class __$DynamicsFeedStateCopyWithImpl<$Res>
 
 /// Create a copy of DynamicsFeedState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? items = null,Object? offset = null,Object? hasMore = null,Object? isLoadingMore = null,Object? loadMoreError = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? items = null,Object? upList = null,Object? selectedHostMid = freezed,Object? isSwitchingUp = null,Object? offset = null,Object? hasMore = null,Object? isLoadingMore = null,Object? loadMoreError = freezed,}) {
   return _then(_DynamicsFeedState(
 items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
-as List<DynamicFeedItem>,offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
+as List<DynamicFeedItem>,upList: null == upList ? _self._upList : upList // ignore: cast_nullable_to_non_nullable
+as List<DynamicUpPortalItem>,selectedHostMid: freezed == selectedHostMid ? _self.selectedHostMid : selectedHostMid // ignore: cast_nullable_to_non_nullable
+as int?,isSwitchingUp: null == isSwitchingUp ? _self.isSwitchingUp : isSwitchingUp // ignore: cast_nullable_to_non_nullable
+as bool,offset: null == offset ? _self.offset : offset // ignore: cast_nullable_to_non_nullable
 as String,hasMore: null == hasMore ? _self.hasMore : hasMore // ignore: cast_nullable_to_non_nullable
 as bool,isLoadingMore: null == isLoadingMore ? _self.isLoadingMore : isLoadingMore // ignore: cast_nullable_to_non_nullable
 as bool,loadMoreError: freezed == loadMoreError ? _self.loadMoreError : loadMoreError // ignore: cast_nullable_to_non_nullable

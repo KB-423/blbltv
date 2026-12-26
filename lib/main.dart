@@ -156,7 +156,8 @@ class BiliTvApp extends ConsumerWidget {
       final path = router.routerDelegate.currentConfiguration.uri.path;
       if (!path.startsWith('/player') &&
           !path.startsWith('/bangumi/player') &&
-          !path.startsWith('/live/player')) {
+          !path.startsWith('/live/player') &&
+          !path.startsWith('/dynamics/detail')) {
         if (ref.read(navRailFocusServiceProvider).focusContent()) return;
         TvFocusCoordinator.instance.focusTo(_navIdForPath(path));
       }

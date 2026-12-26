@@ -74,6 +74,7 @@ class TvUgcPlayer extends ConsumerStatefulWidget {
 class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   FocusNode? _ownedCanvasFocusNode;
   late final TvPlayerOverlayController _overlay;
+  late final ValueNotifier<bool> _controlsActiveNotifier;
   late final ValueNotifier<TvUgcPlayerData> _dataNotifier;
   Route<void>? _activeModalRoute;
   bool _suppressRestoreControlsOnRoutePop = false;
@@ -92,6 +93,12 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       (_ownedCanvasFocusNode ??= FocusNode(debugLabel: 'TvUgcPlayerCanvas'));
 
   bool get _hasAnyOverlay => _overlay.hasAnyOverlay;
+
+  bool get _isControlsOverlayShown =>
+      widget.active &&
+      _overlay.controlsVisible &&
+      _activeRightSheet == null &&
+      !_showShareQr;
 
   void _requestCanvasFocusNextFrame() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -121,13 +128,16 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
           : 'ugc:default',
       initialControlsVisible: widget.initialShowControls,
       onStateChanged: () {
+        _controlsActiveNotifier.value = _isControlsOverlayShown;
         if (mounted) {
           setState(() {});
         }
       },
-      onAnyOverlayVisibilityChanged: widget.onOverlayVisibilityChanged,
+      onAnyOverlayVisibilityChanged: (visible) =>
+          widget.onOverlayVisibilityChanged?.call(visible),
       onAutoHide: _requestCanvasFocusNextFrame,
     );
+    _controlsActiveNotifier = ValueNotifier<bool>(_isControlsOverlayShown);
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     FocusManager.instance.addListener(_handleOverlayFocusActivity);
     if (_overlay.controlsVisible) {
@@ -153,6 +163,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       });
     }
     if (oldWidget.active != widget.active) {
+      _controlsActiveNotifier.value = _isControlsOverlayShown;
       _syncGlobalOverlay();
     }
     if (oldWidget.data.bvid != widget.data.bvid) {
@@ -169,6 +180,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       } else if (_overlay.controlsVisible && widget.data.isPlaying) {
         _overlay.resetAutoHideTimer(isPlaying: true);
       }
+      _controlsActiveNotifier.value = _isControlsOverlayShown;
     } else if (oldWidget.data.isPlaying != widget.data.isPlaying) {
       _overlay.handlePlayingChanged(
         wasPlaying: oldWidget.data.isPlaying,
@@ -187,6 +199,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     _endSpeedBoost(restore: false);
     _dismissActiveModalRoute(restoreControls: false);
     _overlay.dispose();
+    _controlsActiveNotifier.dispose();
     _dataNotifier.dispose();
     _ownedCanvasFocusNode?.dispose();
     super.dispose();
@@ -621,6 +634,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
             child: TvUgcControlOverlay(
               data: data,
               actions: actions,
+              activeListenable: _controlsActiveNotifier,
               initialFocusKey: _overlay.returnFocusKey,
               onProgressBarOk: _handleProgressBarOk,
               onOpenShareQr: _openShareQr,

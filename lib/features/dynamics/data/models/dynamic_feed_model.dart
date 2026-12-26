@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'generated/dynamic_feed_model.freezed.dart';
@@ -61,10 +62,36 @@ abstract class DynamicImage with _$DynamicImage {
   }) = _DynamicImage;
 }
 
+@immutable
+class DynamicUpPortalItem {
+  final int mid;
+  final String uname;
+  final String face;
+  final bool hasUpdate;
+
+  const DynamicUpPortalItem({
+    required this.mid,
+    required this.uname,
+    this.face = '',
+    this.hasUpdate = false,
+  });
+
+  factory DynamicUpPortalItem.fromJson(Map<String, dynamic> json) {
+    return DynamicUpPortalItem(
+      mid: _asInt(json['mid']),
+      uname: _asString(json['uname']),
+      face: _asString(json['face']),
+      hasUpdate: _asBool(json['has_update']),
+    );
+  }
+}
+
 @freezed
 abstract class DynamicVideoAttachment with _$DynamicVideoAttachment {
   const factory DynamicVideoAttachment({
     @Default('') String bvid,
+    @Default(0) int seasonId,
+    @Default(0) int epId,
     @Default('') String title,
     @Default('') String cover,
     @Default('') String durationText,
@@ -86,6 +113,8 @@ abstract class DynamicLiveAttachment with _$DynamicLiveAttachment {
 
 @freezed
 abstract class DynamicFeedItem with _$DynamicFeedItem {
+  const DynamicFeedItem._();
+
   const factory DynamicFeedItem({
     @Default('') String id,
     @Default('') String type,
@@ -99,78 +128,129 @@ abstract class DynamicFeedItem with _$DynamicFeedItem {
     DynamicLiveAttachment? live,
     DynamicAuthor? originalAuthor,
     @Default('') String originalDescription,
+    DynamicFeedItem? originalItem,
+    @Default('') String commentIdStr,
+    @Default(0) int commentType,
     @Default(0) int commentCount,
     @Default(0) int forwardCount,
     @Default(0) int likeCount,
     @Default(0) int publishedAt,
   }) = _DynamicFeedItem;
 
-  factory DynamicFeedItem.fromJson(Map<String, dynamic> json) {
-    final modules = _asMap(json['modules']) ?? const <String, dynamic>{};
-    final moduleDynamic =
-        _asMap(modules['module_dynamic']) ?? const <String, dynamic>{};
-    final major = _asMap(moduleDynamic['major']) ?? const <String, dynamic>{};
-    final desc = _asMap(moduleDynamic['desc']) ?? const <String, dynamic>{};
-    final stat = _asMap(modules['module_stat']) ?? const <String, dynamic>{};
-    final archive = _asMap(major['archive']);
-    final ugcSeason = _asMap(major['ugc_season']);
-    final pgc = _asMap(major['pgc']);
-    final opus = _asMap(major['opus']);
-    final draw = _asMap(major['draw']);
-    final liveRcmd = _asMap(major['live_rcmd']);
-    final live = _asMap(major['live']);
-    final none = _asMap(major['none']);
-    final original = _asMap(json['orig']);
-    final originalModules = _asMap(original?['modules']);
-    final originalDynamic = _asMap(originalModules?['module_dynamic']);
-    final originalDesc = _asMap(originalDynamic?['desc']);
-    final topic = _asMap(moduleDynamic['topic']);
+  /// 若自身无视频附件但转发了视频动态，则透出被转发的原视频。
+  DynamicVideoAttachment? get effectiveVideo => video ?? originalItem?.video;
 
-    final author = DynamicAuthor.fromJson(
-      _asMap(modules['module_author']) ?? const <String, dynamic>{},
-    );
-    final originalAuthorMap = _asMap(originalModules?['module_author']);
-    final originalAuthor = originalAuthorMap == null
-        ? null
-        : DynamicAuthor.fromJson(originalAuthorMap);
-    final type = _asString(json['type']);
-    final kind = _kindForType(type, archive, liveRcmd, live, opus, draw);
-    final images = _imagesFromMajor(major);
-    final video = _videoFromMajor(archive, ugcSeason, pgc);
-    final liveAttachment = _liveFromMajor(liveRcmd, live);
-    final publishedAt = _asInt(
-      (_asMap(modules['module_author']) ?? const {})['pub_ts'],
-    );
-    final fallbackId = [
-      author.mid,
-      publishedAt,
-      type,
-    ].where((part) => part.toString().isNotEmpty).join('.');
-    final description = _firstNonEmpty([
-      _asString(desc['text']),
-      _asString(_asMap(opus?['summary'])?['text']),
-      _asString(none?['tips']),
-    ]);
+  /// 若自身无直播附件但转发了直播动态，则透出被转发的原直播间。
+  DynamicLiveAttachment? get effectiveLive => live ?? originalItem?.live;
 
-    return DynamicFeedItem(
-      id: _firstNonEmpty([_asString(json['id_str']), fallbackId]),
-      type: type,
-      kind: kind,
-      author: author,
-      description: description,
-      articleTitle: _asString(opus?['title']),
-      topic: _asString(topic?['name']),
-      images: images,
-      video: video,
-      live: liveAttachment,
-      originalAuthor: originalAuthor,
-      originalDescription: _asString(originalDesc?['text']),
-      commentCount: _count(_asMap(stat['comment'])?['count']),
-      forwardCount: _count(_asMap(stat['forward'])?['count']),
-      likeCount: _count(_asMap(stat['like'])?['count']),
-      publishedAt: publishedAt,
-    );
+  /// 优先自身图片列表，转发纯文字转发图文时透出原图文图片列表。
+  List<DynamicImage> get effectiveImages =>
+      images.isNotEmpty ? images : (originalItem?.images ?? const <DynamicImage>[]);
+
+  /// 视频类（含转发视频/番剧）直接进入全屏播放器，不进入评论页。
+  bool get opensVideoPlayer =>
+      (effectiveVideo?.bvid.isNotEmpty ?? false) ||
+      (effectiveVideo?.seasonId ?? 0) > 0;
+
+  /// 直播类（含转发直播）直接进入直播间播放器，不进入评论页。
+  bool get opensLivePlayer => (effectiveLive?.roomId ?? 0) > 0;
+
+  /// 文字、图文、专栏及转发非视频动态统一进入独立全屏详情页（左侧文图 + 右侧只读评论）。
+  bool get opensDetailPage => !opensVideoPlayer && !opensLivePlayer;
+
+  /// 评论接口使用的 oid（优先 `basic.comment_id_str`）。
+  String get resolvedCommentOid => commentIdStr.isNotEmpty ? commentIdStr : id;
+
+  /// 评论接口使用的 type（优先 `basic.comment_type`）。
+  int get resolvedCommentType {
+    if (commentType > 0) return commentType;
+    return switch (kind) {
+      DynamicCardKind.image => 11,
+      DynamicCardKind.article => 12,
+      _ => 17,
+    };
   }
+
+  factory DynamicFeedItem.fromJson(Map<String, dynamic> json) {
+    return _parseDynamicItem(json, depth: 0);
+  }
+}
+
+DynamicFeedItem _parseDynamicItem(
+  Map<String, dynamic> json, {
+  required int depth,
+}) {
+  final modules = _asMap(json['modules']) ?? const <String, dynamic>{};
+  final moduleDynamic =
+      _asMap(modules['module_dynamic']) ?? const <String, dynamic>{};
+  final major = _asMap(moduleDynamic['major']) ?? const <String, dynamic>{};
+  final desc = _asMap(moduleDynamic['desc']) ?? const <String, dynamic>{};
+  final stat = _asMap(modules['module_stat']) ?? const <String, dynamic>{};
+  final basic = _asMap(json['basic']) ?? const <String, dynamic>{};
+  final archive = _asMap(major['archive']);
+  final ugcSeason = _asMap(major['ugc_season']);
+  final pgc = _asMap(major['pgc']);
+  final opus = _asMap(major['opus']);
+  final draw = _asMap(major['draw']);
+  final liveRcmd = _asMap(major['live_rcmd']);
+  final live = _asMap(major['live']);
+  final none = _asMap(major['none']);
+  final original = _asMap(json['orig']);
+  final originalModules = _asMap(original?['modules']);
+  final originalDynamic = _asMap(originalModules?['module_dynamic']);
+  final originalDesc = _asMap(originalDynamic?['desc']);
+  final topic = _asMap(moduleDynamic['topic']);
+
+  final author = DynamicAuthor.fromJson(
+    _asMap(modules['module_author']) ?? const <String, dynamic>{},
+  );
+  final originalAuthorMap = _asMap(originalModules?['module_author']);
+  final originalAuthor = originalAuthorMap == null
+      ? null
+      : DynamicAuthor.fromJson(originalAuthorMap);
+  final originalItem = (original != null && depth < 1)
+      ? _parseDynamicItem(original, depth: depth + 1)
+      : null;
+  final type = _asString(json['type']);
+  final kind = _kindForType(type, archive, liveRcmd, live, opus, draw);
+  final images = _imagesFromMajor(major);
+  final video = _videoFromMajor(archive, ugcSeason, pgc);
+  final liveAttachment = _liveFromMajor(liveRcmd, live);
+  final publishedAt = _asInt(
+    (_asMap(modules['module_author']) ?? const {})['pub_ts'],
+  );
+  final fallbackId = [
+    author.mid,
+    publishedAt,
+    type,
+  ].where((part) => part.toString().isNotEmpty).join('.');
+  final description = _firstNonEmpty([
+    _asString(desc['text']),
+    _asString(_asMap(opus?['summary'])?['text']),
+    _asString(none?['tips']),
+  ]);
+
+  return DynamicFeedItem(
+    id: _firstNonEmpty([_asString(json['id_str']), fallbackId]),
+    type: type,
+    kind: kind,
+    author: author,
+    description: description,
+    articleTitle: _asString(opus?['title']),
+    topic: _asString(topic?['name']),
+    images: images,
+    video: video,
+    live: liveAttachment,
+    originalAuthor: originalAuthor,
+    originalDescription: _asString(originalDesc?['text']),
+    originalItem: originalItem,
+    commentIdStr: _asString(basic['comment_id_str']),
+    commentType: _asInt(basic['comment_type']),
+    commentCount: _count(_asMap(stat['comment'])?['count']),
+    forwardCount: _count(_asMap(stat['forward'])?['count']),
+    likeCount: _count(_asMap(stat['like'])?['count']),
+    publishedAt: publishedAt,
+  );
 }
 
 @freezed
@@ -265,8 +345,18 @@ DynamicVideoAttachment? _videoFromMajor(
   final source = archive ?? ugcSeason ?? pgc;
   if (source == null) return null;
   final stat = _asMap(source['stat']);
+  final seasonId = _firstPositive([
+    _asInt(pgc?['season_id']),
+    _asInt(source['season_id']),
+  ]);
+  final epId = _firstPositive([
+    _asInt(pgc?['epid']),
+    _asInt(source['epid']),
+  ]);
   final attachment = DynamicVideoAttachment(
     bvid: _asString(source['bvid']),
+    seasonId: seasonId,
+    epId: epId,
     title: _asString(source['title']),
     cover: _asString(source['cover']),
     durationText: _asString(source['duration_text']),
@@ -275,7 +365,8 @@ DynamicVideoAttachment? _videoFromMajor(
   );
   if (attachment.title.isEmpty &&
       attachment.cover.isEmpty &&
-      attachment.bvid.isEmpty) {
+      attachment.bvid.isEmpty &&
+      attachment.seasonId <= 0) {
     return null;
   }
   return attachment;

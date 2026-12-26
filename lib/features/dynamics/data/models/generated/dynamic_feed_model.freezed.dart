@@ -13,7 +13,7 @@ part of '../dynamic_feed_model.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
-mixin _$DynamicAuthor {
+mixin _$DynamicAuthor implements DiagnosticableTreeMixin {
 
  int get mid; String get name; String get face; String get pubTime; String get pubAction; bool get isVip;
 /// Create a copy of DynamicAuthor
@@ -23,6 +23,13 @@ mixin _$DynamicAuthor {
 $DynamicAuthorCopyWith<DynamicAuthor> get copyWith => _$DynamicAuthorCopyWithImpl<DynamicAuthor>(this as DynamicAuthor, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as DynamicAuthor;
+  properties
+    ..add(DiagnosticsProperty('type', 'DynamicAuthor'))
+    ..add(DiagnosticsProperty('mid', _this.mid))..add(DiagnosticsProperty('name', _this.name))..add(DiagnosticsProperty('face', _this.face))..add(DiagnosticsProperty('pubTime', _this.pubTime))..add(DiagnosticsProperty('pubAction', _this.pubAction))..add(DiagnosticsProperty('isVip', _this.isVip));
+}
 
 @override
 bool operator ==(Object other) {
@@ -38,7 +45,7 @@ int get hashCode {
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as DynamicAuthor;
   return 'DynamicAuthor(mid: ${_this.mid}, name: ${_this.name}, face: ${_this.face}, pubTime: ${_this.pubTime}, pubAction: ${_this.pubAction}, isVip: ${_this.isVip})';
 }
@@ -216,7 +223,7 @@ return $default(_that.mid,_that.name,_that.face,_that.pubTime,_that.pubAction,_t
 /// @nodoc
 
 
-class _DynamicAuthor implements DynamicAuthor {
+class _DynamicAuthor with DiagnosticableTreeMixin implements DynamicAuthor {
   const _DynamicAuthor({this.mid = 0, this.name = '', this.face = '', this.pubTime = '', this.pubAction = '', this.isVip = false});
   
 
@@ -234,6 +241,12 @@ class _DynamicAuthor implements DynamicAuthor {
 _$DynamicAuthorCopyWith<_DynamicAuthor> get copyWith => __$DynamicAuthorCopyWithImpl<_DynamicAuthor>(this, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    properties
+    ..add(DiagnosticsProperty('type', 'DynamicAuthor'))
+    ..add(DiagnosticsProperty('mid', mid))..add(DiagnosticsProperty('name', name))..add(DiagnosticsProperty('face', face))..add(DiagnosticsProperty('pubTime', pubTime))..add(DiagnosticsProperty('pubAction', pubAction))..add(DiagnosticsProperty('isVip', isVip));
+}
 
 @override
 bool operator ==(Object other) {
@@ -247,7 +260,7 @@ int get hashCode {
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
     return 'DynamicAuthor(mid: $mid, name: $name, face: $face, pubTime: $pubTime, pubAction: $pubAction, isVip: $isVip)';
 }
 
@@ -292,7 +305,7 @@ as bool,
 }
 
 /// @nodoc
-mixin _$DynamicImage {
+mixin _$DynamicImage implements DiagnosticableTreeMixin {
 
  String get url; int get width; int get height;
 /// Create a copy of DynamicImage
@@ -302,6 +315,13 @@ mixin _$DynamicImage {
 $DynamicImageCopyWith<DynamicImage> get copyWith => _$DynamicImageCopyWithImpl<DynamicImage>(this as DynamicImage, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as DynamicImage;
+  properties
+    ..add(DiagnosticsProperty('type', 'DynamicImage'))
+    ..add(DiagnosticsProperty('url', _this.url))..add(DiagnosticsProperty('width', _this.width))..add(DiagnosticsProperty('height', _this.height));
+}
 
 @override
 bool operator ==(Object other) {
@@ -317,7 +337,7 @@ int get hashCode {
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as DynamicImage;
   return 'DynamicImage(url: ${_this.url}, width: ${_this.width}, height: ${_this.height})';
 }
@@ -492,7 +512,7 @@ return $default(_that.url,_that.width,_that.height);case _:
 /// @nodoc
 
 
-class _DynamicImage implements DynamicImage {
+class _DynamicImage with DiagnosticableTreeMixin implements DynamicImage {
   const _DynamicImage({this.url = '', this.width = 0, this.height = 0});
   
 
@@ -507,6 +527,12 @@ class _DynamicImage implements DynamicImage {
 _$DynamicImageCopyWith<_DynamicImage> get copyWith => __$DynamicImageCopyWithImpl<_DynamicImage>(this, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    properties
+    ..add(DiagnosticsProperty('type', 'DynamicImage'))
+    ..add(DiagnosticsProperty('url', url))..add(DiagnosticsProperty('width', width))..add(DiagnosticsProperty('height', height));
+}
 
 @override
 bool operator ==(Object other) {
@@ -520,7 +546,7 @@ int get hashCode {
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
     return 'DynamicImage(url: $url, width: $width, height: $height)';
 }
 
@@ -562,9 +588,9 @@ as int,
 }
 
 /// @nodoc
-mixin _$DynamicVideoAttachment {
+mixin _$DynamicVideoAttachment implements DiagnosticableTreeMixin {
 
- String get bvid; String get title; String get cover; String get durationText; int get playCount; int get danmakuCount;
+ String get bvid; int get seasonId; int get epId; String get title; String get cover; String get durationText; int get playCount; int get danmakuCount;
 /// Create a copy of DynamicVideoAttachment
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -572,24 +598,31 @@ mixin _$DynamicVideoAttachment {
 $DynamicVideoAttachmentCopyWith<DynamicVideoAttachment> get copyWith => _$DynamicVideoAttachmentCopyWithImpl<DynamicVideoAttachment>(this as DynamicVideoAttachment, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as DynamicVideoAttachment;
+  properties
+    ..add(DiagnosticsProperty('type', 'DynamicVideoAttachment'))
+    ..add(DiagnosticsProperty('bvid', _this.bvid))..add(DiagnosticsProperty('seasonId', _this.seasonId))..add(DiagnosticsProperty('epId', _this.epId))..add(DiagnosticsProperty('title', _this.title))..add(DiagnosticsProperty('cover', _this.cover))..add(DiagnosticsProperty('durationText', _this.durationText))..add(DiagnosticsProperty('playCount', _this.playCount))..add(DiagnosticsProperty('danmakuCount', _this.danmakuCount));
+}
 
 @override
 bool operator ==(Object other) {
   final _this = this as DynamicVideoAttachment;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DynamicVideoAttachment&&(identical(other.bvid, _this.bvid) || other.bvid == _this.bvid)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.cover, _this.cover) || other.cover == _this.cover)&&(identical(other.durationText, _this.durationText) || other.durationText == _this.durationText)&&(identical(other.playCount, _this.playCount) || other.playCount == _this.playCount)&&(identical(other.danmakuCount, _this.danmakuCount) || other.danmakuCount == _this.danmakuCount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DynamicVideoAttachment&&(identical(other.bvid, _this.bvid) || other.bvid == _this.bvid)&&(identical(other.seasonId, _this.seasonId) || other.seasonId == _this.seasonId)&&(identical(other.epId, _this.epId) || other.epId == _this.epId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.cover, _this.cover) || other.cover == _this.cover)&&(identical(other.durationText, _this.durationText) || other.durationText == _this.durationText)&&(identical(other.playCount, _this.playCount) || other.playCount == _this.playCount)&&(identical(other.danmakuCount, _this.danmakuCount) || other.danmakuCount == _this.danmakuCount));
 }
 
 
 @override
 int get hashCode {
   final _this = this as DynamicVideoAttachment;
-  return Object.hash(runtimeType,_this.bvid,_this.title,_this.cover,_this.durationText,_this.playCount,_this.danmakuCount);
+  return Object.hash(runtimeType,_this.bvid,_this.seasonId,_this.epId,_this.title,_this.cover,_this.durationText,_this.playCount,_this.danmakuCount);
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as DynamicVideoAttachment;
-  return 'DynamicVideoAttachment(bvid: ${_this.bvid}, title: ${_this.title}, cover: ${_this.cover}, durationText: ${_this.durationText}, playCount: ${_this.playCount}, danmakuCount: ${_this.danmakuCount})';
+  return 'DynamicVideoAttachment(bvid: ${_this.bvid}, seasonId: ${_this.seasonId}, epId: ${_this.epId}, title: ${_this.title}, cover: ${_this.cover}, durationText: ${_this.durationText}, playCount: ${_this.playCount}, danmakuCount: ${_this.danmakuCount})';
 }
 
 
@@ -600,7 +633,7 @@ abstract mixin class $DynamicVideoAttachmentCopyWith<$Res>  {
   factory $DynamicVideoAttachmentCopyWith(DynamicVideoAttachment value, $Res Function(DynamicVideoAttachment) _then) = _$DynamicVideoAttachmentCopyWithImpl;
 @useResult
 $Res call({
- String bvid, String title, String cover, String durationText, int playCount, int danmakuCount
+ String bvid, int seasonId, int epId, String title, String cover, String durationText, int playCount, int danmakuCount
 });
 
 
@@ -617,10 +650,12 @@ class _$DynamicVideoAttachmentCopyWithImpl<$Res>
 
 /// Create a copy of DynamicVideoAttachment
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? bvid = null,Object? title = null,Object? cover = null,Object? durationText = null,Object? playCount = null,Object? danmakuCount = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? bvid = null,Object? seasonId = null,Object? epId = null,Object? title = null,Object? cover = null,Object? durationText = null,Object? playCount = null,Object? danmakuCount = null,}) {
   return _then(DynamicVideoAttachment(
 bvid: null == bvid ? _self.bvid : bvid // ignore: cast_nullable_to_non_nullable
-as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,seasonId: null == seasonId ? _self.seasonId : seasonId // ignore: cast_nullable_to_non_nullable
+as int,epId: null == epId ? _self.epId : epId // ignore: cast_nullable_to_non_nullable
+as int,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,cover: null == cover ? _self.cover : cover // ignore: cast_nullable_to_non_nullable
 as String,durationText: null == durationText ? _self.durationText : durationText // ignore: cast_nullable_to_non_nullable
 as String,playCount: null == playCount ? _self.playCount : playCount // ignore: cast_nullable_to_non_nullable
@@ -710,10 +745,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String bvid,  String title,  String cover,  String durationText,  int playCount,  int danmakuCount)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String bvid,  int seasonId,  int epId,  String title,  String cover,  String durationText,  int playCount,  int danmakuCount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DynamicVideoAttachment() when $default != null:
-return $default(_that.bvid,_that.title,_that.cover,_that.durationText,_that.playCount,_that.danmakuCount);case _:
+return $default(_that.bvid,_that.seasonId,_that.epId,_that.title,_that.cover,_that.durationText,_that.playCount,_that.danmakuCount);case _:
   return orElse();
 
 }
@@ -731,10 +766,10 @@ return $default(_that.bvid,_that.title,_that.cover,_that.durationText,_that.play
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String bvid,  String title,  String cover,  String durationText,  int playCount,  int danmakuCount)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String bvid,  int seasonId,  int epId,  String title,  String cover,  String durationText,  int playCount,  int danmakuCount)  $default,) {final _that = this;
 switch (_that) {
 case _DynamicVideoAttachment():
-return $default(_that.bvid,_that.title,_that.cover,_that.durationText,_that.playCount,_that.danmakuCount);case _:
+return $default(_that.bvid,_that.seasonId,_that.epId,_that.title,_that.cover,_that.durationText,_that.playCount,_that.danmakuCount);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -751,10 +786,10 @@ return $default(_that.bvid,_that.title,_that.cover,_that.durationText,_that.play
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String bvid,  String title,  String cover,  String durationText,  int playCount,  int danmakuCount)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String bvid,  int seasonId,  int epId,  String title,  String cover,  String durationText,  int playCount,  int danmakuCount)?  $default,) {final _that = this;
 switch (_that) {
 case _DynamicVideoAttachment() when $default != null:
-return $default(_that.bvid,_that.title,_that.cover,_that.durationText,_that.playCount,_that.danmakuCount);case _:
+return $default(_that.bvid,_that.seasonId,_that.epId,_that.title,_that.cover,_that.durationText,_that.playCount,_that.danmakuCount);case _:
   return null;
 
 }
@@ -765,11 +800,13 @@ return $default(_that.bvid,_that.title,_that.cover,_that.durationText,_that.play
 /// @nodoc
 
 
-class _DynamicVideoAttachment implements DynamicVideoAttachment {
-  const _DynamicVideoAttachment({this.bvid = '', this.title = '', this.cover = '', this.durationText = '', this.playCount = 0, this.danmakuCount = 0});
+class _DynamicVideoAttachment with DiagnosticableTreeMixin implements DynamicVideoAttachment {
+  const _DynamicVideoAttachment({this.bvid = '', this.seasonId = 0, this.epId = 0, this.title = '', this.cover = '', this.durationText = '', this.playCount = 0, this.danmakuCount = 0});
   
 
 @override@JsonKey() final  String bvid;
+@override@JsonKey() final  int seasonId;
+@override@JsonKey() final  int epId;
 @override@JsonKey() final  String title;
 @override@JsonKey() final  String cover;
 @override@JsonKey() final  String durationText;
@@ -783,21 +820,27 @@ class _DynamicVideoAttachment implements DynamicVideoAttachment {
 _$DynamicVideoAttachmentCopyWith<_DynamicVideoAttachment> get copyWith => __$DynamicVideoAttachmentCopyWithImpl<_DynamicVideoAttachment>(this, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    properties
+    ..add(DiagnosticsProperty('type', 'DynamicVideoAttachment'))
+    ..add(DiagnosticsProperty('bvid', bvid))..add(DiagnosticsProperty('seasonId', seasonId))..add(DiagnosticsProperty('epId', epId))..add(DiagnosticsProperty('title', title))..add(DiagnosticsProperty('cover', cover))..add(DiagnosticsProperty('durationText', durationText))..add(DiagnosticsProperty('playCount', playCount))..add(DiagnosticsProperty('danmakuCount', danmakuCount));
+}
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DynamicVideoAttachment&&(identical(other.bvid, bvid) || other.bvid == bvid)&&(identical(other.title, title) || other.title == title)&&(identical(other.cover, cover) || other.cover == cover)&&(identical(other.durationText, durationText) || other.durationText == durationText)&&(identical(other.playCount, playCount) || other.playCount == playCount)&&(identical(other.danmakuCount, danmakuCount) || other.danmakuCount == danmakuCount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DynamicVideoAttachment&&(identical(other.bvid, bvid) || other.bvid == bvid)&&(identical(other.seasonId, seasonId) || other.seasonId == seasonId)&&(identical(other.epId, epId) || other.epId == epId)&&(identical(other.title, title) || other.title == title)&&(identical(other.cover, cover) || other.cover == cover)&&(identical(other.durationText, durationText) || other.durationText == durationText)&&(identical(other.playCount, playCount) || other.playCount == playCount)&&(identical(other.danmakuCount, danmakuCount) || other.danmakuCount == danmakuCount));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,bvid,title,cover,durationText,playCount,danmakuCount);
+    return Object.hash(runtimeType,bvid,seasonId,epId,title,cover,durationText,playCount,danmakuCount);
 }
 
 @override
-String toString() {
-    return 'DynamicVideoAttachment(bvid: $bvid, title: $title, cover: $cover, durationText: $durationText, playCount: $playCount, danmakuCount: $danmakuCount)';
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+    return 'DynamicVideoAttachment(bvid: $bvid, seasonId: $seasonId, epId: $epId, title: $title, cover: $cover, durationText: $durationText, playCount: $playCount, danmakuCount: $danmakuCount)';
 }
 
 
@@ -808,7 +851,7 @@ abstract mixin class _$DynamicVideoAttachmentCopyWith<$Res> implements $DynamicV
   factory _$DynamicVideoAttachmentCopyWith(_DynamicVideoAttachment value, $Res Function(_DynamicVideoAttachment) _then) = __$DynamicVideoAttachmentCopyWithImpl;
 @override @useResult
 $Res call({
- String bvid, String title, String cover, String durationText, int playCount, int danmakuCount
+ String bvid, int seasonId, int epId, String title, String cover, String durationText, int playCount, int danmakuCount
 });
 
 
@@ -825,10 +868,12 @@ class __$DynamicVideoAttachmentCopyWithImpl<$Res>
 
 /// Create a copy of DynamicVideoAttachment
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? bvid = null,Object? title = null,Object? cover = null,Object? durationText = null,Object? playCount = null,Object? danmakuCount = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? bvid = null,Object? seasonId = null,Object? epId = null,Object? title = null,Object? cover = null,Object? durationText = null,Object? playCount = null,Object? danmakuCount = null,}) {
   return _then(_DynamicVideoAttachment(
 bvid: null == bvid ? _self.bvid : bvid // ignore: cast_nullable_to_non_nullable
-as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,seasonId: null == seasonId ? _self.seasonId : seasonId // ignore: cast_nullable_to_non_nullable
+as int,epId: null == epId ? _self.epId : epId // ignore: cast_nullable_to_non_nullable
+as int,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,cover: null == cover ? _self.cover : cover // ignore: cast_nullable_to_non_nullable
 as String,durationText: null == durationText ? _self.durationText : durationText // ignore: cast_nullable_to_non_nullable
 as String,playCount: null == playCount ? _self.playCount : playCount // ignore: cast_nullable_to_non_nullable
@@ -841,7 +886,7 @@ as int,
 }
 
 /// @nodoc
-mixin _$DynamicLiveAttachment {
+mixin _$DynamicLiveAttachment implements DiagnosticableTreeMixin {
 
  int get roomId; String get title; String get cover; String get areaName; int get online;
 /// Create a copy of DynamicLiveAttachment
@@ -851,6 +896,13 @@ mixin _$DynamicLiveAttachment {
 $DynamicLiveAttachmentCopyWith<DynamicLiveAttachment> get copyWith => _$DynamicLiveAttachmentCopyWithImpl<DynamicLiveAttachment>(this as DynamicLiveAttachment, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as DynamicLiveAttachment;
+  properties
+    ..add(DiagnosticsProperty('type', 'DynamicLiveAttachment'))
+    ..add(DiagnosticsProperty('roomId', _this.roomId))..add(DiagnosticsProperty('title', _this.title))..add(DiagnosticsProperty('cover', _this.cover))..add(DiagnosticsProperty('areaName', _this.areaName))..add(DiagnosticsProperty('online', _this.online));
+}
 
 @override
 bool operator ==(Object other) {
@@ -866,7 +918,7 @@ int get hashCode {
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as DynamicLiveAttachment;
   return 'DynamicLiveAttachment(roomId: ${_this.roomId}, title: ${_this.title}, cover: ${_this.cover}, areaName: ${_this.areaName}, online: ${_this.online})';
 }
@@ -1043,7 +1095,7 @@ return $default(_that.roomId,_that.title,_that.cover,_that.areaName,_that.online
 /// @nodoc
 
 
-class _DynamicLiveAttachment implements DynamicLiveAttachment {
+class _DynamicLiveAttachment with DiagnosticableTreeMixin implements DynamicLiveAttachment {
   const _DynamicLiveAttachment({this.roomId = 0, this.title = '', this.cover = '', this.areaName = '', this.online = 0});
   
 
@@ -1060,6 +1112,12 @@ class _DynamicLiveAttachment implements DynamicLiveAttachment {
 _$DynamicLiveAttachmentCopyWith<_DynamicLiveAttachment> get copyWith => __$DynamicLiveAttachmentCopyWithImpl<_DynamicLiveAttachment>(this, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    properties
+    ..add(DiagnosticsProperty('type', 'DynamicLiveAttachment'))
+    ..add(DiagnosticsProperty('roomId', roomId))..add(DiagnosticsProperty('title', title))..add(DiagnosticsProperty('cover', cover))..add(DiagnosticsProperty('areaName', areaName))..add(DiagnosticsProperty('online', online));
+}
 
 @override
 bool operator ==(Object other) {
@@ -1073,7 +1131,7 @@ int get hashCode {
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
     return 'DynamicLiveAttachment(roomId: $roomId, title: $title, cover: $cover, areaName: $areaName, online: $online)';
 }
 
@@ -1117,9 +1175,9 @@ as int,
 }
 
 /// @nodoc
-mixin _$DynamicFeedItem {
+mixin _$DynamicFeedItem implements DiagnosticableTreeMixin {
 
- String get id; String get type; DynamicCardKind get kind; DynamicAuthor? get author; String get description; String get articleTitle; String get topic; List<DynamicImage> get images; DynamicVideoAttachment? get video; DynamicLiveAttachment? get live; DynamicAuthor? get originalAuthor; String get originalDescription; int get commentCount; int get forwardCount; int get likeCount; int get publishedAt;
+ String get id; String get type; DynamicCardKind get kind; DynamicAuthor? get author; String get description; String get articleTitle; String get topic; List<DynamicImage> get images; DynamicVideoAttachment? get video; DynamicLiveAttachment? get live; DynamicAuthor? get originalAuthor; String get originalDescription; DynamicFeedItem? get originalItem; String get commentIdStr; int get commentType; int get commentCount; int get forwardCount; int get likeCount; int get publishedAt;
 /// Create a copy of DynamicFeedItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1127,24 +1185,31 @@ mixin _$DynamicFeedItem {
 $DynamicFeedItemCopyWith<DynamicFeedItem> get copyWith => _$DynamicFeedItemCopyWithImpl<DynamicFeedItem>(this as DynamicFeedItem, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as DynamicFeedItem;
+  properties
+    ..add(DiagnosticsProperty('type', 'DynamicFeedItem'))
+    ..add(DiagnosticsProperty('id', _this.id))..add(DiagnosticsProperty('type', _this.type))..add(DiagnosticsProperty('kind', _this.kind))..add(DiagnosticsProperty('author', _this.author))..add(DiagnosticsProperty('description', _this.description))..add(DiagnosticsProperty('articleTitle', _this.articleTitle))..add(DiagnosticsProperty('topic', _this.topic))..add(DiagnosticsProperty('images', _this.images))..add(DiagnosticsProperty('video', _this.video))..add(DiagnosticsProperty('live', _this.live))..add(DiagnosticsProperty('originalAuthor', _this.originalAuthor))..add(DiagnosticsProperty('originalDescription', _this.originalDescription))..add(DiagnosticsProperty('originalItem', _this.originalItem))..add(DiagnosticsProperty('commentIdStr', _this.commentIdStr))..add(DiagnosticsProperty('commentType', _this.commentType))..add(DiagnosticsProperty('commentCount', _this.commentCount))..add(DiagnosticsProperty('forwardCount', _this.forwardCount))..add(DiagnosticsProperty('likeCount', _this.likeCount))..add(DiagnosticsProperty('publishedAt', _this.publishedAt));
+}
 
 @override
 bool operator ==(Object other) {
   final _this = this as DynamicFeedItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DynamicFeedItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.articleTitle, _this.articleTitle) || other.articleTitle == _this.articleTitle)&&(identical(other.topic, _this.topic) || other.topic == _this.topic)&&const DeepCollectionEquality().equals(other.images, _this.images)&&(identical(other.video, _this.video) || other.video == _this.video)&&(identical(other.live, _this.live) || other.live == _this.live)&&(identical(other.originalAuthor, _this.originalAuthor) || other.originalAuthor == _this.originalAuthor)&&(identical(other.originalDescription, _this.originalDescription) || other.originalDescription == _this.originalDescription)&&(identical(other.commentCount, _this.commentCount) || other.commentCount == _this.commentCount)&&(identical(other.forwardCount, _this.forwardCount) || other.forwardCount == _this.forwardCount)&&(identical(other.likeCount, _this.likeCount) || other.likeCount == _this.likeCount)&&(identical(other.publishedAt, _this.publishedAt) || other.publishedAt == _this.publishedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DynamicFeedItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.articleTitle, _this.articleTitle) || other.articleTitle == _this.articleTitle)&&(identical(other.topic, _this.topic) || other.topic == _this.topic)&&const DeepCollectionEquality().equals(other.images, _this.images)&&(identical(other.video, _this.video) || other.video == _this.video)&&(identical(other.live, _this.live) || other.live == _this.live)&&(identical(other.originalAuthor, _this.originalAuthor) || other.originalAuthor == _this.originalAuthor)&&(identical(other.originalDescription, _this.originalDescription) || other.originalDescription == _this.originalDescription)&&(identical(other.originalItem, _this.originalItem) || other.originalItem == _this.originalItem)&&(identical(other.commentIdStr, _this.commentIdStr) || other.commentIdStr == _this.commentIdStr)&&(identical(other.commentType, _this.commentType) || other.commentType == _this.commentType)&&(identical(other.commentCount, _this.commentCount) || other.commentCount == _this.commentCount)&&(identical(other.forwardCount, _this.forwardCount) || other.forwardCount == _this.forwardCount)&&(identical(other.likeCount, _this.likeCount) || other.likeCount == _this.likeCount)&&(identical(other.publishedAt, _this.publishedAt) || other.publishedAt == _this.publishedAt));
 }
 
 
 @override
 int get hashCode {
   final _this = this as DynamicFeedItem;
-  return Object.hash(runtimeType,_this.id,_this.type,_this.kind,_this.author,_this.description,_this.articleTitle,_this.topic,const DeepCollectionEquality().hash(_this.images),_this.video,_this.live,_this.originalAuthor,_this.originalDescription,_this.commentCount,_this.forwardCount,_this.likeCount,_this.publishedAt);
+  return Object.hashAll([runtimeType,_this.id,_this.type,_this.kind,_this.author,_this.description,_this.articleTitle,_this.topic,const DeepCollectionEquality().hash(_this.images),_this.video,_this.live,_this.originalAuthor,_this.originalDescription,_this.originalItem,_this.commentIdStr,_this.commentType,_this.commentCount,_this.forwardCount,_this.likeCount,_this.publishedAt]);
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as DynamicFeedItem;
-  return 'DynamicFeedItem(id: ${_this.id}, type: ${_this.type}, kind: ${_this.kind}, author: ${_this.author}, description: ${_this.description}, articleTitle: ${_this.articleTitle}, topic: ${_this.topic}, images: ${_this.images}, video: ${_this.video}, live: ${_this.live}, originalAuthor: ${_this.originalAuthor}, originalDescription: ${_this.originalDescription}, commentCount: ${_this.commentCount}, forwardCount: ${_this.forwardCount}, likeCount: ${_this.likeCount}, publishedAt: ${_this.publishedAt})';
+  return 'DynamicFeedItem(id: ${_this.id}, type: ${_this.type}, kind: ${_this.kind}, author: ${_this.author}, description: ${_this.description}, articleTitle: ${_this.articleTitle}, topic: ${_this.topic}, images: ${_this.images}, video: ${_this.video}, live: ${_this.live}, originalAuthor: ${_this.originalAuthor}, originalDescription: ${_this.originalDescription}, originalItem: ${_this.originalItem}, commentIdStr: ${_this.commentIdStr}, commentType: ${_this.commentType}, commentCount: ${_this.commentCount}, forwardCount: ${_this.forwardCount}, likeCount: ${_this.likeCount}, publishedAt: ${_this.publishedAt})';
 }
 
 
@@ -1155,11 +1220,11 @@ abstract mixin class $DynamicFeedItemCopyWith<$Res>  {
   factory $DynamicFeedItemCopyWith(DynamicFeedItem value, $Res Function(DynamicFeedItem) _then) = _$DynamicFeedItemCopyWithImpl;
 @useResult
 $Res call({
- String id, String type, DynamicCardKind kind, DynamicAuthor? author, String description, String articleTitle, String topic, List<DynamicImage> images, DynamicVideoAttachment? video, DynamicLiveAttachment? live, DynamicAuthor? originalAuthor, String originalDescription, int commentCount, int forwardCount, int likeCount, int publishedAt
+ String id, String type, DynamicCardKind kind, DynamicAuthor? author, String description, String articleTitle, String topic, List<DynamicImage> images, DynamicVideoAttachment? video, DynamicLiveAttachment? live, DynamicAuthor? originalAuthor, String originalDescription, DynamicFeedItem? originalItem, String commentIdStr, int commentType, int commentCount, int forwardCount, int likeCount, int publishedAt
 });
 
 
-$DynamicAuthorCopyWith<$Res>? get author;$DynamicVideoAttachmentCopyWith<$Res>? get video;$DynamicLiveAttachmentCopyWith<$Res>? get live;$DynamicAuthorCopyWith<$Res>? get originalAuthor;
+$DynamicAuthorCopyWith<$Res>? get author;$DynamicVideoAttachmentCopyWith<$Res>? get video;$DynamicLiveAttachmentCopyWith<$Res>? get live;$DynamicAuthorCopyWith<$Res>? get originalAuthor;$DynamicFeedItemCopyWith<$Res>? get originalItem;
 
 }
 /// @nodoc
@@ -1172,7 +1237,7 @@ class _$DynamicFeedItemCopyWithImpl<$Res>
 
 /// Create a copy of DynamicFeedItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? kind = null,Object? author = freezed,Object? description = null,Object? articleTitle = null,Object? topic = null,Object? images = null,Object? video = freezed,Object? live = freezed,Object? originalAuthor = freezed,Object? originalDescription = null,Object? commentCount = null,Object? forwardCount = null,Object? likeCount = null,Object? publishedAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? kind = null,Object? author = freezed,Object? description = null,Object? articleTitle = null,Object? topic = null,Object? images = null,Object? video = freezed,Object? live = freezed,Object? originalAuthor = freezed,Object? originalDescription = null,Object? originalItem = freezed,Object? commentIdStr = null,Object? commentType = null,Object? commentCount = null,Object? forwardCount = null,Object? likeCount = null,Object? publishedAt = null,}) {
   return _then(DynamicFeedItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -1186,7 +1251,10 @@ as List<DynamicImage>,video: freezed == video ? _self.video : video // ignore: c
 as DynamicVideoAttachment?,live: freezed == live ? _self.live : live // ignore: cast_nullable_to_non_nullable
 as DynamicLiveAttachment?,originalAuthor: freezed == originalAuthor ? _self.originalAuthor : originalAuthor // ignore: cast_nullable_to_non_nullable
 as DynamicAuthor?,originalDescription: null == originalDescription ? _self.originalDescription : originalDescription // ignore: cast_nullable_to_non_nullable
-as String,commentCount: null == commentCount ? _self.commentCount : commentCount // ignore: cast_nullable_to_non_nullable
+as String,originalItem: freezed == originalItem ? _self.originalItem : originalItem // ignore: cast_nullable_to_non_nullable
+as DynamicFeedItem?,commentIdStr: null == commentIdStr ? _self.commentIdStr : commentIdStr // ignore: cast_nullable_to_non_nullable
+as String,commentType: null == commentType ? _self.commentType : commentType // ignore: cast_nullable_to_non_nullable
+as int,commentCount: null == commentCount ? _self.commentCount : commentCount // ignore: cast_nullable_to_non_nullable
 as int,forwardCount: null == forwardCount ? _self.forwardCount : forwardCount // ignore: cast_nullable_to_non_nullable
 as int,likeCount: null == likeCount ? _self.likeCount : likeCount // ignore: cast_nullable_to_non_nullable
 as int,publishedAt: null == publishedAt ? _self.publishedAt : publishedAt // ignore: cast_nullable_to_non_nullable
@@ -1240,6 +1308,18 @@ $DynamicAuthorCopyWith<$Res>? get originalAuthor {
 
   return $DynamicAuthorCopyWith<$Res>(_self.originalAuthor!, (value) {
     return _then(_self.copyWith(originalAuthor: value));
+  });
+}/// Create a copy of DynamicFeedItem
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DynamicFeedItemCopyWith<$Res>? get originalItem {
+    if (_self.originalItem == null) {
+    return null;
+  }
+
+  return $DynamicFeedItemCopyWith<$Res>(_self.originalItem!, (value) {
+    return _then(_self.copyWith(originalItem: value));
   });
 }
 }
@@ -1323,10 +1403,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String type,  DynamicCardKind kind,  DynamicAuthor? author,  String description,  String articleTitle,  String topic,  List<DynamicImage> images,  DynamicVideoAttachment? video,  DynamicLiveAttachment? live,  DynamicAuthor? originalAuthor,  String originalDescription,  int commentCount,  int forwardCount,  int likeCount,  int publishedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String type,  DynamicCardKind kind,  DynamicAuthor? author,  String description,  String articleTitle,  String topic,  List<DynamicImage> images,  DynamicVideoAttachment? video,  DynamicLiveAttachment? live,  DynamicAuthor? originalAuthor,  String originalDescription,  DynamicFeedItem? originalItem,  String commentIdStr,  int commentType,  int commentCount,  int forwardCount,  int likeCount,  int publishedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DynamicFeedItem() when $default != null:
-return $default(_that.id,_that.type,_that.kind,_that.author,_that.description,_that.articleTitle,_that.topic,_that.images,_that.video,_that.live,_that.originalAuthor,_that.originalDescription,_that.commentCount,_that.forwardCount,_that.likeCount,_that.publishedAt);case _:
+return $default(_that.id,_that.type,_that.kind,_that.author,_that.description,_that.articleTitle,_that.topic,_that.images,_that.video,_that.live,_that.originalAuthor,_that.originalDescription,_that.originalItem,_that.commentIdStr,_that.commentType,_that.commentCount,_that.forwardCount,_that.likeCount,_that.publishedAt);case _:
   return orElse();
 
 }
@@ -1344,10 +1424,10 @@ return $default(_that.id,_that.type,_that.kind,_that.author,_that.description,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String type,  DynamicCardKind kind,  DynamicAuthor? author,  String description,  String articleTitle,  String topic,  List<DynamicImage> images,  DynamicVideoAttachment? video,  DynamicLiveAttachment? live,  DynamicAuthor? originalAuthor,  String originalDescription,  int commentCount,  int forwardCount,  int likeCount,  int publishedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String type,  DynamicCardKind kind,  DynamicAuthor? author,  String description,  String articleTitle,  String topic,  List<DynamicImage> images,  DynamicVideoAttachment? video,  DynamicLiveAttachment? live,  DynamicAuthor? originalAuthor,  String originalDescription,  DynamicFeedItem? originalItem,  String commentIdStr,  int commentType,  int commentCount,  int forwardCount,  int likeCount,  int publishedAt)  $default,) {final _that = this;
 switch (_that) {
 case _DynamicFeedItem():
-return $default(_that.id,_that.type,_that.kind,_that.author,_that.description,_that.articleTitle,_that.topic,_that.images,_that.video,_that.live,_that.originalAuthor,_that.originalDescription,_that.commentCount,_that.forwardCount,_that.likeCount,_that.publishedAt);case _:
+return $default(_that.id,_that.type,_that.kind,_that.author,_that.description,_that.articleTitle,_that.topic,_that.images,_that.video,_that.live,_that.originalAuthor,_that.originalDescription,_that.originalItem,_that.commentIdStr,_that.commentType,_that.commentCount,_that.forwardCount,_that.likeCount,_that.publishedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1364,10 +1444,10 @@ return $default(_that.id,_that.type,_that.kind,_that.author,_that.description,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String type,  DynamicCardKind kind,  DynamicAuthor? author,  String description,  String articleTitle,  String topic,  List<DynamicImage> images,  DynamicVideoAttachment? video,  DynamicLiveAttachment? live,  DynamicAuthor? originalAuthor,  String originalDescription,  int commentCount,  int forwardCount,  int likeCount,  int publishedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String type,  DynamicCardKind kind,  DynamicAuthor? author,  String description,  String articleTitle,  String topic,  List<DynamicImage> images,  DynamicVideoAttachment? video,  DynamicLiveAttachment? live,  DynamicAuthor? originalAuthor,  String originalDescription,  DynamicFeedItem? originalItem,  String commentIdStr,  int commentType,  int commentCount,  int forwardCount,  int likeCount,  int publishedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _DynamicFeedItem() when $default != null:
-return $default(_that.id,_that.type,_that.kind,_that.author,_that.description,_that.articleTitle,_that.topic,_that.images,_that.video,_that.live,_that.originalAuthor,_that.originalDescription,_that.commentCount,_that.forwardCount,_that.likeCount,_that.publishedAt);case _:
+return $default(_that.id,_that.type,_that.kind,_that.author,_that.description,_that.articleTitle,_that.topic,_that.images,_that.video,_that.live,_that.originalAuthor,_that.originalDescription,_that.originalItem,_that.commentIdStr,_that.commentType,_that.commentCount,_that.forwardCount,_that.likeCount,_that.publishedAt);case _:
   return null;
 
 }
@@ -1378,8 +1458,8 @@ return $default(_that.id,_that.type,_that.kind,_that.author,_that.description,_t
 /// @nodoc
 
 
-class _DynamicFeedItem implements DynamicFeedItem {
-  const _DynamicFeedItem({this.id = '', this.type = '', this.kind = DynamicCardKind.unknown, this.author, this.description = '', this.articleTitle = '', this.topic = '',  List<DynamicImage> images = const <DynamicImage>[], this.video, this.live, this.originalAuthor, this.originalDescription = '', this.commentCount = 0, this.forwardCount = 0, this.likeCount = 0, this.publishedAt = 0}): _images = images;
+class _DynamicFeedItem extends DynamicFeedItem with DiagnosticableTreeMixin {
+  const _DynamicFeedItem({this.id = '', this.type = '', this.kind = DynamicCardKind.unknown, this.author, this.description = '', this.articleTitle = '', this.topic = '',  List<DynamicImage> images = const <DynamicImage>[], this.video, this.live, this.originalAuthor, this.originalDescription = '', this.originalItem, this.commentIdStr = '', this.commentType = 0, this.commentCount = 0, this.forwardCount = 0, this.likeCount = 0, this.publishedAt = 0}): _images = images,super._();
   
 
 @override@JsonKey() final  String id;
@@ -1400,6 +1480,9 @@ class _DynamicFeedItem implements DynamicFeedItem {
 @override final  DynamicLiveAttachment? live;
 @override final  DynamicAuthor? originalAuthor;
 @override@JsonKey() final  String originalDescription;
+@override final  DynamicFeedItem? originalItem;
+@override@JsonKey() final  String commentIdStr;
+@override@JsonKey() final  int commentType;
 @override@JsonKey() final  int commentCount;
 @override@JsonKey() final  int forwardCount;
 @override@JsonKey() final  int likeCount;
@@ -1412,21 +1495,27 @@ class _DynamicFeedItem implements DynamicFeedItem {
 _$DynamicFeedItemCopyWith<_DynamicFeedItem> get copyWith => __$DynamicFeedItemCopyWithImpl<_DynamicFeedItem>(this, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    properties
+    ..add(DiagnosticsProperty('type', 'DynamicFeedItem'))
+    ..add(DiagnosticsProperty('id', id))..add(DiagnosticsProperty('type', type))..add(DiagnosticsProperty('kind', kind))..add(DiagnosticsProperty('author', author))..add(DiagnosticsProperty('description', description))..add(DiagnosticsProperty('articleTitle', articleTitle))..add(DiagnosticsProperty('topic', topic))..add(DiagnosticsProperty('images', images))..add(DiagnosticsProperty('video', video))..add(DiagnosticsProperty('live', live))..add(DiagnosticsProperty('originalAuthor', originalAuthor))..add(DiagnosticsProperty('originalDescription', originalDescription))..add(DiagnosticsProperty('originalItem', originalItem))..add(DiagnosticsProperty('commentIdStr', commentIdStr))..add(DiagnosticsProperty('commentType', commentType))..add(DiagnosticsProperty('commentCount', commentCount))..add(DiagnosticsProperty('forwardCount', forwardCount))..add(DiagnosticsProperty('likeCount', likeCount))..add(DiagnosticsProperty('publishedAt', publishedAt));
+}
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DynamicFeedItem&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.author, author) || other.author == author)&&(identical(other.description, description) || other.description == description)&&(identical(other.articleTitle, articleTitle) || other.articleTitle == articleTitle)&&(identical(other.topic, topic) || other.topic == topic)&&const DeepCollectionEquality().equals(other.images, _images)&&(identical(other.video, video) || other.video == video)&&(identical(other.live, live) || other.live == live)&&(identical(other.originalAuthor, originalAuthor) || other.originalAuthor == originalAuthor)&&(identical(other.originalDescription, originalDescription) || other.originalDescription == originalDescription)&&(identical(other.commentCount, commentCount) || other.commentCount == commentCount)&&(identical(other.forwardCount, forwardCount) || other.forwardCount == forwardCount)&&(identical(other.likeCount, likeCount) || other.likeCount == likeCount)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DynamicFeedItem&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.author, author) || other.author == author)&&(identical(other.description, description) || other.description == description)&&(identical(other.articleTitle, articleTitle) || other.articleTitle == articleTitle)&&(identical(other.topic, topic) || other.topic == topic)&&const DeepCollectionEquality().equals(other.images, _images)&&(identical(other.video, video) || other.video == video)&&(identical(other.live, live) || other.live == live)&&(identical(other.originalAuthor, originalAuthor) || other.originalAuthor == originalAuthor)&&(identical(other.originalDescription, originalDescription) || other.originalDescription == originalDescription)&&(identical(other.originalItem, originalItem) || other.originalItem == originalItem)&&(identical(other.commentIdStr, commentIdStr) || other.commentIdStr == commentIdStr)&&(identical(other.commentType, commentType) || other.commentType == commentType)&&(identical(other.commentCount, commentCount) || other.commentCount == commentCount)&&(identical(other.forwardCount, forwardCount) || other.forwardCount == forwardCount)&&(identical(other.likeCount, likeCount) || other.likeCount == likeCount)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,type,kind,author,description,articleTitle,topic,const DeepCollectionEquality().hash(_images),video,live,originalAuthor,originalDescription,commentCount,forwardCount,likeCount,publishedAt);
+    return Object.hashAll([runtimeType,id,type,kind,author,description,articleTitle,topic,const DeepCollectionEquality().hash(_images),video,live,originalAuthor,originalDescription,originalItem,commentIdStr,commentType,commentCount,forwardCount,likeCount,publishedAt]);
 }
 
 @override
-String toString() {
-    return 'DynamicFeedItem(id: $id, type: $type, kind: $kind, author: $author, description: $description, articleTitle: $articleTitle, topic: $topic, images: $images, video: $video, live: $live, originalAuthor: $originalAuthor, originalDescription: $originalDescription, commentCount: $commentCount, forwardCount: $forwardCount, likeCount: $likeCount, publishedAt: $publishedAt)';
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+    return 'DynamicFeedItem(id: $id, type: $type, kind: $kind, author: $author, description: $description, articleTitle: $articleTitle, topic: $topic, images: $images, video: $video, live: $live, originalAuthor: $originalAuthor, originalDescription: $originalDescription, originalItem: $originalItem, commentIdStr: $commentIdStr, commentType: $commentType, commentCount: $commentCount, forwardCount: $forwardCount, likeCount: $likeCount, publishedAt: $publishedAt)';
 }
 
 
@@ -1437,11 +1526,11 @@ abstract mixin class _$DynamicFeedItemCopyWith<$Res> implements $DynamicFeedItem
   factory _$DynamicFeedItemCopyWith(_DynamicFeedItem value, $Res Function(_DynamicFeedItem) _then) = __$DynamicFeedItemCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String type, DynamicCardKind kind, DynamicAuthor? author, String description, String articleTitle, String topic, List<DynamicImage> images, DynamicVideoAttachment? video, DynamicLiveAttachment? live, DynamicAuthor? originalAuthor, String originalDescription, int commentCount, int forwardCount, int likeCount, int publishedAt
+ String id, String type, DynamicCardKind kind, DynamicAuthor? author, String description, String articleTitle, String topic, List<DynamicImage> images, DynamicVideoAttachment? video, DynamicLiveAttachment? live, DynamicAuthor? originalAuthor, String originalDescription, DynamicFeedItem? originalItem, String commentIdStr, int commentType, int commentCount, int forwardCount, int likeCount, int publishedAt
 });
 
 
-@override $DynamicAuthorCopyWith<$Res>? get author;@override $DynamicVideoAttachmentCopyWith<$Res>? get video;@override $DynamicLiveAttachmentCopyWith<$Res>? get live;@override $DynamicAuthorCopyWith<$Res>? get originalAuthor;
+@override $DynamicAuthorCopyWith<$Res>? get author;@override $DynamicVideoAttachmentCopyWith<$Res>? get video;@override $DynamicLiveAttachmentCopyWith<$Res>? get live;@override $DynamicAuthorCopyWith<$Res>? get originalAuthor;@override $DynamicFeedItemCopyWith<$Res>? get originalItem;
 
 }
 /// @nodoc
@@ -1454,7 +1543,7 @@ class __$DynamicFeedItemCopyWithImpl<$Res>
 
 /// Create a copy of DynamicFeedItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? kind = null,Object? author = freezed,Object? description = null,Object? articleTitle = null,Object? topic = null,Object? images = null,Object? video = freezed,Object? live = freezed,Object? originalAuthor = freezed,Object? originalDescription = null,Object? commentCount = null,Object? forwardCount = null,Object? likeCount = null,Object? publishedAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? kind = null,Object? author = freezed,Object? description = null,Object? articleTitle = null,Object? topic = null,Object? images = null,Object? video = freezed,Object? live = freezed,Object? originalAuthor = freezed,Object? originalDescription = null,Object? originalItem = freezed,Object? commentIdStr = null,Object? commentType = null,Object? commentCount = null,Object? forwardCount = null,Object? likeCount = null,Object? publishedAt = null,}) {
   return _then(_DynamicFeedItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -1468,7 +1557,10 @@ as List<DynamicImage>,video: freezed == video ? _self.video : video // ignore: c
 as DynamicVideoAttachment?,live: freezed == live ? _self.live : live // ignore: cast_nullable_to_non_nullable
 as DynamicLiveAttachment?,originalAuthor: freezed == originalAuthor ? _self.originalAuthor : originalAuthor // ignore: cast_nullable_to_non_nullable
 as DynamicAuthor?,originalDescription: null == originalDescription ? _self.originalDescription : originalDescription // ignore: cast_nullable_to_non_nullable
-as String,commentCount: null == commentCount ? _self.commentCount : commentCount // ignore: cast_nullable_to_non_nullable
+as String,originalItem: freezed == originalItem ? _self.originalItem : originalItem // ignore: cast_nullable_to_non_nullable
+as DynamicFeedItem?,commentIdStr: null == commentIdStr ? _self.commentIdStr : commentIdStr // ignore: cast_nullable_to_non_nullable
+as String,commentType: null == commentType ? _self.commentType : commentType // ignore: cast_nullable_to_non_nullable
+as int,commentCount: null == commentCount ? _self.commentCount : commentCount // ignore: cast_nullable_to_non_nullable
 as int,forwardCount: null == forwardCount ? _self.forwardCount : forwardCount // ignore: cast_nullable_to_non_nullable
 as int,likeCount: null == likeCount ? _self.likeCount : likeCount // ignore: cast_nullable_to_non_nullable
 as int,publishedAt: null == publishedAt ? _self.publishedAt : publishedAt // ignore: cast_nullable_to_non_nullable
@@ -1524,11 +1616,23 @@ $DynamicAuthorCopyWith<$Res>? get originalAuthor {
   return $DynamicAuthorCopyWith<$Res>(_self.originalAuthor!, (value) {
     return _then(_self.copyWith(originalAuthor: value));
   });
+}/// Create a copy of DynamicFeedItem
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DynamicFeedItemCopyWith<$Res>? get originalItem {
+    if (_self.originalItem == null) {
+    return null;
+  }
+
+  return $DynamicFeedItemCopyWith<$Res>(_self.originalItem!, (value) {
+    return _then(_self.copyWith(originalItem: value));
+  });
 }
 }
 
 /// @nodoc
-mixin _$DynamicFeedPage {
+mixin _$DynamicFeedPage implements DiagnosticableTreeMixin {
 
  List<DynamicFeedItem> get items; String get offset; bool get hasMore;
 /// Create a copy of DynamicFeedPage
@@ -1538,6 +1642,13 @@ mixin _$DynamicFeedPage {
 $DynamicFeedPageCopyWith<DynamicFeedPage> get copyWith => _$DynamicFeedPageCopyWithImpl<DynamicFeedPage>(this as DynamicFeedPage, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as DynamicFeedPage;
+  properties
+    ..add(DiagnosticsProperty('type', 'DynamicFeedPage'))
+    ..add(DiagnosticsProperty('items', _this.items))..add(DiagnosticsProperty('offset', _this.offset))..add(DiagnosticsProperty('hasMore', _this.hasMore));
+}
 
 @override
 bool operator ==(Object other) {
@@ -1553,7 +1664,7 @@ int get hashCode {
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as DynamicFeedPage;
   return 'DynamicFeedPage(items: ${_this.items}, offset: ${_this.offset}, hasMore: ${_this.hasMore})';
 }
@@ -1728,7 +1839,7 @@ return $default(_that.items,_that.offset,_that.hasMore);case _:
 /// @nodoc
 
 
-class _DynamicFeedPage implements DynamicFeedPage {
+class _DynamicFeedPage with DiagnosticableTreeMixin implements DynamicFeedPage {
   const _DynamicFeedPage({ List<DynamicFeedItem> items = const <DynamicFeedItem>[], this.offset = '', this.hasMore = false}): _items = items;
   
 
@@ -1749,6 +1860,12 @@ class _DynamicFeedPage implements DynamicFeedPage {
 _$DynamicFeedPageCopyWith<_DynamicFeedPage> get copyWith => __$DynamicFeedPageCopyWithImpl<_DynamicFeedPage>(this, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    properties
+    ..add(DiagnosticsProperty('type', 'DynamicFeedPage'))
+    ..add(DiagnosticsProperty('items', items))..add(DiagnosticsProperty('offset', offset))..add(DiagnosticsProperty('hasMore', hasMore));
+}
 
 @override
 bool operator ==(Object other) {
@@ -1762,7 +1879,7 @@ int get hashCode {
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
     return 'DynamicFeedPage(items: $items, offset: $offset, hasMore: $hasMore)';
 }
 

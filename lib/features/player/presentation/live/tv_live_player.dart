@@ -73,7 +73,11 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   final FocusNode _firstControlNode = FocusNode(debugLabel: 'LiveFirstControl');
 
   late final TvPlayerOverlayController _overlay;
+  late final ValueNotifier<bool> _controlsActiveNotifier;
   TvModalOverlayRoute<void>? _activeModalRoute;
+
+  bool get _isControlsOverlayShown =>
+      _overlay.controlsVisible && !_overlay.modalVisible;
 
   FocusNode get _canvasNode =>
       widget.canvasFocusNode ?? (_ownedCanvasNode ??= FocusNode(debugLabel: 'TvLivePlayerCanvas'));
@@ -121,13 +125,16 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
     _overlay = TvPlayerOverlayController(
       ownerId: 'live:${widget.roomId}',
       onStateChanged: () {
+        _controlsActiveNotifier.value = _isControlsOverlayShown;
         if (mounted) {
           setState(() {});
         }
       },
-      onAnyOverlayVisibilityChanged: widget.onOverlayVisibilityChanged,
+      onAnyOverlayVisibilityChanged: (visible) =>
+          widget.onOverlayVisibilityChanged?.call(visible),
       onAutoHide: _requestCanvasFocusNextFrame,
     );
+    _controlsActiveNotifier = ValueNotifier<bool>(_isControlsOverlayShown);
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     FocusManager.instance.addListener(_handleOverlayFocusActivity);
   }
@@ -155,6 +162,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
     FocusManager.instance.removeListener(_handleOverlayFocusActivity);
     _dismissActiveModalRoute();
     _overlay.dispose();
+    _controlsActiveNotifier.dispose();
     _firstControlNode.dispose();
     _ownedCanvasNode?.dispose();
     super.dispose();
@@ -480,16 +488,24 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
           debugKey: 'live.controls.overlay',
           duration: tokens.motionFast,
           slideOffset: const Offset(0, 0.03),
-          child: TvFocusScope(
-            stableKey: 'live.control.overlay',
-            modal: true,
-            capturesFocus: true,
-            child: TvBackHandler(
-              enabled: true,
-              onBack: _closeAllOverlays,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _controlsActiveNotifier,
+            builder: (context, isActive, child) {
+              return TvFocusScope(
+                stableKey: 'live.control.overlay',
+                active: isActive,
+                modal: true,
+                capturesFocus: true,
+                child: TvBackHandler(
+                  enabled: isActive,
+                  onBack: _closeAllOverlays,
+                  child: child!,
+                ),
+              );
+            },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
                   Positioned(
                     top: 32,
                     left: 48,
@@ -634,7 +650,6 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
               ),
             ),
           ),
-        ),
       ],
     );
   }

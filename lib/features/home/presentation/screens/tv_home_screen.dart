@@ -250,9 +250,11 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
                   canvasFocusNode: _playerFocusNode,
                   initialShowControls: showControls,
                   onOverlayVisibilityChanged: (visible) {
-                    if (visible && !showControls) {
+                    final currentShowControls =
+                        ref.read(recommendPlayerProvider).showControls;
+                    if (visible && !currentShowControls) {
                       notifier.openControls();
-                    } else if (!visible && showControls) {
+                    } else if (!visible && currentShowControls) {
                       notifier.closeControls();
                     }
                   },
@@ -312,70 +314,72 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
       key: const ValueKey('home_channel_hud'),
       left: tokens.pageInset,
       bottom: 48,
-      child: AnimatedOpacity(
-        opacity: _showChannelHUD ? 1.0 : 0.0,
-        duration: resolveTvMotion(context, tokens.motionMedium),
-        child: AnimatedContainer(
-          duration: resolveTvMotion(context, tokens.motionFast),
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 18, 10),
-          decoration: BoxDecoration(
-            color: tokens.surfaceRaised.withValues(alpha: 0.90),
-            borderRadius: tokens.panelRadius,
-            border: Border.all(color: tokens.hairline),
-            boxShadow: [
-              BoxShadow(
-                color: tokens.shadow.withValues(alpha: 0.64),
-                blurRadius: 30,
-                offset: const Offset(0, 12),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  borderRadius: tokens.cardRadius,
-                  color: tokens.accent.withValues(alpha: 0.14),
+      child: IgnorePointer(
+        child: AnimatedOpacity(
+          opacity: _showChannelHUD ? 1.0 : 0.0,
+          duration: resolveTvMotion(context, tokens.motionMedium),
+          child: AnimatedContainer(
+            duration: resolveTvMotion(context, tokens.motionFast),
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 18, 10),
+            decoration: BoxDecoration(
+              color: tokens.surfaceRaised.withValues(alpha: 0.90),
+              borderRadius: tokens.panelRadius,
+              border: Border.all(color: tokens.hairline),
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.shadow.withValues(alpha: 0.64),
+                  blurRadius: 30,
+                  offset: const Offset(0, 12),
                 ),
-                child: Icon(Icons.play_arrow_rounded, color: tokens.accent, size: 18),
-              ),
-              const SizedBox(width: 11),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      current.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: tokens.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'CHANNEL ${currentIndex + 1}',
-                      style: TextStyle(
-                        color: tokens.accentCool,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.4,
-                      ),
-                    ),
-                  ],
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    borderRadius: tokens.cardRadius,
+                    color: tokens.accent.withValues(alpha: 0.14),
+                  ),
+                  child: Icon(Icons.play_arrow_rounded, color: tokens.accent, size: 18),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Icon(Icons.keyboard_double_arrow_up_rounded, color: tokens.textMuted, size: 16),
-              Icon(Icons.keyboard_double_arrow_down_rounded, color: tokens.textMuted, size: 16),
-            ],
+                const SizedBox(width: 11),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        current.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'CHANNEL ${currentIndex + 1}',
+                        style: TextStyle(
+                          color: tokens.accentCool,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Icon(Icons.keyboard_double_arrow_up_rounded, color: tokens.textMuted, size: 16),
+                Icon(Icons.keyboard_double_arrow_down_rounded, color: tokens.textMuted, size: 16),
+              ],
+            ),
           ),
         ),
       ),

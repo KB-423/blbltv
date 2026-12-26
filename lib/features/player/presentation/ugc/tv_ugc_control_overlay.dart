@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,7 @@ import 'tv_ugc_right_option_stack.dart';
 class TvUgcControlOverlay extends ConsumerStatefulWidget {
   final TvUgcPlayerData data;
   final TvUgcPlayerActions actions;
+  final ValueListenable<bool>? activeListenable;
   final String? initialFocusKey;
   final VoidCallback onProgressBarOk;
   final VoidCallback onOpenShareQr;
@@ -36,6 +38,7 @@ class TvUgcControlOverlay extends ConsumerStatefulWidget {
     super.key,
     required this.data,
     required this.actions,
+    this.activeListenable,
     this.initialFocusKey,
     required this.onProgressBarOk,
     required this.onOpenShareQr,
@@ -183,16 +186,9 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
     final groups = widget.data.cardGroups;
     final totalSections = 1 + groups.length;
 
-    return TvFocusScope(
-      stableKey: 'ugc.control.overlay',
-      modal: true,
-      capturesFocus: true,
-      child: TvBackHandler(
-        enabled: true,
-        onBack: _handleBack,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+    final content = Stack(
+      fit: StackFit.expand,
+      children: [
             // 1. 左上角纯净无装饰 Text（稿件标题 + 当前在线人数），右侧预留右上角头像与时间安全区
             Positioned(
               top: 32,
@@ -343,8 +339,38 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
               ),
             ),
           ],
+        );
+
+    final listenable = widget.activeListenable;
+    if (listenable == null) {
+      return TvFocusScope(
+        stableKey: 'ugc.control.overlay',
+        modal: true,
+        capturesFocus: true,
+        child: TvBackHandler(
+          enabled: true,
+          onBack: _handleBack,
+          child: content,
         ),
-      ),
+      );
+    }
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: listenable,
+      builder: (context, isActive, child) {
+        return TvFocusScope(
+          stableKey: 'ugc.control.overlay',
+          active: isActive,
+          modal: true,
+          capturesFocus: true,
+          child: TvBackHandler(
+            enabled: isActive,
+            onBack: _handleBack,
+            child: child!,
+          ),
+        );
+      },
+      child: content,
     );
   }
 

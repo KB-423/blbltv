@@ -112,7 +112,9 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                 initialShowControls: playerState.showControls,
                 onOverlayVisibilityChanged: (visible) {
                   // 仅同步收起状态；绝不调用 showControlsTemporarily() 启动第二个冲突定时器
-                  if (!visible && playerState.showControls) {
+                  final currentShowControls =
+                      ref.read(playerProvider(widget.bvid)).showControls;
+                  if (!visible && currentShowControls) {
                     notifier.hideControls();
                   }
                 },

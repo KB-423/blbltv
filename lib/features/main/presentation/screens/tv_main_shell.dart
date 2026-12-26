@@ -61,6 +61,20 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
   bool _handleShellUnhandledBack() {
     final displayMode = ref.read(topBarDisplayModeProvider);
     final currentPath = widget.state.matchedLocation;
+    final isHome =
+        currentPath == RoutePaths.home || currentPath == RoutePaths.initial;
+    final isPopular = currentPath == RoutePaths.popular;
+
+    // 0. 纵深防御：若首页/热门仍处于纯享播放态，优先退出纯享恢复左侧视频栏，
+    //    防止因状态不同步把焦点交给处于 Offstage 的顶栏而吞掉返回键。
+    if (isHome && ref.read(recommendPlayerProvider).isPurePlayback) {
+      ref.read(recommendPlayerProvider.notifier).exitPurePlayback();
+      return true;
+    }
+    if (isPopular && ref.read(popularPlayerProvider).isPurePlayback) {
+      ref.read(popularPlayerProvider.notifier).exitPurePlayback();
+      return true;
+    }
 
     // 1. 若顶栏当前处于隐藏或精简模式，恢复全显并交接焦点回对应分类 Tab
     if (displayMode != TopBarDisplayMode.full) {

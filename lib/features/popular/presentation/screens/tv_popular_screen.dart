@@ -237,9 +237,11 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
                   canvasFocusNode: _playerFocusNode,
                   initialShowControls: showControls,
                   onOverlayVisibilityChanged: (visible) {
-                    if (visible && !showControls) {
+                    final currentShowControls =
+                        ref.read(popularPlayerProvider).showControls;
+                    if (visible && !currentShowControls) {
                       notifier.openControls();
-                    } else if (!visible && showControls) {
+                    } else if (!visible && currentShowControls) {
                       notifier.closeControls();
                     }
                   },
@@ -306,77 +308,79 @@ class _TvPopularScreenState extends ConsumerState<TvPopularScreen> {
       key: const ValueKey('popular_channel_hud'),
       left: tokens.pageInset - 8,
       bottom: 48,
-      child: AnimatedOpacity(
-        opacity: _showChannelHUD ? 1.0 : 0.0,
-        duration: resolveTvMotion(context, tokens.motionMedium),
-        child: AnimatedContainer(
-          duration: resolveTvMotion(context, tokens.motionFast),
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 18, 11),
-          decoration: BoxDecoration(
-            color: tokens.surfaceRaised.withValues(alpha: 0.94),
-            borderRadius: tokens.panelRadius,
-            border: Border.all(color: tokens.hairline),
-            boxShadow: [
-              BoxShadow(
-                color: tokens.shadow.withValues(alpha: 0.68),
-                blurRadius: 32,
-                offset: const Offset(0, 12),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 榜单名次
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: rank <= 3 ? tokens.accent.withValues(alpha: 0.18) : tokens.glass,
-                  borderRadius: tokens.cardRadius,
+      child: IgnorePointer(
+        child: AnimatedOpacity(
+          opacity: _showChannelHUD ? 1.0 : 0.0,
+          duration: resolveTvMotion(context, tokens.motionMedium),
+          child: AnimatedContainer(
+            duration: resolveTvMotion(context, tokens.motionFast),
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 18, 11),
+            decoration: BoxDecoration(
+              color: tokens.surfaceRaised.withValues(alpha: 0.94),
+              borderRadius: tokens.panelRadius,
+              border: Border.all(color: tokens.hairline),
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.shadow.withValues(alpha: 0.68),
+                  blurRadius: 32,
+                  offset: const Offset(0, 12),
                 ),
-                child: Text(
-                  'TOP $rank',
-                  style: TextStyle(
-                    color: rank <= 3 ? tokens.accent : tokens.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 榜单名次
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: rank <= 3 ? tokens.accent.withValues(alpha: 0.18) : tokens.glass,
+                    borderRadius: tokens.cardRadius,
+                  ),
+                  child: Text(
+                    'TOP $rank',
+                    style: TextStyle(
+                      color: rank <= 3 ? tokens.accent : tokens.textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              // 播放状态图标
-              Icon(
-                isPlaying ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                size: 20,
-                color: tokens.textSecondary,
-              ),
-              const SizedBox(width: 8),
-              // 视频标题与 UP 主
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      current.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: tokens.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${(current.owner?.name.isNotEmpty == true ? current.owner!.name : "UP主")} · ${Formatters.formatCount(current.stat?.view)}播放',
-                      style: TextStyle(color: tokens.textSecondary, fontSize: 12),
-                    ),
-                  ],
+                const SizedBox(width: 12),
+                // 播放状态图标
+                Icon(
+                  isPlaying ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  size: 20,
+                  color: tokens.textSecondary,
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                // 视频标题与 UP 主
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        current.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${(current.owner?.name.isNotEmpty == true ? current.owner!.name : "UP主")} · ${Formatters.formatCount(current.stat?.view)}播放',
+                        style: TextStyle(color: tokens.textSecondary, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
