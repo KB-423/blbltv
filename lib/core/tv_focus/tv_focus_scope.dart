@@ -197,6 +197,20 @@ class TvFocusScopeRuntimeRegistration {
 }
 
 /// 跟随 Flutter [ModalRoute] 当前状态自动启停的路由 Scope。
+/// 检查当前路由及外层 [TvRouteFocusScope]（含嵌套 `ShellRoute`）是否均处于栈顶活跃态。
+///
+/// 当 `listen == true` 时在当前 [BuildContext] 上注册 `InheritedWidget` 依赖，
+/// 外层路由被覆盖或恢复时会自动触发 `didChangeDependencies`。
+bool isTvRouteCurrentInHierarchy(BuildContext context, {bool listen = true}) {
+  final nearestCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+  final routeScopeCurrent = TvRouteFocusScope.isCurrentOf(
+    context,
+    listen: listen,
+  );
+  return nearestCurrent && routeScopeCurrent;
+}
+
+/// 路由级焦点作用域。
 ///
 /// Shell 被根播放器覆盖时，Shell Scope 自动失活；根播放器出栈后恢复。
 class TvRouteFocusScope extends StatefulWidget {
@@ -209,12 +223,12 @@ class TvRouteFocusScope extends StatefulWidget {
     required this.child,
   });
 
-  /// 订阅外层（含嵌套 `ShellRoute`）路由是否处于栈顶活跃态。
-  static bool isCurrentOf(BuildContext context) {
-    return context
-            .dependOnInheritedWidgetOfExactType<_TvRouteActiveInherited>()
-            ?.active ??
-        true;
+  /// 订阅或读取外层（含嵌套 `ShellRoute`）路由是否处于栈顶活跃态。
+  static bool isCurrentOf(BuildContext context, {bool listen = true}) {
+    final inherited = listen
+        ? context.dependOnInheritedWidgetOfExactType<_TvRouteActiveInherited>()
+        : context.getInheritedWidgetOfExactType<_TvRouteActiveInherited>();
+    return inherited?.active ?? true;
   }
 
   @override

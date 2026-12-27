@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../tv_focus/tv_focus.dart';
+import 'tv_overscan_clip.dart';
 import '../../utils/tv_center_locked_scroll.dart';
 
 typedef TvLazyItemBuilder = Widget Function(BuildContext context, int index);
@@ -251,12 +252,8 @@ class TvLazyColumn extends StatelessWidget {
       // 横向预留 48px、底部预留 24px；顶部按 (spacing - contentPadding.top) 自动外扩，
       // 既让首行辉光自由向上溢出，又确保滚走的上一行被完全裁切不露头。
       final topOverscan = (spacing - contentPadding.top).clamp(0.0, 24.0);
-      list = ClipRect(
-        clipper: _TvVerticalOnlyClipper(
-          horizontalOverscan: 48.0,
-          topOverscan: topOverscan,
-          bottomOverscan: 24.0,
-        ),
+      list = TvOverscanClip(
+        topOverscan: topOverscan,
         child: list,
       );
     }
@@ -504,12 +501,8 @@ class TvLazyVerticalGrid extends StatelessWidget {
       grid = _TvTopFadeEdge(fadeExtent: topFadeExtent, child: grid);
     } else if (focusAlignment == TvLazyFocusAlignment.start) {
       final topOverscan = (mainAxisSpacing - contentPadding.top).clamp(0.0, 24.0);
-      grid = ClipRect(
-        clipper: _TvVerticalOnlyClipper(
-          horizontalOverscan: 48.0,
-          topOverscan: topOverscan,
-          bottomOverscan: 24.0,
-        ),
+      grid = TvOverscanClip(
+        topOverscan: topOverscan,
         child: grid,
       );
     }
@@ -531,35 +524,6 @@ class TvLazyVerticalGrid extends StatelessWidget {
           state.scrollToItem(index ~/ crossAxisCount, animate: false),
       child: grid,
     );
-  }
-}
-
-class _TvVerticalOnlyClipper extends CustomClipper<Rect> {
-  final double horizontalOverscan;
-  final double topOverscan;
-  final double bottomOverscan;
-
-  const _TvVerticalOnlyClipper({
-    this.horizontalOverscan = 48.0,
-    this.topOverscan = 0.0,
-    this.bottomOverscan = 24.0,
-  });
-
-  @override
-  Rect getClip(Size size) {
-    return Rect.fromLTRB(
-      -horizontalOverscan,
-      -topOverscan,
-      size.width + horizontalOverscan,
-      size.height + bottomOverscan,
-    );
-  }
-
-  @override
-  bool shouldReclip(_TvVerticalOnlyClipper oldClipper) {
-    return oldClipper.horizontalOverscan != horizontalOverscan ||
-        oldClipper.topOverscan != topOverscan ||
-        oldClipper.bottomOverscan != bottomOverscan;
   }
 }
 

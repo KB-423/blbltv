@@ -74,7 +74,6 @@ class TvUgcPlayer extends ConsumerStatefulWidget {
 class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
   FocusNode? _ownedCanvasFocusNode;
   late final TvPlayerOverlayController _overlay;
-  late final ValueNotifier<bool> _controlsActiveNotifier;
   late final ValueNotifier<TvUgcPlayerData> _dataNotifier;
   Route<void>? _activeModalRoute;
   bool _suppressRestoreControlsOnRoutePop = false;
@@ -128,7 +127,6 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
           : 'ugc:default',
       initialControlsVisible: widget.initialShowControls,
       onStateChanged: () {
-        _controlsActiveNotifier.value = _isControlsOverlayShown;
         if (mounted) {
           setState(() {});
         }
@@ -137,8 +135,6 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
           widget.onOverlayVisibilityChanged?.call(visible),
       onAutoHide: _requestCanvasFocusNextFrame,
     );
-    _controlsActiveNotifier = ValueNotifier<bool>(_isControlsOverlayShown);
-    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     FocusManager.instance.addListener(_handleOverlayFocusActivity);
     if (_overlay.controlsVisible) {
       _overlay.resetAutoHideTimer(isPlaying: widget.data.isPlaying);
@@ -163,7 +159,6 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       });
     }
     if (oldWidget.active != widget.active) {
-      _controlsActiveNotifier.value = _isControlsOverlayShown;
       _syncGlobalOverlay();
     }
     if (oldWidget.data.bvid != widget.data.bvid) {
@@ -180,7 +175,6 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       } else if (_overlay.controlsVisible && widget.data.isPlaying) {
         _overlay.resetAutoHideTimer(isPlaying: true);
       }
-      _controlsActiveNotifier.value = _isControlsOverlayShown;
     } else if (oldWidget.data.isPlaying != widget.data.isPlaying) {
       _overlay.handlePlayingChanged(
         wasPlaying: oldWidget.data.isPlaying,
@@ -194,12 +188,10 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     FocusManager.instance.removeListener(_handleOverlayFocusActivity);
     _endSpeedBoost(restore: false);
     _dismissActiveModalRoute(restoreControls: false);
     _overlay.dispose();
-    _controlsActiveNotifier.dispose();
     _dataNotifier.dispose();
     _ownedCanvasFocusNode?.dispose();
     super.dispose();
@@ -247,10 +239,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     }
   }
 
-  bool _handleHardwareKey(KeyEvent event) {
-    if (!mounted || !widget.active) return false;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-
+  bool _handleKeyEvent(KeyEvent event) {
     // 纯享无浮层播放时：长按 OK 触发 2x>> 倍速，松开恢复原倍速
     if (!_hasAnyOverlay && _isOkKey(event.logicalKey)) {
       if (event is KeyDownEvent && widget.data.isPlaying) {
@@ -555,7 +544,10 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     _latestResolvedActions = actions;
     _syncDataNotifier(data);
 
-    return Stack(
+    return TvKeyScope(
+      enabled: widget.active,
+      onKeyEvent: _handleKeyEvent,
+      child: Stack(
       fit: StackFit.expand,
       children: [
         // 1. 视频画面与画布焦点（独立路由时渲染 TvVideoViewport + 弹幕；嵌入态透传底层画面）
@@ -624,17 +616,18 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
             child: TvErrorView(error: data.error!, onRetry: widget.actions.onRetry ?? () {}),
           ),
 
-        // 5. 底部两段式控制浮层（右侧栈或扫码弹窗开启时自动隐藏）
+        // 5. 底部两段式控制浮层（右侧栈或扫码弹窗开启时自动隐藏，退场第 0 帧即释放焦点域与返回栈）
         if (widget.active)
-          TvAnimatedOverlaySwitcher(
-            visible: _overlay.controlsVisible && _activeRightSheet == null && !_showShareQr,
+          TvOverlaySurface(
+            visible: _isControlsOverlayShown,
+            scopeKey: 'ugc.control.overlay',
             debugKey: 'ugc.controls.switcher',
             duration: tokens.motionFast,
             slideOffset: const Offset(0, 0.03),
             child: TvUgcControlOverlay(
+              manageOverlayScope: false,
               data: data,
               actions: actions,
-              activeListenable: _controlsActiveNotifier,
               initialFocusKey: _overlay.returnFocusKey,
               onProgressBarOk: _handleProgressBarOk,
               onOpenShareQr: _openShareQr,
@@ -651,7 +644,9 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
             left: 0,
             right: 0,
             bottom: 92,
-            child: IgnorePointer(
+            child: TvPassiveOverlay(
+              visible: true,
+              duration: tokens.motionFast,
               child: Center(
                 child: Text(
                   '2x>>',
@@ -673,6 +668,7 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
             ),
           ),
       ],
+      ),
     );
   }
 }

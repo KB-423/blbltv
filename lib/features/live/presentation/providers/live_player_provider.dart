@@ -13,7 +13,6 @@ import 'live_player_state.dart';
 class LivePlayerNotifier extends Notifier<LivePlayerState> {
   final int roomId;
 
-  Timer? _hideControlsTimer;
   Timer? _failoverTimer;
   bool _isDisposed = false;
   List<String> _candidateUrls = const [];
@@ -73,7 +72,6 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
     if (_isDisposed) return;
     _isDisposed = true;
 
-    _hideControlsTimer?.cancel();
     _failoverTimer?.cancel();
     _cancelSubscriptions();
 
@@ -224,7 +222,6 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
           isLoading: false,
           error: null,
         );
-        _resetHideControlsTimer();
       }
     } catch (e) {
       if (_isDisposed) return;
@@ -235,7 +232,6 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
 
   void togglePlay() {
     _kernel.togglePlayFor(_ownerId);
-    _resetHideControlsTimer();
   }
 
   void toggleControls() {
@@ -248,22 +244,10 @@ class LivePlayerNotifier extends Notifier<LivePlayerState> {
 
   void showControlsTemporarily() {
     state = state.copyWith(showControls: true);
-    _resetHideControlsTimer();
   }
 
   void hideControls() {
-    _hideControlsTimer?.cancel();
     state = state.copyWith(showControls: false);
-  }
-
-  void _resetHideControlsTimer() {
-    _hideControlsTimer?.cancel();
-    if (!state.showControls) return;
-    _hideControlsTimer = Timer(const Duration(seconds: 5), () {
-      if (!_isDisposed && ref.mounted && state.showControls) {
-        state = state.copyWith(showControls: false);
-      }
-    });
   }
 
   Future<void> retry() async {

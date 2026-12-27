@@ -18,7 +18,6 @@ import 'bangumi_player_state.dart';
 class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
   final int seasonId;
 
-  Timer? _hideControlsTimer;
   Timer? _heartbeatTimer;
   Timer? _purchasePollTimer;
   bool _isPollingPurchase = false;
@@ -143,7 +142,6 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
     reportHistoryHeartbeat();
     _isDisposed = true;
 
-    _hideControlsTimer?.cancel();
     _heartbeatTimer?.cancel();
     _stopPurchasePolling();
     _cancelSubscriptions();
@@ -463,7 +461,6 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
           currentQn: targetQn,
           error: null,
         );
-        _resetHideControlsTimer();
 
         reportHistoryHeartbeat();
         _heartbeatTimer = Timer.periodic(const Duration(seconds: 15), (_) {
@@ -509,7 +506,6 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
   /// 打开官方扫码购买弹窗并开始轮询购买状态
   void openPurchaseDialog({bool triggeredByPreviewEnd = false}) {
     if (_isDisposed || !ref.mounted) return;
-    _hideControlsTimer?.cancel();
     if (currentPosition > Duration.zero) {
       _previewResumePosition = currentPosition;
     }
@@ -723,12 +719,10 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
 
   void togglePlay() {
     _kernel.togglePlayFor(_ownerId);
-    _resetHideControlsTimer();
   }
 
   void seekTo(Duration target) {
     _kernel.seekToFor(_ownerId, target);
-    _resetHideControlsTimer();
   }
 
   void seekForward({int seconds = 10}) {
@@ -750,11 +744,9 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
 
   void showControlsTemporarily() {
     state = state.copyWith(showControls: true);
-    _resetHideControlsTimer();
   }
 
   void hideControls() {
-    _hideControlsTimer?.cancel();
     state = state.copyWith(
       showControls: false,
       showQualityPanel: false,
@@ -762,19 +754,7 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
     );
   }
 
-  void _resetHideControlsTimer() {
-    _hideControlsTimer?.cancel();
-    if (!state.showQualityPanel && !state.showEpisodeDrawer) {
-      _hideControlsTimer = Timer(const Duration(seconds: 5), () {
-        if (!_isDisposed && ref.mounted && state.showControls) {
-          state = state.copyWith(showControls: false);
-        }
-      });
-    }
-  }
-
   void openEpisodeDrawer() {
-    _hideControlsTimer?.cancel();
     state = state.copyWith(
       showEpisodeDrawer: true,
       showQualityPanel: false,
@@ -784,11 +764,9 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
 
   void closeEpisodeDrawer() {
     state = state.copyWith(showEpisodeDrawer: false);
-    _resetHideControlsTimer();
   }
 
   void openQualityPanel() {
-    _hideControlsTimer?.cancel();
     state = state.copyWith(
       showQualityPanel: true,
       showEpisodeDrawer: false,
@@ -798,7 +776,6 @@ class BangumiPlayerNotifier extends Notifier<BangumiPlayerState> {
 
   void closeQualityPanel() {
     state = state.copyWith(showQualityPanel: false);
-    _resetHideControlsTimer();
   }
 
   Future<void> retry() async {

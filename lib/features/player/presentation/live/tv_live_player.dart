@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../core/player/player_overlay_state.dart';
 import '../../../../core/player/tv_player_overlay_controller.dart';
@@ -73,7 +72,6 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   final FocusNode _firstControlNode = FocusNode(debugLabel: 'LiveFirstControl');
 
   late final TvPlayerOverlayController _overlay;
-  late final ValueNotifier<bool> _controlsActiveNotifier;
   TvModalOverlayRoute<void>? _activeModalRoute;
 
   bool get _isControlsOverlayShown =>
@@ -125,7 +123,6 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
     _overlay = TvPlayerOverlayController(
       ownerId: 'live:${widget.roomId}',
       onStateChanged: () {
-        _controlsActiveNotifier.value = _isControlsOverlayShown;
         if (mounted) {
           setState(() {});
         }
@@ -134,8 +131,6 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
           widget.onOverlayVisibilityChanged?.call(visible),
       onAutoHide: _requestCanvasFocusNextFrame,
     );
-    _controlsActiveNotifier = ValueNotifier<bool>(_isControlsOverlayShown);
-    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     FocusManager.instance.addListener(_handleOverlayFocusActivity);
   }
 
@@ -158,11 +153,9 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     FocusManager.instance.removeListener(_handleOverlayFocusActivity);
     _dismissActiveModalRoute();
     _overlay.dispose();
-    _controlsActiveNotifier.dispose();
     _firstControlNode.dispose();
     _ownedCanvasNode?.dispose();
     super.dispose();
@@ -186,8 +179,7 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
     }
   }
 
-  bool _handleHardwareKey(KeyEvent event) {
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+  bool _handleKeyEvent(KeyEvent event) {
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.contextMenu ||
             event.logicalKey == LogicalKeyboardKey.keyF)) {
@@ -234,19 +226,9 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
     _requestCanvasFocusNextFrame();
   }
 
-  Future<void> _openModalOverlay({
-    required String scopeKey,
-    required WidgetBuilder builder,
-  }) async {
+  Future<void> _pushModalRoute(TvModalOverlayRoute<void> route) async {
     if (_overlay.modalVisible || !mounted) return;
     _overlay.openModal(returnFocusKey: TvFocusRuntime.current?.currentTargetKey);
-
-    final route = TvModalOverlayRoute<void>(
-      scopeKey: scopeKey,
-      settings: RouteSettings(name: scopeKey),
-      overlayBarrierColor: Colors.transparent,
-      builder: builder,
-    );
     _activeModalRoute = route;
     await Navigator.of(context, rootNavigator: false).push<void>(route);
     if (identical(_activeModalRoute, route)) {
@@ -263,157 +245,82 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
   }
 
   void _openDetail() {
-    _openModalOverlay(
+    late final TvModalOverlayRoute<void> route;
+    void close() {
+      if (route.isActive) {
+        route.navigator?.pop();
+      }
+    }
+
+    route = TvRightSheetRoute.single(
       scopeKey: 'live.right.detail',
-      builder: (modalContext) {
-        final modalTokens = TvDesignSystem.of(modalContext);
-        void close() => Navigator.of(modalContext).maybePop();
-        return Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 40),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Container(
-                  width: 300,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: modalTokens.surfaceRaised.withValues(alpha: 0.88),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        widget.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: modalTokens.textPrimary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '主播：${widget.uname.isNotEmpty ? widget.uname : "未知"}',
-                        style: TextStyle(color: modalTokens.textSecondary, fontSize: 12.5),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '房间号：${widget.roomId}',
-                        style: TextStyle(color: modalTokens.textMuted, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _LiveRightCloseButton(onSelect: close),
-              ],
-            ),
-          ),
-        );
-      },
+      onClose: close,
+      builder: (_, entryFocusNode) => TvRightInfoCard(
+        groupKey: 'live.detail.group',
+        title: widget.title,
+        metadataLines: [
+          '主播：${widget.uname.isNotEmpty ? widget.uname : "未知"}',
+          '房间号：${widget.roomId}',
+        ],
+        closeStableKey: 'live.right.close',
+        closeLabel: '关闭',
+        entryFocusNode: entryFocusNode,
+        onClose: close,
+      ),
     );
+    _pushModalRoute(route);
   }
 
   void _openQualitySheet() {
     if (widget.qualities.isEmpty || widget.onSelectQuality == null) return;
-    final hasActiveQuality = widget.qualities.any(
-      (q) => q.qn == widget.currentQn,
-    );
-    _openModalOverlay(
+    late final TvModalOverlayRoute<void> route;
+    void close() {
+      if (route.isActive) {
+        route.navigator?.pop();
+      }
+    }
+
+    route = TvRightSheetRoute.single(
       scopeKey: 'live.right.quality',
-      builder: (modalContext) {
-        void close() => Navigator.of(modalContext).maybePop();
-        return Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 40),
-            child: TvFocusGroup(
-              stableKey: 'live.quality.list',
-              horizontalEdge: TvEdgeBehavior.stop,
-              verticalEdge: TvEdgeBehavior.stop,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < widget.qualities.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 6),
-                    _LiveOptionRow(
-                      stableKey: 'live.qn.${widget.qualities[i].qn}',
-                      label: widget.qualities[i].label,
-                      selected: widget.qualities[i].qn == widget.currentQn,
-                      autofocus: hasActiveQuality
-                          ? widget.qualities[i].qn == widget.currentQn
-                          : i == 0,
-                      onSelect: () {
-                        widget.onSelectQuality?.call(widget.qualities[i].qn);
-                        close();
-                      },
-                    ),
-                  ],
-                ],
-              ),
+      onClose: close,
+      builder: (_, entryFocusNode) => TvRightOptionList(
+        groupKey: 'live.quality.list',
+        tileWidth: 248,
+        spacing: 6,
+        entryFocusNode: entryFocusNode,
+        items: [
+          for (final q in widget.qualities)
+            TvRightOptionItem(
+              stableKey: 'live.qn.${q.qn}',
+              label: q.label,
+              selected: q.qn == widget.currentQn,
+              onSelect: () {
+                widget.onSelectQuality?.call(q.qn);
+                close();
+              },
             ),
-          ),
-        );
-      },
+        ],
+      ),
     );
+    _pushModalRoute(route);
   }
 
   void _openShareQr() {
-    _openModalOverlay(
+    late final TvModalOverlayRoute<void> route;
+    void close() {
+      if (route.isActive) {
+        route.navigator?.pop();
+      }
+    }
+
+    route = TvQrDialog.buildRoute(
       scopeKey: 'live.share.qr',
-      builder: (modalContext) {
-        final modalTokens = TvDesignSystem.of(modalContext);
-        void close() => Navigator.of(modalContext).maybePop();
-        return ColoredBox(
-          color: modalTokens.shadow.withValues(alpha: 0.62),
-          child: Center(
-            child: Container(
-              width: 320,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: modalTokens.surfaceRaised.withValues(alpha: 0.94),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '手机扫码观看直播',
-                    style: TextStyle(
-                      color: modalTokens.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: modalTokens.focusFill,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: QrImageView(
-                      data: 'https://live.bilibili.com/${widget.roomId}',
-                      version: QrVersions.auto,
-                      size: 168,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _LiveRightCloseButton(onSelect: close),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      title: '手机扫码观看直播',
+      qrData: 'https://live.bilibili.com/${widget.roomId}',
+      closeStableKey: 'live.right.close',
+      onClose: close,
     );
+    _pushModalRoute(route);
   }
 
   void _resetAutoHideTimer() {
@@ -429,7 +336,9 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
     ];
     final subtitleText = subtitleParts.join(' · ');
 
-    return Stack(
+    return TvKeyScope(
+      onKeyEvent: _handleKeyEvent,
+      child: Stack(
       fit: StackFit.expand,
       children: [
         // 0. 起播前深色底板，避免路由切入与首帧渲染间隙出现白屏闪烁
@@ -482,28 +391,15 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
             child: TvErrorView(error: widget.error!, onRetry: widget.onRetry),
           ),
 
-        // 4. 极简通透直播控制浮层（无灰底、无外层容器）
-        TvAnimatedOverlaySwitcher(
-          visible: _overlay.controlsVisible && !_overlay.modalVisible,
+        // 4. 极简通透直播控制浮层（无灰底、无外层容器；退场第 0 帧即失活焦点域与返回栈）
+        TvOverlaySurface(
+          visible: _isControlsOverlayShown,
+          scopeKey: 'live.control.overlay',
           debugKey: 'live.controls.overlay',
           duration: tokens.motionFast,
           slideOffset: const Offset(0, 0.03),
-          child: ValueListenableBuilder<bool>(
-            valueListenable: _controlsActiveNotifier,
-            builder: (context, isActive, child) {
-              return TvFocusScope(
-                stableKey: 'live.control.overlay',
-                active: isActive,
-                modal: true,
-                capturesFocus: true,
-                child: TvBackHandler(
-                  enabled: isActive,
-                  onBack: _closeAllOverlays,
-                  child: child!,
-                ),
-              );
-            },
-            child: Stack(
+          onBack: _closeAllOverlays,
+          child: Stack(
               fit: StackFit.expand,
               children: [
                   Positioned(
@@ -649,8 +545,8 @@ class _TvLivePlayerState extends State<TvLivePlayer> {
                 ],
               ),
             ),
-          ),
       ],
+      ),
     );
   }
 }
@@ -713,106 +609,6 @@ class _LivePillButton extends StatelessWidget {
                   ),
                 ],
               ],
-            ),
-          ),
-        );
-      },
-      child: const SizedBox.shrink(),
-    );
-  }
-}
-
-class _LiveOptionRow extends StatelessWidget {
-  final String stableKey;
-  final String label;
-  final bool selected;
-  final bool autofocus;
-  final VoidCallback onSelect;
-
-  const _LiveOptionRow({
-    required this.stableKey,
-    required this.label,
-    required this.selected,
-    required this.autofocus,
-    required this.onSelect,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = TvDesignSystem.of(context);
-    return TvFocusable(
-      stableKey: stableKey,
-      autofocus: autofocus,
-      enableEffects: false,
-      onSelect: onSelect,
-      builder: (context, focused, _) {
-        return Container(
-          width: 248,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: focused
-                ? tokens.focusFill
-                : tokens.surfaceRaised.withValues(alpha: 0.88),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: focused
-                        ? tokens.canvas
-                        : (selected ? tokens.accent : tokens.textPrimary),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (selected)
-                Icon(
-                  Icons.check_rounded,
-                  size: 18,
-                  color: focused ? tokens.canvas : tokens.accent,
-                ),
-            ],
-          ),
-        );
-      },
-      child: const SizedBox.shrink(),
-    );
-  }
-}
-
-class _LiveRightCloseButton extends StatelessWidget {
-  final VoidCallback onSelect;
-
-  const _LiveRightCloseButton({required this.onSelect});
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = TvDesignSystem.of(context);
-    return TvFocusable(
-      stableKey: 'live.right.close',
-      autofocus: true,
-      enableEffects: false,
-      onSelect: onSelect,
-      builder: (context, focused, _) {
-        return Container(
-          width: 248,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: focused
-                ? tokens.focusFill
-                : tokens.surfaceRaised.withValues(alpha: 0.88),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            '关闭',
-            style: TextStyle(
-              color: focused ? tokens.canvas : tokens.textPrimary,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
             ),
           ),
         );

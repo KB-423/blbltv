@@ -132,17 +132,27 @@ class _TvMainShellState extends ConsumerState<TvMainShell> {
 
     // 1. 推荐主页：挂载推荐租户全屏视频视窗
     if (isHome) {
-      final showRailScrim = ref.watch(
-        recommendPlayerProvider.select((state) => !state.isPurePlayback && !state.showControls),
+      final hasOverlay = ref.watch(
+        playerOverlayProvider.select((s) => s.hasAnyOverlay),
       );
+      final showRailScrim = ref.watch(
+        recommendPlayerProvider.select(
+          (state) => !state.isPurePlayback && !state.showControls,
+        ),
+      ) && !hasOverlay;
       return GlobalTvVideoSurface(expectedOwnerId: 'recommend', showScrim: showRailScrim);
     }
 
     // 2. 热门视频流页：挂载热门租户全屏视频视窗
     if (isPopular) {
-      final showRailScrim = ref.watch(
-        popularPlayerProvider.select((state) => !state.isPurePlayback && !state.showControls),
+      final hasOverlay = ref.watch(
+        playerOverlayProvider.select((s) => s.hasAnyOverlay),
       );
+      final showRailScrim = ref.watch(
+        popularPlayerProvider.select(
+          (state) => !state.isPurePlayback && !state.showControls,
+        ),
+      ) && !hasOverlay;
       return GlobalTvVideoSurface(expectedOwnerId: 'popular', showScrim: showRailScrim);
     }
 

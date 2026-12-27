@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +25,7 @@ import 'tv_ugc_right_option_stack.dart';
 class TvUgcControlOverlay extends ConsumerStatefulWidget {
   final TvUgcPlayerData data;
   final TvUgcPlayerActions actions;
-  final ValueListenable<bool>? activeListenable;
+  final bool manageOverlayScope;
   final String? initialFocusKey;
   final VoidCallback onProgressBarOk;
   final VoidCallback onOpenShareQr;
@@ -38,7 +37,7 @@ class TvUgcControlOverlay extends ConsumerStatefulWidget {
     super.key,
     required this.data,
     required this.actions,
-    this.activeListenable,
+    this.manageOverlayScope = true,
     this.initialFocusKey,
     required this.onProgressBarOk,
     required this.onOpenShareQr,
@@ -341,36 +340,24 @@ class _TvUgcControlOverlayState extends ConsumerState<TvUgcControlOverlay> {
           ],
         );
 
-    final listenable = widget.activeListenable;
-    if (listenable == null) {
-      return TvFocusScope(
-        stableKey: 'ugc.control.overlay',
-        modal: true,
-        capturesFocus: true,
-        child: TvBackHandler(
-          enabled: true,
-          onBack: _handleBack,
-          child: content,
-        ),
+    if (!widget.manageOverlayScope) {
+      final isActive = TvOverlaySurface.isActiveOf(context);
+      return TvBackHandler(
+        enabled: isActive,
+        onBack: _handleBack,
+        child: content,
       );
     }
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: listenable,
-      builder: (context, isActive, child) {
-        return TvFocusScope(
-          stableKey: 'ugc.control.overlay',
-          active: isActive,
-          modal: true,
-          capturesFocus: true,
-          child: TvBackHandler(
-            enabled: isActive,
-            onBack: _handleBack,
-            child: child!,
-          ),
-        );
-      },
-      child: content,
+    return TvFocusScope(
+      stableKey: 'ugc.control.overlay',
+      modal: true,
+      capturesFocus: true,
+      child: TvBackHandler(
+        enabled: true,
+        onBack: _handleBack,
+        child: content,
+      ),
     );
   }
 
@@ -841,7 +828,7 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
   void initState() {
     super.initState();
     _awaitingInitialFocus = widget.expectInitialFocus;
-    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    widget.focusNode.addListener(_onFocusChanged);
     if (_awaitingInitialFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _awaitingInitialFocus) {
@@ -852,11 +839,26 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
   }
 
   @override
+  void didUpdateWidget(_UgcProgressBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.focusNode, widget.focusNode)) {
+      oldWidget.focusNode.removeListener(_onFocusChanged);
+      widget.focusNode.addListener(_onFocusChanged);
+    }
+  }
+
+  @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+    widget.focusNode.removeListener(_onFocusChanged);
     _cancelHoldTimers();
     _commitTimer?.cancel();
     super.dispose();
+  }
+
+  void _onFocusChanged() {
+    if (!widget.focusNode.hasPrimaryFocus && _heldDirectionKey != null) {
+      _cancelHoldTimers();
+    }
   }
 
   void _cancelHoldTimers() {
@@ -867,8 +869,8 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
     _heldDirectionKey = null;
   }
 
-  bool _handleHardwareKey(KeyEvent event) {
-    if (!mounted || !widget.focusNode.hasPrimaryFocus) {
+  bool _handleKeyEvent(KeyEvent event) {
+    if (!widget.focusNode.hasPrimaryFocus) {
       if (_heldDirectionKey != null) {
         _cancelHoldTimers();
       }
@@ -1002,7 +1004,9 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
     final totalMs = widget.duration.inMilliseconds;
     final progress = totalMs > 0 ? (displayPos.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0;
 
-    return TvFocusable(
+    return TvKeyScope(
+      onKeyEvent: _handleKeyEvent,
+      child: TvFocusable(
       stableKey: 'ugc.progress.bar',
       focusNode: widget.focusNode,
       autofocus: true,
@@ -1090,6 +1094,7 @@ class _UgcProgressBarState extends State<_UgcProgressBar> {
         );
       },
       child: const SizedBox.shrink(),
+      ),
     );
   }
 }

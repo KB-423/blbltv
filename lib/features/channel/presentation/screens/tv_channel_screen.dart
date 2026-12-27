@@ -183,17 +183,11 @@ class _TvChannelScreenState extends ConsumerState<TvChannelScreen> {
             tokens.pageInset - 8,
             24,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ================= 左侧：细分频道导轨面板 =================
-              _buildLeftChannelsPanel(channelState, notifier),
-
-              const SizedBox(width: 24),
-
-              // ================= 右侧：细分频道视频选择卡片网格 =================
-              Expanded(child: _buildRightVideoGrid(channelState, notifier)),
-            ],
+          child: TvSplitFocusLayout(
+            leftWidth: 254,
+            gap: 24,
+            left: _buildLeftChannelsPanel(channelState, notifier),
+            right: _buildRightVideoGrid(channelState, notifier),
           ),
         ),
       ),

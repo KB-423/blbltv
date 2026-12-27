@@ -6,3 +6,4 @@ export 'tv_material_surface.dart';
 export 'tv_material_tab.dart';
 export 'tv_material_text.dart';
 export 'tv_material_theme.dart';
+export 'tv_right_sheet.dart';

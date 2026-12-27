@@ -7,6 +7,7 @@ import '../../../../core/danmaku/tv_danmaku_overlay.dart';
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/player/playback_session.dart';
 import '../../../../core/theme/tv_design_system.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../widgets/tv_image.dart';
 import '../../../../widgets/tv_video_viewport.dart';
 
@@ -76,8 +77,8 @@ class GlobalTvVideoSurface extends ConsumerWidget {
 
         // 2. 顶层冻结快照 / 封面预览平滑过渡层 (0ms 黑屏与降级兜底)
         Positioned.fill(
-          child: AnimatedOpacity(
-            opacity: isLiveVideoReady ? 0.0 : 1.0,
+          child: TvPassiveOverlay(
+            visible: !isLiveVideoReady,
             duration: const Duration(milliseconds: 280),
             curve: Curves.easeOutCubic,
             child: _buildSnapshotOrCover(
@@ -89,24 +90,22 @@ class GlobalTvVideoSurface extends ConsumerWidget {
           ),
         ),
         Positioned.fill(
-          child: IgnorePointer(
-            child: AnimatedOpacity(
-              key: const ValueKey('global.video.surface.scrim'),
-              opacity: showScrim ? 1.0 : 0.0,
-              duration: resolveTvMotion(context, tokens.motionSlow),
-              curve: tokens.exitCurve,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: AlignmentDirectional.centerStart,
-                    end: AlignmentDirectional.centerEnd,
-                    colors: [
-                      tokens.canvas.withValues(alpha: 0.68),
-                      tokens.canvas.withValues(alpha: 0.18),
-                      Colors.transparent,
-                    ],
-                    stops: const [0.0, 0.38, 0.72],
-                  ),
+          child: TvPassiveOverlay(
+            key: const ValueKey('global.video.surface.scrim'),
+            visible: showScrim,
+            duration: tokens.motionSlow,
+            curve: tokens.exitCurve,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.centerStart,
+                  end: AlignmentDirectional.centerEnd,
+                  colors: [
+                    tokens.canvas.withValues(alpha: 0.68),
+                    tokens.canvas.withValues(alpha: 0.18),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.38, 0.72],
                 ),
               ),
             ),

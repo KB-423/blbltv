@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_status_view.dart';
 import '../providers/home_provider.dart';
@@ -42,7 +43,6 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(recommendPlayerProvider.notifier).resumePlayback();
@@ -50,8 +50,7 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
     });
   }
 
-  bool _handleHardwareKey(KeyEvent event) {
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+  bool _handleKeyEvent(KeyEvent event) {
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.contextMenu ||
             event.logicalKey == LogicalKeyboardKey.keyF)) {
@@ -74,7 +73,6 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
     _channelHudTimer?.cancel();
     _playerFocusNode.dispose();
     // 离开页面时延后一拍停止播放，避免在组件卸载阶段修改 Riverpod 状态。
@@ -229,10 +227,12 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
 
     final isRailVisible = !isPurePlayback && !showControls;
 
-    return TvBackHandler(
-      enabled: isPurePlayback && !showControls,
-      onBack: notifier.exitPurePlayback,
-      child: Scaffold(
+    return TvKeyScope(
+      onKeyEvent: _handleKeyEvent,
+      child: TvBackHandler(
+        enabled: isPurePlayback && !showControls,
+        onBack: notifier.exitPurePlayback,
+        child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(
           fit: StackFit.expand,
@@ -297,6 +297,7 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -314,11 +315,10 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
       key: const ValueKey('home_channel_hud'),
       left: tokens.pageInset,
       bottom: 48,
-      child: IgnorePointer(
-        child: AnimatedOpacity(
-          opacity: _showChannelHUD ? 1.0 : 0.0,
-          duration: resolveTvMotion(context, tokens.motionMedium),
-          child: AnimatedContainer(
+      child: TvPassiveOverlay(
+        visible: _showChannelHUD,
+        duration: tokens.motionMedium,
+        child: AnimatedContainer(
             duration: resolveTvMotion(context, tokens.motionFast),
             padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 18, 10),
             decoration: BoxDecoration(
@@ -382,7 +382,6 @@ class _TvHomeScreenState extends ConsumerState<TvHomeScreen> {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

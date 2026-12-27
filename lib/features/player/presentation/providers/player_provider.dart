@@ -18,7 +18,6 @@ import 'player_state.dart';
 /// TV 播放器控制器与状态管理 (绑定全局唯一播放器内核，自身记录独立播放状态)
 class PlayerNotifier extends Notifier<PlayerState> {
   final String bvid;
-  Timer? _hideControlsTimer;
   Timer? _saveHistoryTimer;
   Timer? _heartbeatTimer;
 
@@ -168,7 +167,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
     _isDisposed = true;
 
-    _hideControlsTimer?.cancel();
     _saveHistoryTimer?.cancel();
     _heartbeatTimer?.cancel();
     _cancelSubscriptions();
@@ -384,8 +382,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
       if (!_isDisposed) {
         state = state.copyWith(isLoading: false, isPlaying: true, error: null);
 
-        _resetHideControlsTimer();
-
         _saveHistoryTimer = Timer.periodic(const Duration(seconds: 5), (_) {
           if (!_isDisposed) {
             saveCurrentProgress();
@@ -411,7 +407,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
   void togglePlay() {
     if (_isDisposed) return;
     _kernel.togglePlayFor(_ownerId);
-    showControlsTemporarily();
   }
 
   /// 遥控器快进
@@ -426,7 +421,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _ownerId,
       max > Duration.zero && target > max ? max : target,
     );
-    showControlsTemporarily();
   }
 
   /// 遥控器快退
@@ -438,7 +432,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _ownerId,
       target < Duration.zero ? Duration.zero : target,
     );
-    showControlsTemporarily();
   }
 
   /// 精确跳转指定进度 (用于长按连续快进快退松手时一次性提交)
@@ -451,7 +444,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
         ? Duration.zero
         : (max > Duration.zero && target > max ? max : target);
     _kernel.seekToFor(_ownerId, clamped);
-    showControlsTemporarily();
   }
 
   /// 切换画质 (无缝记忆并接续当前播放进度，绝不从头开始)
@@ -511,39 +503,22 @@ class PlayerNotifier extends Notifier<PlayerState> {
   void toggleControls() {
     if (_isDisposed) return;
     state = state.copyWith(showControls: !state.showControls);
-    if (state.showControls) {
-      _resetHideControlsTimer();
-    } else {
-      _hideControlsTimer?.cancel();
-    }
   }
 
   /// 隐藏控制栏
   void hideControls() {
     if (_isDisposed) return;
-    _hideControlsTimer?.cancel();
     state = state.copyWith(showControls: false);
   }
 
   void showControlsTemporarily() {
     if (_isDisposed) return;
     state = state.copyWith(showControls: true);
-    _resetHideControlsTimer();
-  }
-
-  void _resetHideControlsTimer() {
-    _hideControlsTimer?.cancel();
-    _hideControlsTimer = Timer(const Duration(seconds: 5), () {
-      if (state.showControls && !state.showQualityPanel && !_isDisposed) {
-        state = state.copyWith(showControls: false);
-      }
-    });
   }
 
   /// 打开画质选择面板
   void openQualityPanel() {
     if (_isDisposed) return;
-    _hideControlsTimer?.cancel();
     state = state.copyWith(showQualityPanel: true, showControls: true);
   }
 
@@ -551,7 +526,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
   void closeQualityPanel() {
     if (_isDisposed) return;
     state = state.copyWith(showQualityPanel: false);
-    _resetHideControlsTimer();
   }
 
   /// 异步并行获取附加数据 (分P选集、在线人数、点赞状态)
@@ -677,7 +651,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
   /// 打开选集抽屉
   void openPartDrawer() {
     if (_isDisposed) return;
-    _hideControlsTimer?.cancel();
     state = state.copyWith(showPartDrawer: true, showControls: true);
   }
 
@@ -685,7 +658,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
   void closePartDrawer() {
     if (_isDisposed) return;
     state = state.copyWith(showPartDrawer: false);
-    _resetHideControlsTimer();
   }
 }
 

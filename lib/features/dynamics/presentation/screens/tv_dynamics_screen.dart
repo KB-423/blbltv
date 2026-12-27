@@ -103,22 +103,19 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
   }
 
   bool _focusUpRail() {
-    return TvFocusRuntime.current?.focusGroupByKey(
-          'dynamics.up.rail',
-          direction: TraversalDirection.left,
-        ) ??
-        false;
+    return TvSplitFocusLayout.handoffToGroup(
+      'dynamics.up.rail',
+      direction: TraversalDirection.left,
+    );
   }
 
   bool _focusRightFeed() {
     final feed = ref.read(dynamicsFeedProvider).value;
     if (feed != null && feed.items.isNotEmpty) {
-      final runtime = TvFocusRuntime.current;
-      if (runtime?.focusGroupByKey(
-            'dynamics.feed.region',
-            direction: TraversalDirection.right,
-          ) ==
-          true) {
+      if (TvSplitFocusLayout.handoffToGroup(
+        'dynamics.feed.region',
+        direction: TraversalDirection.right,
+      )) {
         return true;
       }
       final first = _focusNodeFor(feed.items.first, 0);
@@ -211,26 +208,19 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
         : feed.upList.where((u) => u.mid == feed.selectedHostMid).firstOrNull;
     final headerTitle = selectedUp != null ? '${selectedUp.uname} 的动态' : '全部关注';
 
-    return Row(
+    return TvSplitFocusLayout(
       key: const ValueKey('dynamics.feed'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // 左侧：关注 UP 主筛选栏
-        SizedBox(
-          width: 224,
-          child: _UpFilterRail(
-            listState: _upRailListState,
-            upList: feed.upList,
-            selectedHostMid: feed.selectedHostMid,
-            onSelectUp: (mid) =>
-                ref.read(dynamicsFeedProvider.notifier).selectUp(mid),
-            onFocusRight: _focusRightFeed,
-          ),
-        ),
-        const SizedBox(width: 14),
-        // 右侧：富媒体动态流
-        Expanded(
-          child: Column(
+      leftWidth: 224,
+      gap: 14,
+      left: _UpFilterRail(
+        listState: _upRailListState,
+        upList: feed.upList,
+        selectedHostMid: feed.selectedHostMid,
+        onSelectUp: (mid) =>
+            ref.read(dynamicsFeedProvider.notifier).selectUp(mid),
+        onFocusRight: _focusRightFeed,
+      ),
+      right: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _FeedSummary(
@@ -301,8 +291,6 @@ class _TvDynamicsScreenState extends ConsumerState<TvDynamicsScreen> {
               ),
             ],
           ),
-        ),
-      ],
     );
   }
 

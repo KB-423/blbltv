@@ -12,9 +12,7 @@ import 'player_overlay_state.dart';
 /// 两项查询均在当前 [BuildContext] 上注册 `InheritedWidget` 依赖，
 /// 外层路由被覆盖或恢复时会自动触发 `didChangeDependencies`。
 bool isRouteCurrentInHierarchy(BuildContext context) {
-  final nearestCurrent = ModalRoute.of(context)?.isCurrent ?? true;
-  final routeScopeCurrent = TvRouteFocusScope.isCurrentOf(context);
-  return nearestCurrent && routeScopeCurrent;
+  return isTvRouteCurrentInHierarchy(context);
 }
 
 /// 所有播放器共用的悬浮控制层状态与生命周期控制器。

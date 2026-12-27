@@ -94,16 +94,19 @@ void main() {
     await tester.pumpWidget(const _ScrimHarness(showScrim: false));
     await tester.pump();
 
-    var scrim = tester.widget<AnimatedOpacity>(
-      find.byKey(const ValueKey('global.video.surface.scrim')),
+    final scrimFinder = find.byKey(const ValueKey('global.video.surface.scrim'));
+    expect(tester.widget<TvPassiveOverlay>(scrimFinder).visible, isFalse);
+    var scrimOpacity = tester.widget<AnimatedOpacity>(
+      find.descendant(of: scrimFinder, matching: find.byType(AnimatedOpacity)),
     );
-    expect(scrim.opacity, 0.0);
+    expect(scrimOpacity.opacity, 0.0);
 
     await tester.pumpWidget(const _ScrimHarness(showScrim: true));
     await tester.pump();
-    scrim = tester.widget<AnimatedOpacity>(
-      find.byKey(const ValueKey('global.video.surface.scrim')),
+    expect(tester.widget<TvPassiveOverlay>(scrimFinder).visible, isTrue);
+    scrimOpacity = tester.widget<AnimatedOpacity>(
+      find.descendant(of: scrimFinder, matching: find.byType(AnimatedOpacity)),
     );
-    expect(scrim.opacity, 1.0);
+    expect(scrimOpacity.opacity, 1.0);
   });
 }

@@ -79,21 +79,22 @@ class _TvDynamicDetailScreenState extends ConsumerState<TvDynamicDetailScreen> {
   }
 
   bool _focusCommentPane() {
-    final runtime = TvFocusRuntime.current;
-    if (runtime == null) return false;
-    if (runtime.focusGroupByKey(
+    if (TvSplitFocusLayout.handoffToGroup(
       'dynamic.detail.comments',
       direction: TraversalDirection.right,
     )) {
       return true;
     }
-    if (runtime.focusGroupByKey(
+    if (TvSplitFocusLayout.handoffToGroup(
       'dynamic.detail.comment.sort',
       direction: TraversalDirection.right,
     )) {
       return true;
     }
-    return runtime.focusTargetByKey('dynamic.comment.sort.hot');
+    return TvFocusRuntime.current?.focusTargetByKey(
+          'dynamic.comment.sort.hot',
+        ) ??
+        false;
   }
 
   void _openLightbox(List<DynamicImage> images, int initialIndex) {
@@ -162,38 +163,32 @@ class _TvDynamicDetailScreenState extends ConsumerState<TvDynamicDetailScreen> {
                         onRetry: () => notifier.retryComments(),
                       )
                     : const TvLoadingView(message: '正在加载动态详情...'))
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // 左侧：完整正文 + 转发内容 + 多图画廊（约 62%）
-                    Expanded(
-                      flex: 62,
-                      child: _DetailContentPane(
-                        item: item,
-                        onFocusRight: _focusCommentPane,
-                        onOpenImage: (index) =>
-                            _openLightbox(item.effectiveImages, index),
+              : TvSplitFocusLayout(
+                  leftFlex: 62,
+                  rightFlex: 38,
+                  gap: 0,
+                  left: _DetailContentPane(
+                    item: item,
+                    onFocusRight: _focusCommentPane,
+                    onOpenImage: (index) =>
+                        _openLightbox(item.effectiveImages, index),
+                  ),
+                  right: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: tokens.hairline),
                       ),
                     ),
-                    VerticalDivider(
-                      width: 1,
-                      thickness: 1,
-                      color: tokens.hairline,
+                    child: _ReadOnlyCommentPane(
+                      state: state,
+                      listState: _commentListState,
+                      onSelectSort: notifier.switchSort,
+                      onRetry: notifier.retryComments,
+                      onLoadMore: notifier.loadMoreComments,
+                      onNearEnd: () => _scheduleLoadMoreComments(state),
+                      onFocusLeft: _focusLeftPane,
                     ),
-                    // 右侧：常驻只读评论区（约 38%）
-                    Expanded(
-                      flex: 38,
-                      child: _ReadOnlyCommentPane(
-                        state: state,
-                        listState: _commentListState,
-                        onSelectSort: notifier.switchSort,
-                        onRetry: notifier.retryComments,
-                        onLoadMore: notifier.loadMoreComments,
-                        onNearEnd: () => _scheduleLoadMoreComments(state),
-                        onFocusLeft: _focusLeftPane,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
         ),
       ),

@@ -32,6 +32,8 @@ class TvDesignSystem extends ThemeExtension<TvDesignSystem> {
     required this.pillRadius,
     required this.pageInset,
     required this.sectionGap,
+    required this.focusOverscanHorizontal,
+    required this.focusOverscanVertical,
     required this.motionFast,
     required this.motionMedium,
     required this.motionSlow,
@@ -61,6 +63,8 @@ class TvDesignSystem extends ThemeExtension<TvDesignSystem> {
   final BorderRadius pillRadius;
   final double pageInset;
   final double sectionGap;
+  final double focusOverscanHorizontal;
+  final double focusOverscanVertical;
   final Duration motionFast;
   final Duration motionMedium;
   final Duration motionSlow;
@@ -136,6 +140,8 @@ class TvDesignSystem extends ThemeExtension<TvDesignSystem> {
     BorderRadius? pillRadius,
     double? pageInset,
     double? sectionGap,
+    double? focusOverscanHorizontal,
+    double? focusOverscanVertical,
     Duration? motionFast,
     Duration? motionMedium,
     Duration? motionSlow,
@@ -165,6 +171,10 @@ class TvDesignSystem extends ThemeExtension<TvDesignSystem> {
       pillRadius: pillRadius ?? this.pillRadius,
       pageInset: pageInset ?? this.pageInset,
       sectionGap: sectionGap ?? this.sectionGap,
+      focusOverscanHorizontal:
+          focusOverscanHorizontal ?? this.focusOverscanHorizontal,
+      focusOverscanVertical:
+          focusOverscanVertical ?? this.focusOverscanVertical,
       motionFast: motionFast ?? this.motionFast,
       motionMedium: motionMedium ?? this.motionMedium,
       motionSlow: motionSlow ?? this.motionSlow,
@@ -199,6 +209,16 @@ class TvDesignSystem extends ThemeExtension<TvDesignSystem> {
       pillRadius: BorderRadius.lerp(pillRadius, other.pillRadius, t)!,
       pageInset: lerpDouble(pageInset, other.pageInset, t)!,
       sectionGap: lerpDouble(sectionGap, other.sectionGap, t)!,
+      focusOverscanHorizontal: lerpDouble(
+        focusOverscanHorizontal,
+        other.focusOverscanHorizontal,
+        t,
+      )!,
+      focusOverscanVertical: lerpDouble(
+        focusOverscanVertical,
+        other.focusOverscanVertical,
+        t,
+      )!,
       motionFast: Duration(
         microseconds: lerpDouble(
           motionFast.inMicroseconds,
@@ -248,6 +268,8 @@ class TvDesignSystem extends ThemeExtension<TvDesignSystem> {
     pillRadius: BorderRadius.all(Radius.circular(999)),
     pageInset: 52,
     sectionGap: 16,
+    focusOverscanHorizontal: 48,
+    focusOverscanVertical: 24,
     motionFast: Duration(milliseconds: 180),
     motionMedium: Duration(milliseconds: 240),
     motionSlow: Duration(milliseconds: 320),
@@ -278,6 +300,8 @@ class TvDesignSystem extends ThemeExtension<TvDesignSystem> {
     pillRadius: BorderRadius.all(Radius.circular(999)),
     pageInset: 52,
     sectionGap: 16,
+    focusOverscanHorizontal: 48,
+    focusOverscanVertical: 24,
     motionFast: Duration(milliseconds: 180),
     motionMedium: Duration(milliseconds: 240),
     motionSlow: Duration(milliseconds: 320),

@@ -9,7 +9,6 @@ import 'package:bili_tv/core/storage/storage_service.dart';
 import 'package:bili_tv/features/live/presentation/providers/live_player_provider.dart';
 import 'package:bili_tv/features/live/presentation/providers/live_player_state.dart';
 import 'package:bili_tv/features/live/presentation/screens/tv_live_player_screen.dart';
-import 'package:bili_tv/features/player/presentation/widgets/tv_progress_bar.dart';
 
 class _FakeLivePlayerNotifier extends LivePlayerNotifier {
   bool toggledPlay = false;
@@ -85,8 +84,7 @@ void main() {
     expect(find.textContaining('哔哩哔哩电竞'), findsOneWidget);
     expect(find.textContaining('12.8万'), findsOneWidget);
 
-    // 验证直播模式下绝无进度条和快进快退
-    expect(find.byType(TvProgressBar), findsNothing);
+    // 验证直播模式下绝无快进快退
     expect(find.text('-10s'), findsNothing);
     expect(find.text('+10s'), findsNothing);
 

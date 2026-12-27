@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/tv_ui/tv_ui.dart';
+
 /// 黑底 HDR 切换过渡遮罩组件。
 ///
 /// 在 SDR 纹理渲染与原生 HDR SurfaceView 直通模式切换期间展示：
@@ -47,16 +49,13 @@ class _TvHdrSwitchingOverlayState extends State<TvHdrSwitchingOverlay>
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: !widget.visible,
-      child: AnimatedOpacity(
-        opacity: widget.visible ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-        child: ColoredBox(
-          color: Colors.black,
-          child: Center(child: widget.visible ? _buildScanlineContent() : const SizedBox.shrink()),
-        ),
+    return TvPassiveOverlay(
+      visible: widget.visible,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      child: ColoredBox(
+        color: Colors.black,
+        child: Center(child: widget.visible ? _buildScanlineContent() : const SizedBox.shrink()),
       ),
     );
   }
