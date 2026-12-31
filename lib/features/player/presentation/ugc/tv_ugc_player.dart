@@ -183,6 +183,11 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     }
     if (!widget.active && _hasAnyOverlay) {
       _closeAllOverlays(requestCanvasFocus: false);
+    } else if (oldWidget.initialShowControls &&
+        !widget.initialShowControls &&
+        _overlay.controlsVisible &&
+        _activeModalRoute == null) {
+      _closeAllOverlays(requestCanvasFocus: true);
     }
   }
 
@@ -396,7 +401,17 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
       hasSubscribeCollection: base.hasSubscribeCollection,
       ugcSeason: base.ugcSeason ?? companion.ugcSeason,
       parts: base.parts.isNotEmpty ? base.parts : companion.parts,
-      currentPartIndex: base.currentPartIndex,
+      currentPartIndex: () {
+        final mergedParts = base.parts.isNotEmpty ? base.parts : companion.parts;
+        if (base.currentPartIndex > 0 && base.currentPartIndex < mergedParts.length) {
+          return base.currentPartIndex;
+        }
+        if (mergedParts.length > 1 && base.cid > 0) {
+          final matched = mergedParts.indexWhere((p) => p.cid == base.cid);
+          if (matched >= 0) return matched;
+        }
+        return base.currentPartIndex;
+      }(),
       cdnLines: base.cdnLines,
       currentCdnIndex: base.currentCdnIndex,
       playMode: base.playMode,
@@ -446,11 +461,46 @@ class _TvUgcPlayerState extends ConsumerState<TvUgcPlayer> {
     _activeRightSheet = kind;
     _overlay.openModal(returnFocusKey: TvFocusRuntime.current?.currentTargetKey);
 
+    final resolvedActions = _latestResolvedActions ?? widget.actions;
+    final sheetActions = TvUgcPlayerActions(
+      onPlay: resolvedActions.onPlay,
+      onPause: resolvedActions.onPause,
+      onSeekTo: resolvedActions.onSeekTo,
+      onSeekBySeconds: resolvedActions.onSeekBySeconds,
+      onToggleSubscribeCollection: resolvedActions.onToggleSubscribeCollection,
+      onToggleLike: resolvedActions.onToggleLike,
+      onTriple: resolvedActions.onTriple,
+      onToggleDislike: resolvedActions.onToggleDislike,
+      onCoin: resolvedActions.onCoin,
+      onToggleFav: resolvedActions.onToggleFav,
+      onSelectQuality: resolvedActions.onSelectQuality,
+      onSelectSpeed: resolvedActions.onSelectSpeed,
+      onSelectPlayMode: resolvedActions.onSelectPlayMode,
+      onSelectCdnLine: resolvedActions.onSelectCdnLine,
+      onSelectPart: resolvedActions.onSelectPart == null
+          ? null
+          : (partIndex) {
+              _suppressRestoreControlsOnRoutePop = true;
+              _overlay.closeAll();
+              resolvedActions.onSelectPart!(partIndex);
+            },
+      onSelectCollectionVideo: (video) {
+        _suppressRestoreControlsOnRoutePop = true;
+        _overlay.closeAll();
+        (resolvedActions.onSelectCollectionVideo ??
+            resolvedActions.onSelectVideo)(video);
+      },
+      onSelectVideo: resolvedActions.onSelectVideo,
+      onRetry: resolvedActions.onRetry,
+      onUnhandledBack: resolvedActions.onUnhandledBack,
+      onOpenPurchase: resolvedActions.onOpenPurchase,
+    );
+
     late final TvModalOverlayRoute<void> route;
     route = TvUgcRightOptionStack.buildRoute(
       kind: kind,
       dataListenable: _dataNotifier,
-      actions: _latestResolvedActions ?? widget.actions,
+      actions: sheetActions,
       onClose: () {
         if (route.isActive) {
           route.navigator?.pop();

@@ -131,10 +131,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: rootNavigatorKey,
         pageBuilder: (context, state) {
           final bvid = state.pathParameters['bvid'] ?? '';
+          final coverUrl = state.extra is String ? state.extra as String : null;
           return NoTransitionPage(
             child: TvRouteFocusScope(
               stableKey: 'route.player.$bvid',
-              child: TvPlayerScreen(bvid: bvid),
+              child: TvPlayerScreen(bvid: bvid, coverUrl: coverUrl),
             ),
           );
         },

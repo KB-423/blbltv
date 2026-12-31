@@ -1,6 +1,6 @@
 name: bili_tv
 description: "哔哩哔哩TV."
-version: 1.0.0+6
+version: 1.0.1+7
 
 environment:
   sdk: ^3.14.0

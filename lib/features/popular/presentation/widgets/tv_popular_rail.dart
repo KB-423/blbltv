@@ -1,442 +1,62 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/player/rail_video_binding.dart';
 import '../../../../core/theme/tv_design_system.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
 import '../../../../core/tv_ui/tv_ui.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../core/utils/tv_center_locked_scroll.dart';
 import '../../../../models/video/video_item_model.dart';
 import '../../../../widgets/tv_image.dart';
-import '../../../main/presentation/providers/nav_rail_focus_provider.dart';
+import '../../../player/presentation/feed/tv_feed_video_rail.dart';
 import '../providers/popular_player_provider.dart';
 import '../providers/popular_provider.dart';
 
-/// TV 全站热门视频流左侧悬浮导轨
-class TvPopularRail extends ConsumerStatefulWidget {
+/// TV 全站热门视频流左侧悬浮导轨（复用统一 [TvFeedVideoRail]，仅配置热门数据源与 TOP 榜单卡片样式）
+class TvPopularRail extends StatelessWidget {
   final FocusNode? activeCardFocusNode;
 
   const TvPopularRail({super.key, this.activeCardFocusNode});
 
   @override
-  ConsumerState<TvPopularRail> createState() => _TvPopularRailState();
-}
-
-class _TvPopularRailState extends ConsumerState<TvPopularRail> {
-  static const double _popularItemPitch = 86.0; // 卡片高 76 + 分隔间距 10
-  static const double _railOverscan = 8;
-  static const double _railVerticalOverscan = 12;
-
-  final ScrollController _scrollController = ScrollController();
-  late final TvLazyListState _railListState = TvLazyListState(
-    controller: _scrollController,
-    ownsController: false,
-    estimatedItemExtent: _popularItemPitch,
-  );
-  final Map<String, FocusNode> _cardFocusNodes = {};
-  bool _isRestoringFocus = false;
-  int _restoreGeneration = 0;
-  int _navigationGeneration = 0;
-  String? _focusedBvid;
-  Object? _contentFocusRegistration;
-
-  FocusNode _getCardFocusNode(VideoItemModel video) {
-    return _cardFocusNodes.putIfAbsent(
-      video.bvid,
-      () => FocusNode(debugLabel: 'PopularRailCard_${video.bvid}'),
-    );
-  }
-
-  /// 在提交焦点前同步锁定卡片槽位，保证换焦第一帧不先移动到邻项。
-  void _lockCardSlot(int index) {
-    TvCenterLockedScrollHelper.scrollToFocusedItem(
-      controller: _scrollController,
-      index: index,
-      itemExtent: _popularItemPitch,
-      additionalLeadingExtent: _railVerticalOverscan,
-      animate: false,
-    );
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_onScroll);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _contentFocusRegistration = ref
-            .read(navRailFocusServiceProvider)
-            .registerContentFocusCallback(_restoreLastFocusedCard);
-      }
-    });
-  }
-
-  bool _focusCurrentCard({bool jumpFirst = false}) {
-    if (!mounted) return false;
-    final videos = ref.read(popularFeedProvider).videos;
-    if (videos.isEmpty) return false;
-    final resolved = ref.read(popularCurrentIndexProvider);
-    final targetIdx = resolved >= 0 ? resolved : 0;
-    final targetVideo = videos[targetIdx];
-    final immediateNode = _getCardFocusNode(targetVideo);
-    if (immediateNode.context?.mounted == true && immediateNode.canRequestFocus) {
-      immediateNode.requestFocus();
-      return true;
-    }
-    final gen = ++_restoreGeneration;
-    _isRestoringFocus = true;
-    RailVideoBinding.syncScrollAndFocus(
-      scrollController: _scrollController,
-      nodeForIndex: (index) {
-        final currentVideos = ref.read(popularFeedProvider).videos;
-        if (index >= 0 && index < currentVideos.length) {
-          return _getCardFocusNode(currentVideos[index]);
-        }
-        return immediateNode;
-      },
-      targetIndex: targetIdx,
-      isMounted: () => mounted && gen == _restoreGeneration,
-      itemExtent: _popularItemPitch,
-      additionalLeadingExtent: _railVerticalOverscan,
-      jumpFirst: jumpFirst,
-      onSettled: () {
-        if (mounted && gen == _restoreGeneration) {
-          _isRestoringFocus = false;
-        }
-      },
-    );
-    return false;
-  }
-
-  bool _restoreLastFocusedCard() {
-    final bvid = _focusedBvid;
-    if (bvid == null) return _focusCurrentCard(jumpFirst: false);
-    final videos = ref.read(popularFeedProvider).videos;
-    final index = videos.indexWhere((video) => video.bvid == bvid);
-    if (index < 0) return _focusCurrentCard(jumpFirst: false);
-
-    final targetVideo = videos[index];
-    final targetNode = _getCardFocusNode(targetVideo);
-    if (targetNode.context?.mounted == true && targetNode.canRequestFocus) {
-      targetNode.requestFocus();
-      return true;
-    }
-
-    _lockCardSlot(index);
-    final generation = ++_navigationGeneration;
-    void attemptFocus(int attempt) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || generation != _navigationGeneration) return;
-        final latestVideos = ref.read(popularFeedProvider).videos;
-        final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
-        if (latestIndex < 0) return;
-        final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
-        if (latestNode.context?.mounted != true || !latestNode.canRequestFocus) {
-          if (attempt < 6) {
-            attemptFocus(attempt + 1);
-          }
-          return;
-        }
-        latestNode.requestFocus();
-      });
-    }
-
-    attemptFocus(0);
-    return true;
-  }
-
-  bool _moveCardFocus(int fallbackIndex, TraversalDirection direction) {
-    if (direction != TraversalDirection.up && direction != TraversalDirection.down) {
-      return false;
-    }
-    ref.read(popularPlayerProvider.notifier).resetIdleTimer();
-    final videos = ref.read(popularFeedProvider).videos;
-    if (videos.isEmpty) return true;
-    final focusedIndex = _focusedBvid == null
-        ? fallbackIndex
-        : videos.indexWhere((video) => video.bvid == _focusedBvid);
-    final currentIndex = focusedIndex < 0 ? fallbackIndex : focusedIndex;
-    final targetIndex = currentIndex + (direction == TraversalDirection.down ? 1 : -1);
-
-    if (targetIndex < 0) return false;
-    if (targetIndex >= videos.length) {
-      ref.read(popularFeedProvider.notifier).loadMore();
-      return true;
-    }
-
-    final targetVideo = videos[targetIndex];
-    final targetNode = _getCardFocusNode(targetVideo);
-    if (targetNode.context?.mounted == true && targetNode.canRequestFocus) {
-      _focusedBvid = targetVideo.bvid;
-      targetNode.requestFocus();
-      return true;
-    }
-
-    _railListState.scrollToItem(targetIndex, animate: false);
-    final generation = ++_navigationGeneration;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || generation != _navigationGeneration) return;
-      final latestVideos = ref.read(popularFeedProvider).videos;
-      final latestIndex = latestVideos.indexWhere((video) => video.bvid == targetVideo.bvid);
-      if (latestIndex < 0) return;
-      final latestNode = _getCardFocusNode(latestVideos[latestIndex]);
-      if (latestNode.context?.mounted == true && latestNode.canRequestFocus) {
-        _focusedBvid = targetVideo.bvid;
-        latestNode.requestFocus();
-      }
-    });
-    return true;
-  }
-
-  void _onScroll() {
-    if (_scrollController.hasClients) {
-      final maxScroll = _scrollController.position.maxScrollExtent;
-      final currentScroll = _scrollController.position.pixels;
-      if (maxScroll - currentScroll <= 300) {
-        ref.read(popularFeedProvider.notifier).loadMore();
-      }
-    }
-  }
-
-  @override
-  void deactivate() {
-    try {
-      ref.read(popularPlayerProvider.notifier).cancelAllTimers();
-    } on StateError catch (e) {
-      debugPrint('[TvPopularRail] 生命周期清理时容器已销毁: $e');
-    }
-    super.deactivate();
-  }
-
-  @override
-  void dispose() {
-    try {
-      final registration = _contentFocusRegistration;
-      if (registration != null) {
-        ref.read(navRailFocusServiceProvider).unregisterContentFocusCallback(registration);
-      }
-    } on StateError catch (e) {
-      debugPrint('[TvPopularRail] 生命周期清理时容器已销毁: $e');
-    }
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
-    for (final node in _cardFocusNodes.values) {
-      node.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final tokens = TvDesignSystem.of(context);
-    final feedState = ref.watch(popularFeedProvider);
-    final currentIndex = ref.watch(popularCurrentIndexProvider);
-    final currentVideo = ref.watch(popularPlayerProvider.select((s) => s.currentVideo));
-    final notifier = ref.read(popularPlayerProvider.notifier);
-    final videos = feedState.videos;
-
-    // [SPEC-001 & SPEC-010] 纯享模式退出时，立即居中并将焦点精准自愈交接回当前播放项
-    ref.listen(popularPlayerProvider.select((s) => s.isPurePlayback), (prev, isPure) {
-      if (prev == true && !isPure) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _focusCurrentCard(jumpFirst: true);
-          }
-        });
-      }
-    });
-
-    // [SPEC-010] 纯享模式切台期间预同步滚动偏移，保证返回打开导轨时目标卡片已在视窗正中
-    ref.listen(popularCurrentIndexProvider, (prev, nextIdx) {
-      if (nextIdx >= 0 && prev != nextIdx) {
-        final playerState = ref.read(popularPlayerProvider);
-        if (playerState.isPurePlayback || playerState.showControls) {
-          TvCenterLockedScrollHelper.scrollToFocusedItem(
-            controller: _scrollController,
-            index: nextIdx,
-            itemExtent: _popularItemPitch,
-            additionalLeadingExtent: _railVerticalOverscan,
-            animate: false,
-          );
-        }
-      }
-    });
-
-    if (videos.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return TvFocusGroup(
-      id: TvFocusId.regionPopularRail,
-      memoryKey: 'region.popular.rail',
-      onFocusChange: (hasRailFocus) {
-        if (!hasRailFocus) {
-          // 焦点移出热门导轨（进入顶栏或分类Tab），第 0 毫秒立即灭活所有倒计时
-          notifier.cancelAllTimers();
-        } else {
-          // 焦点进入热门导轨，启动 5 秒沉浸倒计时
-          notifier.resetIdleTimer();
-        }
-      },
-      enter: TvEnterBehavior.restore,
-      horizontalEdge: TvEdgeBehavior.stop,
-      verticalEdge: TvEdgeBehavior.leave,
-      child: AnimatedContainer(
-        key: const ValueKey('popular.rail.surface'),
-        duration: resolveTvMotion(context, tokens.motionMedium),
-        curve: tokens.enterCurve,
-        width: 344,
-        margin: EdgeInsetsDirectional.only(start: tokens.pageInset - 12, top: 4, bottom: 20),
-        padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 卡片纵向列表
-            Expanded(
-              child: TvLazyColumn(
-                state: _railListState,
-                focusAlignment: TvLazyFocusAlignment.center,
-                focusGroupKey: 'popular.list',
-                memoryKey: 'popular.list',
-                cacheExtent: 640,
-                itemCount: videos.length,
-                spacing: 10,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: _railOverscan,
-                  vertical: _railVerticalOverscan,
-                ),
-                findItemIndexCallback: (key) {
-                  if (key is! ValueKey<String>) return null;
-                  final currentVideos = ref.read(popularFeedProvider).videos;
-                  final index = currentVideos.indexWhere((video) => video.bvid == key.value);
-                  return index < 0 ? null : index;
-                },
-                itemBuilder: (context, index) {
-                  final video = videos[index];
-                  final isCurrentPlaying = RailVideoBinding.isCardPlaying(
-                    video,
-                    index,
-                    activeVideo: currentVideo,
-                    currentIndex: currentIndex,
-                  );
-
-                  return _PopularRailCard(
-                    video: video,
-                    rank: index + 1,
-                    autofocus: false,
-                    isPlaying: isCurrentPlaying,
-                    focusNode: _getCardFocusNode(video),
-                    onFocusChange: (focused) {
-                      if (focused) {
-                        _focusedBvid = video.bvid;
-                        if (_isRestoringFocus && index != currentIndex) {
-                          return;
-                        }
-                        notifier.resetIdleTimer();
-                        if (index > 0) {
-                          ref.read(topBarDisplayModeProvider.notifier).hide();
-                        } else {
-                          ref.read(topBarDisplayModeProvider.notifier).showFull();
-                        }
-                        notifier.scheduleHoverPlay(index);
-                      } else {
-                        // [SPEC-001] 移开该卡片时立即取消悬停切播
-                        notifier.cancelHoverPlay();
-                      }
-                    },
-                    onDirection: (direction) {
-                      // 在第 0 项按上方向键或左键，命名焦点转移回顶部「热门」Tab
-                      if (direction == TraversalDirection.up && index == 0) {
-                        notifier.cancelAllTimers();
-                        return TvFocusCoordinator.instance.focusTo(
-                          TvFocusId.navPopular,
-                          beforeFocus: () =>
-                              ref.read(topBarDisplayModeProvider.notifier).showFull(),
-                        );
-                      }
-                      if (direction == TraversalDirection.left) {
-                        notifier.cancelAllTimers();
-                        return TvFocusCoordinator.instance.focusTo(
-                          TvFocusId.navPopular,
-                          beforeFocus: () =>
-                              ref.read(topBarDisplayModeProvider.notifier).showFull(),
-                        );
-                      }
-                      return _moveCardFocus(index, direction);
-                    },
-                    onSelect: () {
-                      notifier.cancelHoverPlay();
-                      if (isCurrentPlaying) {
-                        // 当前已在播放该视频：按 OK 隐藏导轨进入纯享全屏，不暂停播放
-                        notifier.enterPurePlayback();
-                      } else {
-                        notifier.playAt(index);
-                      }
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
+    return TvFeedVideoRail(
+      videosProvider: popularFeedProvider.select((s) => s.videos),
+      isLoadingMoreProvider: popularFeedProvider.select((s) => s.isLoadingMore),
+      playerProvider: popularPlayerProvider,
+      currentIndexProvider: popularCurrentIndexProvider,
+      readPlayerNotifier: (ref) => ref.read(popularPlayerProvider.notifier),
+      readLoadMore: (ref) => ref.read(popularFeedProvider.notifier).loadMore,
+      regionFocusId: TvFocusId.regionPopularRail,
+      topNavFocusId: TvFocusId.navPopular,
+      regionMemoryKey: 'region.popular.rail',
+      listFocusGroupKey: 'popular.list',
+      surfaceKey: 'popular.rail.surface',
+      cardKeyPrefix: 'popular.card',
+      focusDebugPrefix: 'PopularRailCard',
+      logTag: 'TvPopularRail',
+      itemPitch: 86.0,
+      cardPadding: const EdgeInsets.all(6),
+      enableColdBootAutofocus: false,
+      enableSessionFocusRecovery: false,
+      enableLeftToTopNav: true,
+      showLoadingMoreSpinner: false,
+      activeCardFocusNode: activeCardFocusNode,
+      cardContentBuilder: (context, video, index, isPlaying) =>
+          _PopularRailCardContent(
+        video: video,
+        rank: index + 1,
+        isPlaying: isPlaying,
       ),
     );
   }
 }
 
-class _PopularRailCard extends ConsumerWidget {
-  final VideoItemModel video;
-  final int rank;
-  final bool autofocus;
-  final bool isPlaying;
-  final FocusNode? focusNode;
-  final ValueChanged<bool> onFocusChange;
-  final VoidCallback onSelect;
-  final TvDirectionCallback? onDirection;
-
-  const _PopularRailCard({
+class _PopularRailCardContent extends StatelessWidget {
+  const _PopularRailCardContent({
     required this.video,
     required this.rank,
-    this.autofocus = false,
     required this.isPlaying,
-    this.focusNode,
-    required this.onFocusChange,
-    required this.onSelect,
-    this.onDirection,
   });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = TvMaterialTheme.of(context);
-    return TvMaterialInteractiveSurface(
-      stableKey: 'popular.card.${video.bvid}',
-      focusNode: focusNode,
-      autofocus: autofocus,
-      ensureVisibleOnFocus: false,
-      isEntry: rank == 1,
-      focusOrder: (rank - 1).toDouble(),
-      selected: isPlaying,
-      onFocusChange: onFocusChange,
-      onClick: onSelect,
-      onDirection:
-          onDirection ??
-          (direction) {
-            if (direction == TraversalDirection.left) {
-              return TvFocusCoordinator.instance.focusTo(TvFocusId.navPopular);
-            }
-            return false;
-          },
-      semanticLabel: video.title,
-      padding: const EdgeInsets.all(6),
-      style: TvCardDefaults.style(theme),
-      child: _PopularRailCardContent(video: video, rank: rank, isPlaying: isPlaying),
-    );
-  }
-}
-
-class _PopularRailCardContent extends StatelessWidget {
-  const _PopularRailCardContent({required this.video, required this.rank, required this.isPlaying});
 
   final VideoItemModel video;
   final int rank;
@@ -453,7 +73,8 @@ class _PopularRailCardContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = TvMaterialTheme.of(context);
     final tokens = TvDesignSystem.of(context);
-    final ownerName = video.owner?.name.isNotEmpty == true ? video.owner!.name : 'UP主';
+    final ownerName =
+        video.owner?.name.isNotEmpty == true ? video.owner!.name : 'UP主';
     final viewCount = video.stat?.view ?? 0;
     final titleColor = TvInteractiveContent.color(
       context,
@@ -464,13 +85,15 @@ class _PopularRailCardContent extends StatelessWidget {
     final metaColor = TvInteractiveContent.color(
       context,
       idle: tokens.textMuted,
-      focused: Color.alphaBlend(tokens.textMuted.withValues(alpha: 0.56), tokens.canvas),
+      focused: Color.alphaBlend(
+        tokens.textMuted.withValues(alpha: 0.56),
+        tokens.canvas,
+      ),
       selected: tokens.textMuted,
     );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 缩略图与时长 + 排名徽章
         Stack(
           children: [
             ClipRRect(
@@ -487,7 +110,8 @@ class _PopularRailCardContent extends StatelessWidget {
               left: 5,
               top: 5,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 decoration: BoxDecoration(
                   color: tokens.canvas.withValues(alpha: 0.84),
                   borderRadius: tokens.pillRadius,
@@ -507,7 +131,8 @@ class _PopularRailCardContent extends StatelessWidget {
                 right: 4,
                 bottom: 4,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                   decoration: BoxDecoration(
                     color: tokens.canvas.withValues(alpha: 0.84),
                     borderRadius: tokens.pillRadius,
@@ -525,8 +150,6 @@ class _PopularRailCardContent extends StatelessWidget {
           ],
         ),
         const SizedBox(width: 10),
-
-        // 视频信息
         Expanded(
           child: SizedBox(
             height: 64,

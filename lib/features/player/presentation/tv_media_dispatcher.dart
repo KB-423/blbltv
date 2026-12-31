@@ -90,8 +90,14 @@ class TvMediaDispatcher {
   static Future<void> openUgc(
     BuildContext context,
     String bvid, {
+    String? coverUrl,
     bool replace = false,
-  }) => open<void>(context, bvid: bvid, replace: replace);
+  }) => open<void>(
+    context,
+    bvid: bvid,
+    extra: coverUrl,
+    replace: replace,
+  );
 
   /// 打开番剧 / 影视（PGC）
   static Future<void> openPgc(

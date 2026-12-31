@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/player/global_player_manager.dart';
 import '../../../../core/tv_focus/tv_focus.dart';
+import '../../../../widgets/tv_image.dart';
 import '../../../main/presentation/widgets/tv_top_bar.dart';
 import '../tv_media_dispatcher.dart';
 import '../providers/player_provider.dart';
@@ -13,8 +14,9 @@ import '../widgets/tv_player_debug_overlay.dart';
 /// TV 全屏普通视频播放器屏幕（统一托管给 [TvUgcPlayer] 高内聚管理）
 class TvPlayerScreen extends ConsumerStatefulWidget {
   final String bvid;
+  final String? coverUrl;
 
-  const TvPlayerScreen({super.key, required this.bvid});
+  const TvPlayerScreen({super.key, required this.bvid, this.coverUrl});
 
   @override
   ConsumerState<TvPlayerScreen> createState() => _TvPlayerScreenState();
@@ -75,7 +77,12 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
     _playerNotifier = notifier;
     notifier.onAutoPlayNextVideo = (nextVideo) {
       if (!mounted || _isExiting) return;
-      TvMediaDispatcher.openUgc(context, nextVideo.bvid, replace: true);
+      TvMediaDispatcher.openUgc(
+        context,
+        nextVideo.bvid,
+        coverUrl: nextVideo.pic,
+        replace: true,
+      );
     };
     final showDebugOverlay = ref.watch(playerDebugOverlayProvider);
     final isKernelBound = ref.watch(
@@ -83,6 +90,14 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
         (s) => s.activeOwnerId == 'player:${widget.bvid}',
       ),
     );
+    final isFirstFrameRendered = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.isFirstFrameRendered),
+    );
+    final hasKernelError = ref.watch(
+      globalPlayerManagerProvider.select((s) => s.error != null),
+    );
+    final bool isLiveVideoReady =
+        isKernelBound && isFirstFrameRendered && !hasKernelError;
     final hasKernelVideo =
         isKernelBound &&
         ref.read(globalPlayerManagerProvider.notifier).hasVideoEngine;
@@ -103,6 +118,22 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
         body: Stack(
           fit: StackFit.expand,
           children: [
+            // 0. 首帧就绪前的不透明目标视频封面占位层，防止透明宿主透出下层推荐页原视频封面
+            if (!isLiveVideoReady)
+              Positioned.fill(
+                key: const ValueKey('standalone_player_cover_placeholder'),
+                child: ColoredBox(
+                  color: Colors.black,
+                  child: (widget.coverUrl != null && widget.coverUrl!.isNotEmpty)
+                      ? TvImage(
+                          imageUrl: widget.coverUrl!,
+                          fit: BoxFit.cover,
+                          isBackground: true,
+                        )
+                      : const SizedBox.expand(),
+                ),
+              ),
+
             // 1. 统一 UGC 整页播放器（画面 + 实时弹幕 + OK 状态机 + 底部卡片组 + 右侧透明选项栈）
             Positioned.fill(
               child: TvUgcPlayer(
@@ -202,6 +233,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                     TvMediaDispatcher.openUgc(
                       context,
                       video.bvid,
+                      coverUrl: video.pic,
                       replace: true,
                     );
                   },
@@ -209,6 +241,7 @@ class _TvPlayerScreenState extends ConsumerState<TvPlayerScreen>
                     TvMediaDispatcher.openUgc(
                       context,
                       video.bvid,
+                      coverUrl: video.pic,
                       replace: true,
                     );
                   },

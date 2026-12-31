@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,9 +140,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 280));
     expect(fakeNotifier.changedEpIndex, 1);
 
-    // 选集切完后会保留右侧栈或自动返回控制浮层；直接打开画质选项栈
+    // 选集切完后会自动收起控制浮层进入纯享播放；再次按菜单键呼出控制浮层并打开画质选项栈
     if (find.text('1080P 高清').evaluate().isEmpty) {
-      TvBackDispatcher.instance.handleTopBack();
+      await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 280));
     }

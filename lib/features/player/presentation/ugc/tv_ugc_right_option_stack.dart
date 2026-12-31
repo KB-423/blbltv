@@ -198,16 +198,17 @@ class TvUgcRightOptionStack extends ConsumerWidget {
         items: [
           for (var i = 0; i < season.items.length; i++)
             TvRightOptionItem(
-              stableKey: 'ugc.col.${season.items[i].bvid}',
+              stableKey: 'ugc.col.$i.${season.items[i].bvid}',
               label: '${i + 1}. ${season.items[i].title}',
               selected: season.items[i].bvid == data.bvid,
               autofocus:
                   season.items[i].bvid == data.bvid ||
                   (i == 0 && !season.items.any((v) => v.bvid == data.bvid)),
               onSelect: () {
-                (actions.onSelectCollectionVideo ?? actions.onSelectVideo)(
-                  season.items[i],
-                );
+                final ep = season.items[i];
+                if (ep.bvid.isNotEmpty) {
+                  (actions.onSelectCollectionVideo ?? actions.onSelectVideo)(ep);
+                }
                 onClose();
               },
             ),

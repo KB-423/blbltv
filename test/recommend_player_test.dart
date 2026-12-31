@@ -177,8 +177,8 @@ void main() {
     });
   });
 
-  group('RecommendPlayerNotifier Hover Switch & 5-Second Idle Tests', () {
-    testWidgets('3-second hover triggers auto-switch and 5-second idle enters pure playback', (
+  group('RecommendPlayerNotifier Manual Switch & 5-Second Idle Tests', () {
+    testWidgets('focus hover no longer auto-switches video and 5-second idle enters pure playback', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -201,25 +201,16 @@ void main() {
 
       final notifier = container.read(recommendPlayerProvider.notifier);
 
-      // 1. 测试 3 秒停留切换
+      // 1. 焦点停留超过 3 秒不再自动切播，必须按 OK 手动确认
       notifier.scheduleHoverPlay(3);
-      expect(playAtIndex, -1); // 立即检查尚未触发
-
-      // 前进 2 秒，仍不触发
-      await tester.pump(const Duration(seconds: 2));
       expect(playAtIndex, -1);
 
-      // 再前进 1.1 秒（累计超过 3 秒），触发切换到第 3 个视频
-      await tester.pump(const Duration(milliseconds: 1100));
-      expect(playAtIndex, 3);
+      await tester.pump(const Duration(seconds: 4));
+      expect(playAtIndex, -1);
 
-      // 2. 测试 cancelHoverPlay 取消倒计时
-      playAtIndex = -1;
-      notifier.scheduleHoverPlay(4);
-      await tester.pump(const Duration(seconds: 1));
-      notifier.cancelHoverPlay();
-      await tester.pump(const Duration(seconds: 3));
-      expect(playAtIndex, -1); // 被取消，不触发
+      // 2. 手动按 OK 调用 playAt 才会切换视频
+      await notifier.playAt(3);
+      expect(playAtIndex, 3);
 
       // 3. 测试 5 秒无操作进入纯享播放
       notifier.resetIdleTimer();

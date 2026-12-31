@@ -214,10 +214,13 @@ class PlayerRepository {
                 for (final ep in sec['episodes']) {
                   if (ep is Map<String, dynamic>) {
                     final arc = ep['arc'] as Map<String, dynamic>?;
+                    final epBvid = (ep['bvid']?.toString().isNotEmpty == true)
+                        ? ep['bvid'].toString()
+                        : (arc?['bvid']?.toString() ?? '');
                     seasonItems.add(
                       VideoItemModel(
                         id: ep['id'] as int? ?? 0,
-                        bvid: ep['bvid']?.toString() ?? '',
+                        bvid: epBvid,
                         cid: ep['cid'] as int? ?? 0,
                         title: ep['title']?.toString() ?? '',
                         pic: arc?['pic']?.toString() ?? '',
