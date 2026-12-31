@@ -40,6 +40,7 @@ class _FakeMedia3Backend implements TvPlayerBackend {
     BoxFit fit = BoxFit.contain,
     int videoWidth = 0,
     int videoHeight = 0,
+    bool useHdr = false,
   }) async {
     currentEpoch = epoch;
     lastVolume = volume;
@@ -49,6 +50,7 @@ class _FakeMedia3Backend implements TvPlayerBackend {
       'audioUrl': audioUrl,
       'volume': volume,
       'autoPlay': autoPlay,
+      'useHdr': useHdr,
     });
   }
 
@@ -211,6 +213,70 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       expect(container.read(globalPlayerManagerProvider).isFirstFrameRendered, isTrue);
+    });
+
+    test('mountMedia 与 claimPlayer 正确透传 useHdr 标记给底层播放后端', () async {
+      final fakeBackend = _FakeMedia3Backend();
+      GlobalPlayerManager.debugOverrideBackend = fakeBackend;
+
+      final container = ProviderContainer();
+      addTearDown(() {
+        GlobalPlayerManager.debugOverrideBackend = null;
+        container.dispose();
+      });
+
+      final manager = container.read(globalPlayerManagerProvider.notifier);
+
+      final hdrEpoch = await manager.bindOwner('player:HDR');
+      await manager.mountMedia(
+        ownerId: 'player:HDR',
+        epoch: hdrEpoch,
+        videoUrl: 'https://v/hdr.m4s',
+        useHdr: true,
+      );
+      expect(fakeBackend.mountCalls.last['useHdr'], isTrue);
+
+      final sdrEpoch = await manager.bindOwner('player:SDR');
+      await manager.mountMedia(
+        ownerId: 'player:SDR',
+        epoch: sdrEpoch,
+        videoUrl: 'https://v/sdr.m4s',
+        useHdr: false,
+      );
+      expect(fakeBackend.mountCalls.last['useHdr'], isFalse);
+
+      await manager.claimPlayer(
+        ownerId: 'recommend',
+        session: const PlaybackSession(
+          sessionId: 'rec_hdr10',
+          ownerId: 'recommend',
+          videoUrl: 'https://v/rec_hdr10.m4s',
+          quality: 125,
+        ),
+      );
+      expect(fakeBackend.mountCalls.last['useHdr'], isTrue);
+
+      await manager.claimPlayer(
+        ownerId: 'recommend',
+        session: const PlaybackSession(
+          sessionId: 'rec_dv',
+          ownerId: 'recommend',
+          videoUrl: 'https://v/rec_dv.m4s',
+          quality: 126,
+        ),
+      );
+      expect(fakeBackend.mountCalls.last['useHdr'], isTrue);
+
+      await manager.claimPlayer(
+        ownerId: 'recommend',
+        session: const PlaybackSession(
+          sessionId: 'rec_4k',
+          ownerId: 'recommend',
+          videoUrl: 'https://v/rec_4k.m4s',
+          quality: 120,
+        ),
+      );
+      expect(fakeBackend.mountCalls.last['useHdr'], isFalse);
     });
   });
 }

@@ -15,7 +15,7 @@
 
 - **按视频类型统一封装播放器**：不按业务页面重复实现控制条，而是严格按视频类型抽象为三套高内聚整页播放器——普通投稿 `TvUgcPlayer`、番剧/影视 `TvPgcPlayer`、直播 `TvLivePlayer`。推荐、热门、搜索、历史、影视、直播等任意入口直接按类型拉起，保证交互语言与状态机完全一致。
 - **大屏焦点与基础组件体系**：在 `lib/core/tv_focus` 与 `lib/core/tv_ui` 中对标 Jetpack Compose for TV 的交互范式，实现基于稳定业务 Key 的焦点记忆、Pivot 居中对齐懒加载容器（`TvLazyRow` / `TvLazyColumn` / `TvLazyVerticalGrid`）以及中央 LIFO 返回调度栈（`TvBackDispatcher`）。
-- **原生 Media3 硬件解码协同**：视频渲染与解码交由 Android 原生 Media3 ExoPlayer（`TvMedia3PlayerManager`）承载，底层原生 `SurfaceView` 与上层透明 `FlutterView` 协同合成；单进程全局播放协调器保证任意时刻仅存在唯一活跃播放宿主，退出路由第 0 毫秒切断音频并回收解码资源。
+- **原生 Media3 硬件解码协同**：视频渲染与解码交由 Android 原生 Media3 ExoPlayer（`TvMedia3PlayerManager`）承载，底层原生 `SurfaceView` 与上层透明 `FlutterView` 协同合成；单进程全局播放协调器保证任意时刻仅存在唯一活跃播放宿主，退出路由第 0 毫秒切断音频并回收解码资源（详见 [硬件解码与渲染对齐契约](docs/specs/SPEC_MEDIA3_DECODE_AND_RENDER_ALIGNMENT.md)）。
 - **多源弹幕解析引擎**：在 `lib/core/danmaku` 中优先解析 `seg.so` Protobuf 分段弹幕并支持 `list.so` XML 自动降级，内置轨道防重叠、最大存活时间与暂停状态保护。
 
 ## 技术栈

@@ -58,6 +58,7 @@ abstract class TvPlayerBackend {
     BoxFit fit = BoxFit.contain,
     int videoWidth = 0,
     int videoHeight = 0,
+    bool useHdr = false,
   });
 
   Future<void> play();
@@ -189,6 +190,7 @@ class MethodChannelTvPlayerBackend implements TvPlayerBackend {
     BoxFit fit = BoxFit.contain,
     int videoWidth = 0,
     int videoHeight = 0,
+    bool useHdr = false,
   }) {
     return _safeInvoke('mountMedia', {
       'epoch': epoch,
@@ -205,6 +207,7 @@ class MethodChannelTvPlayerBackend implements TvPlayerBackend {
       'fitMode': fit == BoxFit.cover ? 'cover' : 'contain',
       'videoWidth': videoWidth,
       'videoHeight': videoHeight,
+      'useHdr': useHdr,
     });
   }
 
@@ -272,6 +275,7 @@ class NoopTvPlayerBackend implements TvPlayerBackend {
     BoxFit fit = BoxFit.contain,
     int videoWidth = 0,
     int videoHeight = 0,
+    bool useHdr = false,
   }) async {
     _lastEpoch = epoch;
     if (!_controller.isClosed) {

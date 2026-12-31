@@ -11,6 +11,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -62,6 +63,21 @@ class TvMedia3PlayerManager(
     companion object {
         private const val TAG = "TvMedia3Player"
         private const val TICK_INTERVAL_MS = 250L
+
+        internal fun isStandardSurfaceViewResolution(width: Int, height: Int): Boolean {
+            return (width == 3840 && height == 2160) ||
+                (width == 2560 && height == 1440) ||
+                (width == 1920 && height == 1080) ||
+                (width == 1280 && height == 720) ||
+                (width == 640 && height == 480) ||
+                (width == 640 && height == 360)
+        }
+
+        internal fun shouldUseTextureView(width: Int, height: Int, useHdr: Boolean): Boolean {
+            if (useHdr) return false
+            if (width <= 0 || height <= 0) return false
+            return !isStandardSurfaceViewResolution(width, height)
+        }
     }
 
     private data class MountParams(
@@ -78,7 +94,8 @@ class TvMedia3PlayerManager(
         val rate: Double,
         val fit: String,
         val hintWidth: Int,
-        val hintHeight: Int
+        val hintHeight: Int,
+        val useHdr: Boolean
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -95,10 +112,18 @@ class TvMedia3PlayerManager(
         holder.addCallback(this@TvMedia3PlayerManager)
     }
 
+    private val textureView: TextureView = TextureView(activity).apply {
+        isFocusable = false
+        isFocusableInTouchMode = false
+        isOpaque = true
+        visibility = View.GONE
+    }
+
     private var player: ExoPlayer? = null
     private var eventSink: EventChannel.EventSink? = null
     private var isAttached = false
     private var isSurfaceVisible = false
+    private var useTextureView = false
 
     private var currentEpoch: Int = 0
     private var firstFrameEmitted: Boolean = false
@@ -117,6 +142,7 @@ class TvMedia3PlayerManager(
     private var lastMountParams: MountParams? = null
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
+    private var videoPixelWidthHeightRatio: Float = 1.0f
     private var fitMode: String = "contain"
 
     private val tickRunnable = object : Runnable {
@@ -136,6 +162,12 @@ class TvMedia3PlayerManager(
             Gravity.CENTER
         )
         containerLayout.addView(surfaceView, lp)
+        val textureLp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            Gravity.CENTER
+        )
+        containerLayout.addView(textureView, textureLp)
         containerLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (isSurfaceVisible && videoWidth > 0 && videoHeight > 0) {
                 updateSurfaceLayout()
@@ -158,20 +190,50 @@ class TvMedia3PlayerManager(
         Log.i(TAG, "attachToActivity: attached behind FlutterView (children=${contentView.childCount})")
     }
 
+    private fun bindActiveVideoSurface(exo: ExoPlayer) {
+        if (useTextureView) {
+            exo.setVideoTextureView(textureView)
+        } else {
+            exo.setVideoSurfaceView(surfaceView)
+        }
+    }
+
+    private fun applyRenderSurfaceMode(targetUseTexture: Boolean) {
+        if (targetUseTexture == useTextureView) {
+            surfaceView.visibility = if (useTextureView) View.GONE else View.VISIBLE
+            textureView.visibility = if (useTextureView) View.VISIBLE else View.GONE
+            return
+        }
+        player?.let { exo ->
+            exo.clearVideoSurface()
+            exo.release()
+        }
+        player = null
+        useTextureView = targetUseTexture
+        surfaceView.visibility = if (useTextureView) View.GONE else View.VISIBLE
+        textureView.visibility = if (useTextureView) View.VISIBLE else View.GONE
+        Log.i(
+            TAG,
+            "render-surface mode=${if (useTextureView) "TextureView(GPU)" else "SurfaceView(HWC)"}"
+        )
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) {
-        if (hasActiveMedia && !isAppInBackground) {
+        if (!useTextureView && hasActiveMedia && !isAppInBackground) {
             player?.setVideoSurfaceView(surfaceView)
         }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (hasActiveMedia && !isAppInBackground && videoWidth > 0 && videoHeight > 0) {
+        if (!useTextureView && hasActiveMedia && !isAppInBackground && videoWidth > 0 && videoHeight > 0) {
             updateSurfaceLayout()
         }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        player?.clearVideoSurfaceHolder(holder)
+        if (!useTextureView) {
+            player?.clearVideoSurfaceHolder(holder)
+        }
     }
 
     private fun updateKeepScreenOn() {
@@ -181,10 +243,14 @@ class TvMedia3PlayerManager(
         mainHandler.post {
             if (shouldKeepOn) {
                 activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                containerLayout.keepScreenOn = true
                 surfaceView.keepScreenOn = true
+                textureView.keepScreenOn = true
             } else {
                 activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                containerLayout.keepScreenOn = false
                 surfaceView.keepScreenOn = false
+                textureView.keepScreenOn = false
             }
         }
     }
@@ -235,7 +301,7 @@ class TvMedia3PlayerManager(
         // 禁用 HDMI 自动帧率探测切换，避免部分 4K 电视在 24/25/30/60fps 源连续播放时出现黑/白闪帧
         exo.videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
         exo.videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
-        exo.setVideoSurfaceView(surfaceView)
+        bindActiveVideoSurface(exo)
         exo.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoInputFormatChanged(
                 eventTime: AnalyticsListener.EventTime,
@@ -367,6 +433,35 @@ class TvMedia3PlayerManager(
                 if (size.width > 0 && size.height > 0) {
                     videoWidth = size.width
                     videoHeight = size.height
+                    videoPixelWidthHeightRatio =
+                        if (size.pixelWidthHeightRatio > 0f) size.pixelWidthHeightRatio else 1.0f
+                    val params = lastMountParams
+                    if (params != null &&
+                        !useTextureView &&
+                        shouldUseTextureView(size.width, size.height, params.useHdr)
+                    ) {
+                        val resumePos = if (!isLiveStream) {
+                            player?.currentPosition?.coerceAtLeast(0L) ?: params.startPositionMs
+                        } else {
+                            0L
+                        }
+                        val updated = params.copy(
+                            hintWidth = size.width,
+                            hintHeight = size.height,
+                            startPositionMs = resumePos
+                        )
+                        lastMountParams = updated
+                        Log.i(
+                            TAG,
+                            "render-surface dynamic fallback to TextureView(GPU) for ${size.width}x${size.height}"
+                        )
+                        mainHandler.post {
+                            if (hasActiveMedia && currentEpoch == updated.epoch) {
+                                mountMediaInternal(updated)
+                            }
+                        }
+                        return
+                    }
                     updateSurfaceLayout()
                     emitStateTick()
                 }
@@ -501,7 +596,7 @@ class TvMedia3PlayerManager(
                         )
                     )
                 } else {
-                    p.setVideoSurfaceView(surfaceView)
+                    bindActiveVideoSurface(p)
                     if (wasPlayingBeforeBackground) {
                         if (isLiveStream) {
                             p.seekToDefaultPosition()
@@ -551,6 +646,7 @@ class TvMedia3PlayerManager(
                 val fit = call.argument<String>("fitMode") ?: "contain"
                 val w = call.argument<Int>("videoWidth") ?: 0
                 val h = call.argument<Int>("videoHeight") ?: 0
+                val useHdr = call.argument<Boolean>("useHdr") ?: false
 
                 if (videoUrl.isBlank()) {
                     result.error("INVALID_ARGS", "videoUrl cannot be empty", null)
@@ -572,7 +668,8 @@ class TvMedia3PlayerManager(
                         rate = rate,
                         fit = fit,
                         hintWidth = w,
-                        hintHeight = h
+                        hintHeight = h,
+                        useHdr = useHdr
                     )
                 )
                 result.success(true)
@@ -684,6 +781,9 @@ class TvMedia3PlayerManager(
     private fun mountMediaInternal(params: MountParams) {
         firstFrameEmitted = false
         fitMode = params.fit
+        videoPixelWidthHeightRatio = 1.0f
+        val targetUseTexture = shouldUseTextureView(params.hintWidth, params.hintHeight, params.useHdr)
+        applyRenderSurfaceMode(targetUseTexture)
         if (params.hintWidth > 0 && params.hintHeight > 0) {
             videoWidth = params.hintWidth
             videoHeight = params.hintHeight
@@ -692,7 +792,7 @@ class TvMedia3PlayerManager(
         updateSurfaceLayout()
 
         val exo = ensurePlayer()
-        exo.setVideoSurfaceView(surfaceView)
+        bindActiveVideoSurface(exo)
 
         val mutableHeaders = params.headers.toMutableMap()
         val uaKey = mutableHeaders.keys.find { it.equals("user-agent", ignoreCase = true) }
@@ -791,34 +891,46 @@ class TvMedia3PlayerManager(
     }
 
     private fun updateSurfaceLayout() {
+        val activeView: View = if (useTextureView) textureView else surfaceView
         val cw = containerLayout.width
         val ch = containerLayout.height
         if (cw <= 0 || ch <= 0 || videoWidth <= 0 || videoHeight <= 0) {
-            val lp = surfaceView.layoutParams as? FrameLayout.LayoutParams ?: return
+            val lp = activeView.layoutParams as? FrameLayout.LayoutParams ?: return
             if (lp.width != ViewGroup.LayoutParams.MATCH_PARENT ||
                 lp.height != ViewGroup.LayoutParams.MATCH_PARENT
             ) {
                 lp.width = ViewGroup.LayoutParams.MATCH_PARENT
                 lp.height = ViewGroup.LayoutParams.MATCH_PARENT
                 lp.gravity = Gravity.CENTER
-                surfaceView.layoutParams = lp
+                activeView.layoutParams = lp
             }
             return
         }
 
-        val scaleX = cw.toDouble() / videoWidth.toDouble()
-        val scaleY = ch.toDouble() / videoHeight.toDouble()
+        val sar = videoPixelWidthHeightRatio.toDouble().coerceIn(0.25, 4.0)
+        val displayW = videoWidth.toDouble() * sar
+        val displayH = videoHeight.toDouble()
+        val scaleX = cw.toDouble() / displayW
+        val scaleY = ch.toDouble() / displayH
         val scale = if (fitMode == "cover") max(scaleX, scaleY) else min(scaleX, scaleY)
 
-        val targetW = (videoWidth * scale).roundToInt().coerceAtLeast(1)
-        val targetH = (videoHeight * scale).roundToInt().coerceAtLeast(1)
+        var targetW = ((displayW * scale) / 2.0).roundToInt() * 2
+        var targetH = ((displayH * scale) / 2.0).roundToInt() * 2
+        targetW = targetW.coerceAtLeast(2)
+        targetH = targetH.coerceAtLeast(2)
+        if (fitMode != "cover") {
+            val maxEvenW = (cw / 2) * 2
+            val maxEvenH = (ch / 2) * 2
+            if (maxEvenW >= 2) targetW = min(targetW, maxEvenW)
+            if (maxEvenH >= 2) targetH = min(targetH, maxEvenH)
+        }
 
-        val lp = surfaceView.layoutParams as? FrameLayout.LayoutParams ?: return
+        val lp = activeView.layoutParams as? FrameLayout.LayoutParams ?: return
         if (lp.width != targetW || lp.height != targetH) {
             lp.width = targetW
             lp.height = targetH
             lp.gravity = Gravity.CENTER
-            surfaceView.layoutParams = lp
+            activeView.layoutParams = lp
         }
     }
 

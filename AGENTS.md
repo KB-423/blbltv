@@ -121,7 +121,7 @@
 2. 日志打印 URI 前必须经 `ApiClient.sanitizeUriForLog` 脱敏，Cookie、CSRF 与认证凭据严禁写入日志。
 3. 播放器使用进程级单 `GlobalPlayerManager` + 原生 `TvMedia3PlayerManager`，任意时刻仅允许唯一业务 Owner；退出播放路由第 0 毫秒切断音频并解绑宿主。
 4. 画质与 CDN 线路切换必须保留当前播放进度并持久化画质偏好。
-5. 解码轨优选基于设备 `MediaCodec` 能力检测，默认优先 HEVC > AV1 > AVC；针对非 128 像素水平对齐分辨率存在联发科硬解绿屏风险时自动避开 HEVC 切 AVC/AV1。
+5. 解码轨优选基于设备 `MediaCodec` 能力检测，默认优先 HEVC > AV1 > AVC；针对非 128 像素水平对齐或非 8 像素垂直对齐分辨率（`w % 128 != 0 || h % 8 != 0`）存在联发科硬解绿屏风险时，在同一清晰度档位内自动避开 HEVC 切 AVC/AV1。渲染层默认对标准 TV 分辨率及 HDR/杜比视界保持 `SurfaceView` 零拷贝直通，非标准 SDR 分辨率自动回退预挂载的 `TextureView`（非活跃态保持 `View.GONE`，模式切换时重建 `ExoPlayer`），并在 `updateSurfaceLayout()` 中结合 SAR 强制对齐偶数像素矩形（详见 `docs/specs/SPEC_MEDIA3_DECODE_AND_RENDER_ALIGNMENT.md`）。
 6. 起播、每 15 秒周期和退出/暂停时上报观看心跳（PGC 传 `type: 4, epid, sid`）。
 
 ## 10. 测试与质量门

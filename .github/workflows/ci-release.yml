@@ -1,0 +1,189 @@
+name: CI & Release
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  verify:
+    name: Build & Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Configure Gradle JVM memory for CI
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat <<'EOF' >> "$HOME/.gradle/gradle.properties"
+          org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError
+          EOF
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Prepare Android signing keystore (CI verification)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p android/keystore
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "Using repository signing secrets for verification build."
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/keystore/bili_tv-release.jks
+            printf '%s' "$ANDROID_KEYSTORE_PASSWORD" > android/keystore/.password
+          else
+            echo "Signing secrets not configured; generating ephemeral CI keystore for build verification."
+            CI_KEYSTORE_PASS="ci-ephemeral-verify-pass"
+            keytool -genkeypair -v \
+              -keystore android/keystore/bili_tv-release.jks \
+              -alias bili_tv_release \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 1 \
+              -storepass "$CI_KEYSTORE_PASS" \
+              -keypass "$CI_KEYSTORE_PASS" \
+              -dname "CN=BiliTV CI,OU=CI,O=BiliTV,L=NA,ST=NA,C=US"
+            printf '%s' "$CI_KEYSTORE_PASS" > android/keystore/.password
+          fi
+
+      - name: Verify Debug APK build
+        run: flutter build apk --debug
+
+      - name: Verify Release APK build
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: flutter build apk --release
+
+      - name: Clean up signing keystore
+        if: always()
+        run: rm -f android/keystore/bili_tv-release.jks android/keystore/.password
+
+  release:
+    name: Build & Publish Release
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Configure Gradle JVM memory for CI
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat <<'EOF' >> "$HOME/.gradle/gradle.properties"
+          org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError
+          EOF
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Decode release signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Missing ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_PASSWORD repository secrets. Configure them in Settings -> Secrets and variables -> Actions before publishing a release."
+            exit 1
+          fi
+          mkdir -p android/keystore
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/keystore/bili_tv-release.jks
+          printf '%s' "$ANDROID_KEYSTORE_PASSWORD" > android/keystore/.password
+
+      - name: Resolve release metadata
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if [[ "$TAG" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build universal Release APK
+        run: |
+          flutter build apk --release
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/bili_tv-${{ steps.meta.outputs.tag }}-universal.apk"
+
+      - name: Build split-per-ABI Release APKs
+        run: |
+          flutter build apk --release --split-per-abi
+          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+            filename=$(basename "$apk")
+            abi="${filename#app-}"
+            abi="${abi%-release.apk}"
+            cp "$apk" "dist/bili_tv-${{ steps.meta.outputs.tag }}-${abi}.apk"
+          done
+
+      - name: Generate SHA-256 checksums
+        working-directory: dist
+        run: |
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Bili TV ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          fail_on_unmatched_files: true
+          files: dist/*
+
+      - name: Clean up signing keystore
+        if: always()
+        run: rm -f android/keystore/bili_tv-release.jks android/keystore/.password

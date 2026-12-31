@@ -465,6 +465,7 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
         fit: _currentSurfaceFit,
         videoWidth: videoWidth,
         videoHeight: videoHeight,
+        useHdr: useHdr,
       );
 
       return !_isDisposed && epoch == _ownerEpoch;
@@ -522,6 +523,7 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
       }
 
       _hasLoadedMedia = true;
+      final bool useHdr = session.quality == 125 || session.quality == 126;
       await b.mountMedia(
         epoch: epoch,
         videoUrl: videoUrl,
@@ -537,6 +539,7 @@ class GlobalPlayerManager extends Notifier<GlobalPlayerKernelState> {
         fit: _currentSurfaceFit,
         videoWidth: session.videoWidth,
         videoHeight: session.videoHeight,
+        useHdr: useHdr,
       );
     });
   }
